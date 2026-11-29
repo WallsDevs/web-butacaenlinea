@@ -81,6 +81,9 @@ const precioMinimo = (s) => {
   return v.length ? Math.min(...v) : null;
 };
 
+/** Una salida extraurbana puede ofrecer puestos prepagados si la línea publicó sus precios. */
+export const soloPagoABordo = (s) => s.ruta?.tipoViaje === 'extraurbano' && precioMinimo(s) == null;
+
 /**
  * Las próximas salidas de un par, como filas de la tabla de horarios. Recibe
  * salidas del API público (fechaHoraSalida, fechaHoraLlegada, preciosUsd, linea).
@@ -93,6 +96,7 @@ export function filasSalidas(salidas, tasaBcv) {
       const desde = precioMinimo(s);
       return {
         id: s.documentId,
+        pagoABordo: soloPagoABordo(s),
         salida: s.fechaHoraSalida,
         llegada: s.fechaHoraLlegada ?? null,
         fecha: fechaVe(s.fechaHoraSalida),
@@ -102,7 +106,7 @@ export function filasSalidas(salidas, tasaBcv) {
         lineaSlug: s.linea?.slug ?? null,
         clases: Object.keys(s.preciosUsd ?? {}),
         desdeUsd: desde,
-        desdeBs: desde != null && tasaBcv ? Math.round(desde * tasaBcv) : null,
+        desdeBs: soloPagoABordo(s) ? s.ruta?.tarifaBs ?? null : desde != null && tasaBcv ? Math.round(desde * tasaBcv) : null,
       };
     });
 }

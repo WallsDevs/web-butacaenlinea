@@ -1,3 +1,4 @@
+import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -73,6 +74,13 @@ export default function Asientos() {
   const seguro = (mapa?.recargosUsd.seguro ?? 0) * n;
   const total = subtotal + tasa + seguro;
 
+  if (mapa && soloPagoABordo({ ruta: mapa.salida.ruta, preciosUsd: mapa.preciosUsd })) return (
+    <div className={styles.contenido}>
+      <h2>Este pasaje se paga al subir</h2>
+      <p>Acerca tu tarjeta NFC a la tablet o escanea el QR de la unidad.</p>
+      <button className={ui.btnSecondary} onClick={() => navigate('/salidas')}>Ver otras salidas</button>
+    </div>
+  );
   if (!mapa || !piso) {
     return <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando mapa…</div>;
   }

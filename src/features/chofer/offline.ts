@@ -8,6 +8,7 @@ import { openDB, type IDBPDatabase } from 'idb';
 import { getClavePublica, sincronizarValidaciones } from '../../lib/api/endpoints';
 import { importarClavePublica, verificarJwsLocal } from '../../lib/qrLocal';
 import type { Manifiesto, RespuestaValidacion } from '../../lib/api/types';
+import { useAuth } from '../../stores/auth';
 
 export interface FilaManifiestoLocal {
   salidaId: string;
@@ -17,7 +18,9 @@ export interface FilaManifiestoLocal {
   piso: number;
   pasajeroNombre: string;
   pasajeroDocumento?: string;
-  estado: 'abordado' | 'pendiente' | 'no_show';
+  estado: 'abordado' | 'pendiente' | 'no_show' | 'descendido';
+  pagoVerificado?: boolean;
+  operacionLocal?: string;
   equipajePiezas: number;
   equipajeNota?: string;
   origenLocal?: boolean; // marcado abordado sin señal, pendiente de sincronizar
@@ -25,6 +28,8 @@ export interface FilaManifiestoLocal {
 
 interface EntradaOutbox {
   idempotencyKey: string;
+  usuarioId?: number;
+  turnoId?: string;
   qr?: string;
   qrId?: string;
   salidaId: string;
@@ -60,20 +65,26 @@ export const DISPOSITIVO_ID = (() => {
 })();
 
 /** Precarga (con red): manifiesto completo + clave pública de validación. */
-export async function precargarViaje(salidaId: string, manifiesto: Manifiesto): Promise<void> {
+export async function precargarViaje(salidaId: string, manifiesto: Manifiesto, usuarioId: number): Promise<void> {
   const d = await db();
   const tx = d.transaction(['viajes', 'manifiesto'], 'readwrite');
   await tx.objectStore('viajes').put({
     salidaId,
+    usuarioId,
     salida: manifiesto.salida,
     fetchedAt: new Date().toISOString(),
   });
+  const confirmados = new Set(manifiesto.pasajeros.map(p => p.qrId));
+  const almacen = tx.objectStore('manifiesto');
+  for (const fila of await almacen.index('porSalida').getAll(salidaId)) {
+    if (!confirmados.has(fila.qrId)) await almacen.delete([salidaId, fila.qrId]);
+  }
   for (const p of manifiesto.pasajeros) {
     // No pisar marcas locales aún no sincronizadas
     const previa = (await tx.objectStore('manifiesto').get([salidaId, p.qrId])) as
       | FilaManifiestoLocal
       | undefined;
-    if (previa?.origenLocal && p.estado === 'pendiente') continue;
+    if (previa?.origenLocal && p.pagoVerificado && p.estado === 'pendiente') continue;
     await tx.objectStore('manifiesto').put({ salidaId, ...p, origenLocal: false });
   }
   await tx.done;
@@ -87,7 +98,10 @@ export async function precargarViaje(salidaId: string, manifiesto: Manifiesto): 
 }
 
 export async function manifiestoLocal(salidaId: string): Promise<FilaManifiestoLocal[]> {
-  const filas = (await (await db()).getAllFromIndex('manifiesto', 'porSalida', salidaId)) as FilaManifiestoLocal[];
+  const d = await db();
+  const viaje = await d.get('viajes', salidaId);
+  if (!viaje?.usuarioId || viaje.usuarioId !== useAuth.getState().usuario?.id) return [];
+  const filas = (await d.getAllFromIndex('manifiesto', 'porSalida', salidaId)) as FilaManifiestoLocal[];
   return filas.sort((a, b) => a.asientoId.localeCompare(b.asientoId));
 }
 
@@ -123,22 +137,31 @@ export async function validarLocal(params: {
   }
   if (!qrId) return { resultado: 'no_encontrado', repetida: false, boleto: null };
 
-  const fila = (await d.get('manifiesto', [params.salidaId, qrId])) as FilaManifiestoLocal | undefined;
+  const tx = d.transaction(['viajes', 'manifiesto', 'outbox'], 'readwrite');
+  const viaje = await tx.objectStore('viajes').get(params.salidaId);
+  const usuarioId = useAuth.getState().usuario?.id;
+  if (!usuarioId || viaje?.usuarioId !== usuarioId || !viaje.salida.turnoId) return { resultado: 'turno_incorrecto', repetida: false, boleto: null };
+  const fila = (await tx.objectStore('manifiesto').get([params.salidaId, qrId])) as FilaManifiestoLocal | undefined;
   if (!fila) return { resultado: 'no_encontrado', repetida: false, boleto: null };
-  if (fila.estado === 'abordado') {
+  if (!fila.pagoVerificado) return { resultado: 'pago_pendiente', repetida: false, boleto: filaABoleto(fila) };
+  if (fila.estado === 'abordado' || fila.estado === 'descendido') {
     return { resultado: 'duplicado', repetida: false, boleto: filaABoleto(fila) };
   }
 
   const ahora = new Date().toISOString();
-  await d.put('manifiesto', { ...fila, estado: 'abordado', origenLocal: true });
-  await d.put('outbox', {
-    idempotencyKey: crypto.randomUUID(),
+  const idempotencyKey = crypto.randomUUID();
+  await tx.objectStore('manifiesto').put({ ...fila, estado: 'abordado', origenLocal: true, operacionLocal: idempotencyKey });
+  await tx.objectStore('outbox').put({
+    idempotencyKey,
+    turnoId: viaje.salida.turnoId,
+    usuarioId,
     qr: params.qr,
-    qrId: params.qr ? undefined : qrId,
+    qrId,
     salidaId: params.salidaId,
     escaneadoEn: ahora,
     dispositivoId: DISPOSITIVO_ID,
   } satisfies EntradaOutbox);
+  await tx.done;
 
   return { resultado: 'valido', repetida: false, boleto: filaABoleto(fila) };
 }
@@ -156,27 +179,37 @@ const filaABoleto = (f: FilaManifiestoLocal): RespuestaValidacion['boleto'] => (
 });
 
 export async function pendientesDeSincronizar(): Promise<number> {
-  return (await db()).count('outbox');
+  const entradas: EntradaOutbox[] = await (await db()).getAll('outbox');
+  return entradas.filter(e => !e.usuarioId || e.usuarioId === useAuth.getState().usuario?.id).length;
 }
 
 /** Drena la outbox (evento online, arranque, intervalo). Idempotente. */
 export async function sincronizarOutbox(): Promise<{ enviadas: number; restantes: number }> {
   const d = await db();
-  const entradas = (await d.getAll('outbox')) as EntradaOutbox[];
+  const usuario = useAuth.getState().usuario;
+  if (!usuario) return { enviadas: 0, restantes: 0 };
+  const entradas = ((await d.getAll('outbox')) as EntradaOutbox[]).filter(
+    e => e.usuarioId === usuario.id || (!e.usuarioId && usuario.role?.type === 'chofer')
+  );
   if (!entradas.length) return { enviadas: 0, restantes: 0 };
   try {
-    const r = await sincronizarValidaciones(entradas);
+    const r = await sincronizarValidaciones(entradas.map(({usuarioId: _usuarioId, ...entrada}) => entrada));
     const tx = d.transaction(['manifiesto', 'outbox'], 'readwrite');
+    let enviadas = 0;
     for (const res of r.resultados) {
+      const e = entradas.find(entrada => entrada.idempotencyKey === res.idempotencyKey);
+      if (!e || res.resultado === 'error_servidor' || (!e.usuarioId && res.resultado === 'turno_incorrecto')) continue;
       await tx.objectStore('outbox').delete(res.idempotencyKey);
-    }
-    // Las filas locales quedan confirmadas por el servidor
-    const filas = (await tx.objectStore('manifiesto').getAll()) as FilaManifiestoLocal[];
-    for (const f of filas) {
-      if (f.origenLocal) await tx.objectStore('manifiesto').put({ ...f, origenLocal: false });
+      enviadas++;
+      if (!e.qrId) continue;
+      const f = await tx.objectStore('manifiesto').get([e.salidaId, e.qrId]);
+      if (f?.operacionLocal === res.idempotencyKey) {
+        const estado = ['valido', 'duplicado'].includes(res.resultado) ? 'abordado' : 'pendiente';
+        await tx.objectStore('manifiesto').put({ ...f, estado, origenLocal: false, operacionLocal: undefined });
+      }
     }
     await tx.done;
-    return { enviadas: entradas.length, restantes: await d.count('outbox') };
+    return { enviadas, restantes: await pendientesDeSincronizar() };
   } catch {
     return { enviadas: 0, restantes: entradas.length };
   }

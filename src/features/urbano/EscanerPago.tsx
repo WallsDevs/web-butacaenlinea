@@ -30,7 +30,20 @@ export default function EscanerPago() {
     const id = porUrl?.[1] ?? (/^[A-Za-z0-9]{16,40}$/.test(raw.trim()) ? raw.trim() : null);
     if (id) {
       pausado.current = true;
-      navigate(`/pagar/${id}`);
+      let params = '';
+      if (porUrl) {
+        try {
+          const origen = new URL(raw, window.location.origin).searchParams;
+          const destino = new URLSearchParams();
+          for (const campo of ['turno', 'terminal']) if (origen.has(campo)) destino.set(campo, origen.get(campo)!);
+          if (destino.size) params = '?' + destino.toString();
+        } catch {
+          setError(true);
+          pausado.current = false;
+          return;
+        }
+      }
+      navigate(`/pagar/${id}${params}`);
     } else {
       setError(true);
       setTimeout(() => setError(false), 2500);

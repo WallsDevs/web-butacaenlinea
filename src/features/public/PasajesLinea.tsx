@@ -112,8 +112,8 @@ export default function PasajesLinea() {
                     <td className={styles.cLinea}>{f.ruta?.origen && f.ruta?.destino ? <Link to={rutaPar(f.ruta.origen, f.ruta.destino)}>{f.ruta.origen} a {f.ruta.destino}</Link> : ''}</td>
                     <td className={styles.cFecha}>{f.fecha}</td>
                     <td className={`${styles.hora} ${styles.cHora}`}>{f.hora}</td>
-                    <td className={styles.cPrecio}>{f.desdeUsd != null ? `$${f.desdeUsd}` : '—'}</td>
-                    <td className={styles.cComprar}><Link to={`/salidas/${f.id}/asientos`}>Comprar</Link></td>
+                    <td className={styles.cPrecio}>{f.pagoABordo && f.desdeBs != null ? 'Bs ' + f.desdeBs.toLocaleString('es-VE') : f.desdeUsd != null ? `$${f.desdeUsd}` : '—'}</td>
+                    <td className={styles.cComprar}>{f.pagoABordo ? 'Pago a bordo' : <Link to={`/salidas/${f.id}/asientos`}>Comprar</Link>}</td>
                   </tr>
                 ))}
               </tbody>

@@ -6,11 +6,11 @@ import { MapaRecorrido } from './MapaRecorrido';
 import { useSeo } from '../../lib/seo';
 import { Letrero } from '../../components/ui/Letrero';
 import { IconoNav } from '../../app/iconos';
+import { bolivares as bs, modoTarifaDe } from '../../lib/urbano';
 import { Isotipo } from '../../components/brand/LogoMark';
 import { haversine } from './trazado';
 import css from './MapaRuta.module.css';
 
-const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
 
 const hace = (iso: string) => {
   const seg = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
@@ -85,7 +85,7 @@ export default function MapaRuta() {
     );
   }
   const paradas = mapa.paradas ?? [];
-  const porTramo = Boolean(mapa.tramos?.length);
+  const modo = modoTarifaDe(mapa);
   const enVivo = mapa.unidades.length > 0;
 
   return (
@@ -104,8 +104,11 @@ export default function MapaRuta() {
           )}
         </div>
         <div className={css.talon}>
-          <span className={css.concepto}><IconoNav id="boletos" size={23} />{porTramo ? 'Pasaje por tramo' : 'Tarifa del pasaje'}</span>
-          <p className={css.importe}>{porTramo && <small>Desde </small>}{bs(mapa.tarifaBs)}</p>
+          <span className={css.concepto}><IconoNav id="boletos" size={23} />{modo === 'tramos' ? 'Pasaje por tramo' : 'Tarifa del pasaje'}</span>
+          {modo === 'corto_largo' ? <div className={css.tarifasDobles}>
+            <p className={css.importe}><small>Corto</small>{mapa.tarifaCortaBs != null ? bs(mapa.tarifaCortaBs) : '—'}</p>
+            <p className={css.importe}><small>Largo</small>{mapa.tarifaLargaBs != null ? bs(mapa.tarifaLargaBs) : '—'}</p>
+          </div> : <p className={css.importe}>{modo === 'tramos' && <small>Desde </small>}{bs(mapa.tarifaBs)}</p>}
         </div>
       </header>
 

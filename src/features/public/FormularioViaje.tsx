@@ -98,9 +98,9 @@ export function FormularioViaje({ modalidad, elegirModalidad, enPanel, origenes,
           </div>
         )}
         <div className={styles.formulario}>
-          {enPanel && modalidad === 'Urbano' && (
+          {enPanel && (modalidad === 'Urbano' || modalidad === 'Extraurbano') && (
             <div className={styles.pagoUrbano}>
-              <div><h3>Pagar al subir</h3><p>Escanea el QR de la buseta y confirma el pasaje con tu saldo.</p></div>
+              <div><h3>Pagar al subir</h3><p>Acerca tu tarjeta NFC a la tablet o escanea el QR de la unidad para pagar con tu saldo.</p></div>
               <Link to="/pagar"><IconoNav id="escaner" size={20}/>Escanear QR para pagar</Link>
             </div>
           )}

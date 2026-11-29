@@ -9,8 +9,11 @@ import {
   getSalidas,
   getUnidad,
 } from '../../lib/api/endpoints';
+import { ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
+import { TurnosUnidad } from './TurnosUnidad';
+import { QrPagoUnidad } from './QrPagoUnidad';
 import { ServicioUrbanoCard } from '../urbano/ServicioUrbanoCard';
 import { useModulos } from '../../lib/useModulos';
 import { EtiquetasEquipajeCard } from './EtiquetasEquipajeCard';
@@ -109,6 +112,7 @@ export default function FichaUnidad() {
           </div>
         </div>
         <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: '100%' }}>
+          {esEmpresa && (conUrb || conBol) && <QrPagoUnidad unidadId={unidad.documentId} numeroUnidad={unidad.numero} lineaNombre={usuario?.linea?.nombre ?? ''}/>}
           {unidad.estado === 'en_ruta' && <StatusChip tono="info">En Ruta</StatusChip>}
           {unidad.estado !== 'en_ruta' && unidad.ubicacionActual && (
             <StatusChip tono="neutral">En {unidad.ubicacionActual}</StatusChip>
@@ -163,6 +167,7 @@ export default function FichaUnidad() {
           </div>
           <select
             className={ui.fieldInput}
+            aria-label="Conductor asignado"
             value={unidad.choferAsignado?.documentId ?? ''}
             disabled={asignarChofer.isPending}
             onChange={(e) => asignarChofer.mutate(e.target.value || null)}
@@ -175,6 +180,10 @@ export default function FichaUnidad() {
               </option>
             ))}
           </select>
+          {asignarChofer.isError && <p role="alert" style={{ color: 'var(--bad-text)', marginTop: 6 }}>
+            {asignarChofer.error instanceof ApiError && asignarChofer.error.code === 'unidad_con_turno_abierto'
+              ? 'Cierra el turno de esta unidad antes de cambiar su conductor.' : 'No se pudo cambiar el conductor asignado.'}
+          </p>}
           {unidad.choferAsignado && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>
               <span className={styles.avatarChofer}>
@@ -198,14 +207,16 @@ export default function FichaUnidad() {
         </div>
       </div>
 
+      {esEmpresa && (conMant || conBol || conUrb) && <TurnosUnidad key={'turnos-' + unidad.documentId} unidadId={unidad.documentId}/>}
+
       {conMant && <PlanCard unidadId={unidad.documentId} esEmpresa={esEmpresa} />}
 
       {/* Servicio urbano: ruta, reparto y QR de la buseta */}
       {usuario?.role?.type === 'empresa' && conUrb && (
         <ServicioUrbanoCard
+          key={unidad.documentId}
+          conductor={unidad.choferAsignado?.nombre}
           unidadId={unidad.documentId}
-          numeroUnidad={unidad.numero}
-          lineaNombre={usuario?.linea?.nombre ?? ''}
         />
       )}
 

@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { QRCodeSVG } from 'qrcode.react';
 import {
   cerrarTurnoDeUnidad,
   getRutasUrbanas,
@@ -9,14 +8,15 @@ import {
   guardarServicioUrbano,
 } from '../../lib/api/endpoints';
 import { StatusChip } from '../../components/ui/StatusChip';
-import { WEB_URL } from '../../lib/api/client';
+import { textoTarifa } from '../../lib/urbano';
+import { ApiError } from '../../lib/api/client';
 import ui from '../../components/ui/ui.module.css';
 import styles from '../flota/flota.module.css';
 
 /**
  * Tarjeta "Servicio urbano" de la ficha de unidad (empresa): las rutas urbanas
  * que la unidad puede hacer, el esquema de reparto (línea/propietario/conductor,
- * debe sumar 100) y el QR imprimible que se pega en la buseta. El pago nunca
+ * debe sumar 100). El pago nunca
  * pregunta de quién es el bus: esta configuración lo resuelve por adelantado.
  *
  * Aquí se define el CATÁLOGO. Cuál de esas rutas se está haciendo en este
@@ -24,15 +24,12 @@ import styles from '../flota/flota.module.css';
  */
 export function ServicioUrbanoCard({
   unidadId,
-  numeroUnidad,
-  lineaNombre,
+  conductor,
 }: {
   unidadId: string;
-  numeroUnidad: string;
-  lineaNombre: string;
+  conductor?: string;
 }) {
   const queryClient = useQueryClient();
-  const [modalQr, setModalQr] = useState(false);
   const [form, setForm] = useState<{
     rutasUrbanaIds: string[];
     lineaPct: string;
@@ -84,15 +81,7 @@ export function ServicioUrbanoCard({
   const suma = (Number(form.lineaPct) || 0) + (Number(form.propietarioPct) || 0) + (Number(form.conductorPct) || 0);
   const sumaOk = Math.round(suma * 100) / 100 === 100;
   const necesitaProp = (Number(form.propietarioPct) || 0) > 0;
-  const urlPago = `${WEB_URL}/pagar/${unidadId}`;
-  // El QR solo sirve con la ruta GUARDADA: marcarla en el formulario sin guardar no activa nada
   const tieneRutas = (config?.rutasUrbanaIds?.length ?? 0) > 0;
-  // Para el QR impreso: la que está haciendo ahora, o la única del catálogo
-  const rutaSel =
-    (rutas ?? []).find((r) => r.documentId === config?.turnoEnCurso?.rutaId) ??
-    (form.rutasUrbanaIds.length === 1
-      ? (rutas ?? []).find((r) => r.documentId === form.rutasUrbanaIds[0])
-      : undefined);
   const alternarRuta = (documentId: string) =>
     setForm({
       ...form,
@@ -121,7 +110,7 @@ export function ServicioUrbanoCard({
         <div>
           <div className={styles.kicker}>Servicio urbano</div>
           <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4 }}>
-            El pasajero paga la tarifa plana con su saldo al escanear el QR. El cobro se reparte de inmediato y no incluye equipaje.
+            {conductor ? `Conductor asignado · ${conductor}` : 'Asigna un conductor a esta unidad para que pueda abrir turno y cobrar pasajes.'}
           </div>
         </div>
         <div style={{ marginLeft: 'auto' }}>
@@ -148,7 +137,7 @@ export function ServicioUrbanoCard({
               style={{ marginLeft: 'auto', fontSize: 13 }}
               disabled={cerrarTurno.isPending}
               onClick={() => {
-                if (confirm(`¿Cerrar el turno de ${config.turnoEnCurso!.conductor}? Su unidad deja de cobrar por QR.`))
+                if (confirm(`¿Cerrar el turno de ${config.turnoEnCurso!.conductor}? La unidad dejará de cobrar pasajes hasta el próximo turno.`))
                   cerrarTurno.mutate();
               }}
             >
@@ -165,8 +154,7 @@ export function ServicioUrbanoCard({
       {config?.desincronizada && (
         <div style={s2.trabado}>
           <strong>Esta unidad quedó marcada en servicio sin turno.</strong> Pasa si la app del
-          conductor murió a mitad de camino. Mientras siga así el chip miente y el QR podría
-          cobrar sin nadie responsable.
+          conductor se cerró durante el recorrido. Cierra el turno para que el conductor pueda iniciar uno nuevo.
           <div style={{ marginTop: 10 }}>
             <button
               className={ui.btnPrimary}
@@ -181,9 +169,9 @@ export function ServicioUrbanoCard({
       )}
 
       <div style={{ marginTop: 16 }}>
-        <span className={ui.fieldLabel}>Rutas que puede hacer esta unidad</span>
+        <span className={ui.fieldLabel}>Rutas asignadas a la unidad</span>
         <div style={{ fontSize: 13, color: 'var(--text-soft)', margin: '4px 0 10px' }}>
-          Si marcas más de una, el conductor escoge cuál hace al abrir su turno.
+          El conductor elige una de las rutas guardadas al abrir su turno. La tarifa se toma de esa ruta.
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {(rutas ?? []).length === 0 && (
@@ -210,11 +198,12 @@ export function ServicioUrbanoCard({
                 <input
                   type="checkbox"
                   checked={marcada}
+                  disabled={guardar.isPending || (marcada && config?.turnoEnCurso?.rutaId === r.documentId)}
                   onChange={() => alternarRuta(r.documentId)}
                 />
                 <span style={{ fontWeight: 600 }}>{r.nombre}</span>
                 <span style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-                  Bs {Number(r.tarifaBs).toLocaleString('es-VE')}
+                  {textoTarifa(r)}{config?.turnoEnCurso?.rutaId === r.documentId && ' · En turno'}
                 </span>
               </label>
             );
@@ -253,11 +242,6 @@ export function ServicioUrbanoCard({
           El reparto (después de la comisión de la plataforma) suma {suma}% {sumaOk ? '' : '— debe sumar 100%'}
         </span>
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
-          {tieneRutas && (
-            <button className={ui.btnSecondary} style={{ fontSize: 14 }} onClick={() => setModalQr(true)}>
-              Ver QR de la unidad
-            </button>
-          )}
           <button
             className={ui.btnPrimary}
             style={{ fontSize: 14 }}
@@ -269,40 +253,11 @@ export function ServicioUrbanoCard({
         </div>
       </div>
       {guardar.isError && (
-        <div style={{ fontSize: 13, color: 'var(--bad-text)', marginTop: 8 }}>No se pudo guardar. Revisa el reparto.</div>
+        <div role="alert" style={{ fontSize: 13, color: 'var(--bad-text)', marginTop: 8 }}>{guardar.error instanceof ApiError && guardar.error.code === 'unidad_con_turno_abierto'
+          ? 'Cierra el turno de la unidad antes de retirar su ruta en servicio.' : 'No se pudo guardar la configuración de la unidad. Revisa el reparto e inténtalo otra vez.'}</div>
       )}
 
-      {modalQr && (
-        <div className={styles.velo}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()} style={{ maxWidth: 420 }}>
-            <div className="ficha-imprimible" style={{ textAlign: 'center', padding: '10px 0', background: '#fff' }}>
-              <div style={{ fontSize: 13, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'var(--text-faint)' }}>
-                Paga tu pasaje aquí
-              </div>
-              <div style={{ fontSize: 24, fontWeight: 700, margin: '6px 0 2px' }}>{lineaNombre}</div>
-              <div style={{ fontSize: 15, color: 'var(--text-soft)', marginBottom: 14 }}>
-                Unidad {numeroUnidad}
-                {rutaSel ? ` · ${rutaSel.nombre}` : ''}
-              </div>
-              <div style={{ background: '#fff', display: 'inline-block', padding: 16, borderRadius: 16, border: '1px solid var(--border)' }}>
-                <QRCodeSVG value={urlPago} size={220} level="M" />
-              </div>
-              <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 12 }}>
-                Escanea con la cámara de tu teléfono y paga con tu saldo de Butaca En Línea.
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 4 }}>butacaenlinea.com</div>
-            </div>
-            <div className="no-print" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
-              <button className={ui.btnSecondary} onClick={() => setModalQr(false)}>
-                Cerrar
-              </button>
-              <button className={ui.btnPrimary} onClick={() => window.print()}>
-                Imprimir
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+
     </div>
   );
 }

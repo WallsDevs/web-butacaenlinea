@@ -1,3 +1,4 @@
+import type { TarifaUrbana, TipoPasaje } from '../urbano';
 /** Funciones por recurso — el único lugar que conoce las rutas del backend. */
 import { api, API_URL } from './client';
 import type {
@@ -975,7 +976,8 @@ export interface UnidadUrbana {
   unidad: { documentId: string; numero: string };
   linea: { nombre: string };
   /** `null` = la unidad no tiene ruta urbana guardada: no cobra. */
-  ruta: {
+  ruta: TarifaUrbana & {
+    tipoViaje?: 'urbano' | 'extraurbano';
     documentId?: string;
     nombre: string;
     tarifaBs: number;
@@ -1002,23 +1004,23 @@ export interface ParadaTramo {
  * Si la respuesta se pierde (sin señal) y se reintenta, el servidor devuelve
  * el mismo pago (`repetido`) en vez de cobrar otra vez.
  */
-export const pagarPasajeUrbano = (unidadId: string, clave: string, tramo?: { desdeOrden: number; hastaOrden: number }) =>
-  api<{ pagado: boolean; repetido?: boolean; tarifaBs: number; ruta: string; unidad: string; linea: string; desde: ParadaTramo | null; hasta: ParadaTramo | null; hora: string; saldoBs: number }>(
+export const pagarPasajeUrbano = (unidadId: string, clave: string, seleccion: { montoEsperadoBs: number; terminal?: string; turnoId?: string; rutaId?: string; tipoPasaje?: TipoPasaje; desdeOrden?: number; hastaOrden?: number }) =>
+  api<{ pagado: boolean; repetido?: boolean; tipoPasaje?: TipoPasaje | null; medio?: 'qr' | 'nfc'; tarifaBs: number; ruta: string; unidad: string; linea: string; desde: ParadaTramo | null; hasta: ParadaTramo | null; hora: string; saldoBs: number }>(
     '/api/urbano/pagar',
-    { method: 'POST', body: { unidadId, idempotencyKey: clave, ...(tramo ?? {}) } }
+    { method: 'POST', body: { unidadId, idempotencyKey: clave, ...seleccion } }
   );
-export interface CobrosUrbanos {
+export interface CobrosUrbanos extends TarifaUrbana {
   unidad: string;
   ruta: string | null;
   tarifaBs: number;
   porTramos?: boolean;
-  pagos: { documentId: string; hora: string; pasajero: string; montoBs: number; desde?: ParadaTramo | null; hasta?: ParadaTramo | null }[];
+  pagos: { documentId: string; hora: string; pasajero: string; tipoPasaje?: TipoPasaje | null; medio?: 'nfc' | 'qr'; montoBs: number; desde?: ParadaTramo | null; hasta?: ParadaTramo | null }[];
   totalHoy: number;
   recaudoHoyBs: number;
 }
 export const getCobrosUrbanos = (unidad: string) =>
   api<CobrosUrbanos>(`/api/urbano/cobros?unidad=${unidad}`);
-export interface MapaRutaUrbana {
+export interface MapaRutaUrbana extends TarifaUrbana {
   nombre: string;
   linea: string;
   tarifaBs: number;
@@ -1030,7 +1032,7 @@ export interface MapaRutaUrbana {
   unidades: { documentId: string; numero: string; lat: number; lng: number; hora: string }[];
 }
 /** Ruta urbana en el listado público: lo que ve quien espera en la parada. */
-export interface RutaUrbanaPublica {
+export interface RutaUrbanaPublica extends TarifaUrbana {
   documentId: string;
   nombre: string;
   linea: string | null;
@@ -1104,11 +1106,11 @@ export interface TramoTrazado {
   modo: 'calles' | 'mano';
   puntos: [number, number][];
 }
-export interface RutaUrbanaDto {
+export interface RutaUrbanaDto extends TarifaUrbana {
   documentId: string;
   nombre: string;
   tarifaBs: number;
-  /** Cortes de tarifa; vacío = tarifa plana. */
+  /** Cortes históricos entre paradas. */
   tramos?: import('../urbano').Tramo[];
   /** Sale y vuelve al mismo punto: el recorrido cierra de la última parada al origen. */
   circuito?: boolean;
@@ -1541,3 +1543,24 @@ export interface VisitasOrigen {
   dias: { dia: string; visitas: number }[];
 }
 export const getVisitas = () => api<VisitasOrigen[]>('/api/admin/visitas');
+
+export interface TurnoDeUnidad {
+  documentId: string;
+  estado: 'abierto' | 'cerrado';
+  tipoViaje: string;
+  abiertoEn: string | null;
+  cerradoEn: string | null;
+  conductor: string | null;
+  unidad: string | null;
+  ruta: string | null;
+  km: number;
+  cierre: { pasajeros: number; cobradoBs: number } | null;
+}
+export interface RegistroTurno {
+  turno: TurnoDeUnidad;
+  pasajeros: { nombre: string | null; hora: string | null; tipo: 'cobro' | 'validacion'; boleto: string | null; medio: string | null; montoBs: number | null }[];
+  recorrido: { total: number; puntos: { lat: number; lng: number; hora: string }[] };
+}
+export const getTurnosUnidad = (unidadId: string, pagina: number) =>
+  api<TurnoDeUnidad[]>(`/api/empresa/turnos-conductor?${new URLSearchParams({ unidadId, pagina: String(pagina) })}`);
+export const getRegistroTurno = (id: string) => api<RegistroTurno>(`/api/turnos-conductor/${encodeURIComponent(id)}/registro`);

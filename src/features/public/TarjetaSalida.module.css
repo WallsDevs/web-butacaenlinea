@@ -17,8 +17,9 @@
   overflow-wrap: anywhere;
   cursor: pointer;
 }
-.tarjeta:hover, .tarjeta[aria-expanded="true"] { border-color: var(--blue-600); background: var(--surface-alt); }
+button.tarjeta:hover, .tarjeta[aria-expanded="true"] { border-color: var(--blue-600); background: var(--surface-alt); }
 .tarjeta:focus-visible { outline: 3px solid var(--blue-700); outline-offset: -4px; }
+article.tarjeta { cursor: default; }
 .horario {
   grid-area: hora;
   display: grid;

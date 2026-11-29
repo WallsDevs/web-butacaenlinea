@@ -103,7 +103,7 @@ export default function EmpresaWallet() {
           )}
           {!isLoading && !movimientos.length && (
             <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-soft)', fontSize: 14 }}>
-              Todavía no hay movimientos. Aparecen aquí al cobrar un pasaje urbano por QR o una venta pagada con saldo.
+              Todavía no hay movimientos. Aquí verás los cobros de pasajes urbanos y las ventas pagadas con saldo.
             </div>
           )}
         </div>

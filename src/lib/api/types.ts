@@ -55,6 +55,8 @@ export interface RutaDto {
   codigo: string;
   nombre: string;
   tipoViaje: TipoViaje;
+  tarifaBs?: number | null;
+  tarifaLargaBs?: number | null;
   origen: string;
   destino: string;
   duracionMin: number;
@@ -258,6 +260,9 @@ export type ResultadoValidacion =
   | 'vencido'
   | 'anulado'
   | 'salida_incorrecta'
+  | 'pago_pendiente'
+  | 'turno_incorrecto'
+  | 'boleto_de_la_linea'
   | 'no_encontrado';
 
 export interface RespuestaValidacion {
@@ -380,6 +385,7 @@ export interface PiezaEquipaje {
   estadoCobro: 'incluida' | 'cobrada' | 'pendiente' | 'exonerada';
 }
 export interface PasajeroManifiesto {
+  pagoVerificado?: boolean;
   documentId?: string;
   folio: string;
   qrId: string;
@@ -399,6 +405,7 @@ export interface PasajeroManifiesto {
 }
 export interface Manifiesto {
   salida: {
+    turnoId?: string | null;
     documentId: string;
     estado: SalidaDto['estado'];
     fechaHoraSalida: string;

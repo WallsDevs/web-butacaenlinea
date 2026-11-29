@@ -99,6 +99,8 @@
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
+.tarifasDobles { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.tarifasDobles .importe { font-size: clamp(1.2rem, 2vw, 1.6rem); }
 .importe small { display: block; font-size: 13px; font-weight: 500; letter-spacing: 0; margin-bottom: 2px; }
 
 .detalle {

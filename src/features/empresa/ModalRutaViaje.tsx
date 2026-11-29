@@ -10,6 +10,9 @@ import styles from './ModalRutaViaje.module.css';
 export interface FormRuta {
   documentId: string | null;
   tipoViaje: TipoViaje;
+  tarifaBs: string;
+  tarifaLargaBs: string;
+  preventaExtraurbana: boolean;
   codigo: string;
   origen: string;
   destino: string;
@@ -84,8 +87,13 @@ export function ModalRutaViaje({
     cambiar({ duracionMin: total > 0 ? String(total) : '' });
   };
   const escritoSinLista = !avisoCiudades && [form.origen, form.destino].some((c) => c.trim() && !ciudadOficial(c));
-  const listo = Boolean(origen && destino && Number(precioIda) > 0);
-  const pista = !origen || !destino ? 'Elige el origen y el destino.' : !(Number(precioIda) > 0) ? 'Ponle precio al pasaje.' : null;
+  const extraurbana = form.tipoViaje === 'extraurbano';
+  const conPreventa = !extraurbana || form.preventaExtraurbana;
+  const montoValido = (valor: string) => /^\d+(?:\.\d{1,2})?$/.test(valor) && Number(valor) > 0;
+  const pista = !origen || !destino ? 'Elige el origen y el destino.'
+    : extraurbana && (!montoValido(form.tarifaBs) || (form.tarifaLargaBs !== '' && !montoValido(form.tarifaLargaBs))) ? 'Indica una tarifa de abordaje positiva con hasta dos decimales.'
+    : conPreventa && !(Number(precioIda) > 0) ? 'Indica el precio del puesto.' : null;
+  const listo = !pista;
 
   const tramoIda = origen && destino ? `${origen} → ${destino}` : 'Ida';
   const tramoVuelta = origen && destino ? `${destino} → ${origen}` : 'Vuelta';
@@ -212,9 +220,18 @@ export function ModalRutaViaje({
           )}
         </section>
 
+        {extraurbana && <section className={styles.seccion}>
+          <div className={styles.rotulo}>Pago a bordo · Bs</div>
+          <div className={styles.datos}>
+            <Field label={form.tarifaLargaBs ? 'Pasaje corto (Bs)' : 'Pasaje (Bs)'} type="number" min="0.01" step="0.01" value={form.tarifaBs} onChange={e => cambiar({ tarifaBs: e.target.value })}/>
+            <Field label="Pasaje largo (Bs, opcional)" type="number" min="0.01" step="0.01" value={form.tarifaLargaBs} onChange={e => cambiar({ tarifaLargaBs: e.target.value })}/>
+          </div>
+          <p className={styles.nota}>Deja el pasaje largo vacío para cobrar una tarifa única. El pasajero paga al subir con tarjeta NFC o QR.</p>
+          <label><input type="checkbox" checked={form.preventaExtraurbana} onChange={e => cambiar({ preventaExtraurbana: e.target.checked })}/> Ofrecer también puestos en preventa</label>
+        </section>}
         {/* El precio: una fila por clase de asiento y una columna por sentido.
             La vuelta repite el de la ida mientras no se escriba otro. */}
-        <section className={styles.seccion}>
+        {conPreventa && <section className={styles.seccion}>
           <div className={styles.rotulo}>Precio del pasaje · USD</div>
           <div className={`${styles.tarifa} ${form.idaYVuelta ? styles.tarifaDoble : ''}`}>
             <div className={`${styles.fila} ${styles.filaCabeza}`}>
@@ -280,7 +297,7 @@ export function ModalRutaViaje({
             Cada clase cobra su propio precio, no se suma al pasaje: solo en unidades que tengan esos puestos; el resto paga el pasaje normal.
             {form.idaYVuelta && ' Si dejas la vuelta vacía, cobra lo mismo que la ida.'}
           </div>
-        </section>
+        </section>}
         </div>
       </div>
 
@@ -292,7 +309,8 @@ export function ModalRutaViaje({
                 {origen} {form.idaYVuelta ? '⇄' : '→'} {destino}
               </strong>
               {duration(duracion)}
-              {Number(precioIda) > 0 ? ` · $${precioIda}${form.idaYVuelta && vuelta !== precioIda ? ` / $${vuelta}` : ''}` : ''}
+              {extraurbana && Number(form.tarifaBs) > 0 && ` · A bordo Bs ${form.tarifaBs}${form.tarifaLargaBs ? ' / Bs ' + form.tarifaLargaBs : ''}`}
+              {conPreventa && Number(precioIda) > 0 ? ` · $${precioIda}${form.idaYVuelta && vuelta !== precioIda ? ` / $${vuelta}` : ''}` : ''}
             </>
           ) : (
             pista

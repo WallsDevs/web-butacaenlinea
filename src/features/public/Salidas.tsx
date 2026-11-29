@@ -1,3 +1,4 @@
+import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -77,7 +78,7 @@ export default function Salidas() {
   };
 
   const ordenadas = useMemo(() => {
-    const lista = [...(salidas ?? [])].filter((s) => libresDe(s) >= criterios.pasajeros);
+    const lista = [...(salidas ?? [])].filter((s) => soloPagoABordo(s) || libresDe(s) >= criterios.pasajeros);
     const minPrecio = (s: (typeof lista)[number]) => Math.min(...Object.values(s.preciosUsd ?? { x: 99 }));
     if (orden === 'precio') lista.sort((a, b) => minPrecio(a) - minPrecio(b));
     if (orden === 'tipo') lista.sort((a, b) => (a.unidad?.marcaModelo ?? '').localeCompare(b.unidad?.marcaModelo ?? ''));

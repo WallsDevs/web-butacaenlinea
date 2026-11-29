@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getCobrosUrbanos, getUnidades } from '../../lib/api/endpoints';
+import { textoTarifa } from '../../lib/urbano';
 import { hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
 import ui from '../../components/ui/ui.module.css';
@@ -94,7 +95,7 @@ export default function Colector() {
             }}
           >
             <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-              Unidad {cobros.unidad} · {cobros.ruta ?? 'sin ruta'} · pasaje {bs(cobros.tarifaBs)}
+              Unidad {cobros.unidad} · {cobros.ruta ?? 'sin ruta'}{cobros.ruta && ' · ' + textoTarifa(cobros)}
             </div>
             <div style={{ display: 'flex', justifyContent: 'center', gap: 36, marginTop: 10 }}>
               <div>
@@ -142,7 +143,7 @@ export default function Colector() {
                     {p.hasta && <span style={{ fontWeight: 700, color: 'var(--blue-700)' }}> · se baja en {p.hasta.nombre}</span>}
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                    {hora(p.hora)}{p.desde && p.hasta ? ` · ${p.desde.nombre} → ${p.hasta.nombre}` : ''}
+                    {hora(p.hora)}{p.tipoPasaje && ' · Pasaje ' + p.tipoPasaje}{p.medio && (p.medio === 'nfc' ? ' · Tarjeta NFC' : ' · QR')}{p.desde && p.hasta ? ` · ${p.desde.nombre} → ${p.hasta.nombre}` : ''}
                   </div>
                 </div>
                 <div style={{ fontWeight: 700 }}>{bs(p.montoBs)}</div>
