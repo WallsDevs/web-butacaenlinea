@@ -132,7 +132,7 @@ const tablaSalidas = (titulo, filas) =>
   filas.length
     ? `<section><h2>${esc(titulo)}</h2><table><thead><tr><th>Día</th><th>Sale</th><th>Llega</th><th>Línea</th><th>Desde</th></tr></thead><tbody>${filas
         .slice(0, 20)
-        .map((f) => `<tr><td>${esc(f.fecha)}</td><td>${esc(f.hora)}</td><td>${esc(f.horaLlegada ?? '—')}</td><td>${esc(f.linea ?? '')}</td><td>${f.desdeUsd != null ? `$${f.desdeUsd}${f.desdeBs ? ` · Bs ${f.desdeBs.toLocaleString('es-VE')}` : ''}` : '—'}</td></tr>`)
+        .map((f) => `<tr><td>${esc(f.fecha)}</td><td>${esc(f.hora)}</td><td>${esc(f.horaLlegada ?? '—')}</td><td>${esc(f.linea ?? '')}</td><td>${f.pagoABordo && f.desdeBs != null ? `Bs ${f.desdeBs.toLocaleString('es-VE')} · Pago a bordo` : f.desdeUsd != null ? `$${f.desdeUsd}${f.desdeBs ? ` · Bs ${f.desdeBs.toLocaleString('es-VE')}` : ''}` : '—'}</td></tr>`)
         .join('')}</tbody></table></section>`
     : '';
 const lista = (titulo, items) => (items.length ? `<section><h2>${esc(titulo)}</h2><ul>${items.map(([href, texto]) => `<li><a href="${href}">${esc(texto)}</a></li>`).join('')}</ul></section>` : '');

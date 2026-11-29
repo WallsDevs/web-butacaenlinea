@@ -1,3 +1,5 @@
+import { soloPagoABordo } from '../../seo/contenido.mjs';
+import { textoTarifa } from '../../lib/urbano';
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -77,7 +79,7 @@ function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
           {activas > 0 ? `${activas} ${activas === 1 ? 'buseta' : 'busetas'} en servicio` : 'Sin busetas en servicio'}
         </span>
         <span className={formulario.tarifaRuta}>
-          {ruta.porTramos && 'Desde '}<strong>Bs {ruta.tarifaBs.toLocaleString('es-VE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</strong> por pasaje
+          <strong>{textoTarifa(ruta)}</strong>
         </span>
       </div>
       <Link className={formulario.mapaRuta} to={`/mapa/${ruta.documentId}`} aria-label={`Ver recorrido de ${ruta.nombre}`}>
@@ -178,7 +180,7 @@ export function BuscadorPasajes({ enPanel = false, modalidad = 'Nacional', elegi
     const total = s.unidad?.configuracionAsientos?.pisos?.reduce((acc, p) => acc + capacidadPiso(p), 0) ?? 0;
     return Math.max(0, total - (ocupacion?.[s.documentId] ?? 0));
   };
-  const lista = buscarSalidas ? (salidas ?? []).filter((s) => !ocupacion || libresDe(s) >= pax) : [];
+  const lista = buscarSalidas ? (salidas ?? []).filter((s) => soloPagoABordo(s) || !ocupacion || libresDe(s) >= pax) : [];
   const recorridos = urbano ? (urbanas.data ?? []).filter(r =>
     (!origen || r.origen === origen) && (!destino || r.destino === destino)) : [];
   const hayResultados = Boolean(lista.length || recorridos.length);
@@ -274,7 +276,7 @@ export function BuscadorPasajes({ enPanel = false, modalidad = 'Nacional', elegi
                     <li key={s.documentId}>
                       <TarjetaSalida salida={s} libres={ocupacion ? libresDe(s) : undefined} abierta={elegida}
                         alElegir={() => setAbierta(elegida ? null : s.documentId)} />
-                      {elegida && <PanelAsientos salidaId={s.documentId} pax={pax}/>}
+                      {elegida && !soloPagoABordo(s) && <PanelAsientos salidaId={s.documentId} pax={pax}/>}
                     </li>
                   );
                 })}

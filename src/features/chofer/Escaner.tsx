@@ -22,6 +22,9 @@ const TEXTO_RESULTADO: Record<RespuestaValidacion['resultado'], { titulo: string
   duplicado: { titulo: 'QR ya validado · duplicado', ok: false },
   vencido: { titulo: 'Boleto vencido', ok: false },
   anulado: { titulo: 'Boleto anulado', ok: false },
+  pago_pendiente: { titulo: 'El pago de este boleto requiere confirmación', ok: false },
+  turno_incorrecto: { titulo: 'Abre el turno de esta salida desde la app del conductor', ok: false },
+  boleto_de_la_linea: { titulo: 'Valida este boleto con el sistema de la línea', ok: false },
   salida_incorrecta: { titulo: 'Es de otra salida', ok: false },
   no_encontrado: { titulo: 'Código no reconocido', ok: false },
 };
@@ -52,16 +55,16 @@ export default function Escaner() {
 
   // Manifiesto en vivo + precarga a IndexedDB (funciona sin señal después)
   const { data: manifiesto } = useQuery<Manifiesto>({
-    queryKey: ['manifiesto', salidaId],
+    queryKey: ['manifiesto', salidaId, usuarioSesion?.id],
     queryFn: () => getManifiesto(salidaId!),
     enabled: Boolean(salidaId) && !offline,
     refetchInterval: 8000,
   });
   useEffect(() => {
-    if (manifiesto && salidaId) {
-      precargarViaje(salidaId, manifiesto).catch(() => {});
+    if (manifiesto && salidaId && usuarioSesion) {
+      precargarViaje(salidaId, manifiesto, usuarioSesion.id).catch(() => {});
     }
-  }, [manifiesto, salidaId]);
+  }, [manifiesto, salidaId, usuarioSesion]);
 
   const refrescarLocal = useCallback(async () => {
     setPendientes(await pendientesDeSincronizar());

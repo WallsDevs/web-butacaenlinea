@@ -1,3 +1,4 @@
+import { textoTarifa } from '../../lib/urbano';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -6,7 +7,6 @@ import { useSeo } from '../../lib/seo';
 import ui from '../../components/ui/ui.module.css';
 import { Letrero } from '../../components/ui/Letrero';
 
-const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
 
 /**
  * "¿Por dónde viene mi buseta?" — la entrada del pasajero que ESPERA.
@@ -157,7 +157,7 @@ export default function Busetas() {
                 </div>
               )}
               <div style={{ fontSize: 13, color: 'var(--text-faint)', marginTop: 4 }}>
-                {r.linea} · pasaje {r.porTramos ? `desde ${bs(r.tarifaBs)}` : bs(r.tarifaBs)}
+                {r.linea} · {textoTarifa(r)}
                 {r.kmALaParadaMasCercana !== null &&
                   ` · parada más cerca a ${r.kmALaParadaMasCercana.toLocaleString('es-VE')} km`}
               </div>

@@ -13,6 +13,7 @@ import {
 } from '../../lib/api/endpoints';
 import { useAuth } from '../../stores/auth';
 import { ApiError } from '../../lib/api/client';
+import { textoTarifa } from '../../lib/urbano';
 import { duracion } from '../../lib/time';
 import { ModalRutaViaje, type FormRuta } from './ModalRutaViaje';
 import { StatusChip } from '../../components/ui/StatusChip';
@@ -28,6 +29,7 @@ import styles from '../flota/flota.module.css';
 const NUEVA: FormRuta = {
   documentId: null,
   tipoViaje: 'nacional',
+  tarifaBs: '', tarifaLargaBs: '', preventaExtraurbana: false,
   codigo: '',
   origen: '',
   destino: '',
@@ -70,7 +72,7 @@ const TIPOS_RUTA = { ...NOMBRE_TIPO_VIAJE, urbana: 'Urbana' };
 
 /**
  * Todas las rutas de la línea en una sola tabla: las de viaje (entre
- * ciudades, con asientos y salidas) y las urbanas (tarifa plana por QR), con
+ * ciudades, con asientos y salidas) y las urbanas (cobro a bordo), con
  * filtro por tipo y búsqueda. Un solo «Nueva ruta» pregunta el tipo.
  */
 export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }) {
@@ -94,7 +96,7 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
   const slug = useAuth((s) => s.usuario)?.linea?.slug;
   const { data: rutas, isLoading } = useQuery({ queryKey: ['rutas', slug], queryFn: () => getRutas(slug) });
 
-  // Rutas urbanas: tarifa plana en Bs, sin asientos ni salidas (pasaje por QR)
+  // En las rutas urbanas la empresa define la tarifa en bolívares.
   const [formUrbana, setFormUrbana] = useState<FormUrbana | null>(null);
   const [errorUrbana, setErrorUrbana] = useState<string | null>(null);
   // Un fallo al guardar se dice con su código: antes el modal se quedaba mudo
@@ -102,6 +104,7 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
     e instanceof ApiError
       ? e.status === 401
         ? 'Tu sesión venció: vuelve a entrar y guarda de nuevo.'
+        : e.code === 'tarifa_invalida' || e.code === 'tarifas_invalidas' ? 'Revisa los importes de la ruta e indica valores positivos con hasta dos decimales.'
         : e.code === 'tramos_invalidos'
           ? 'Revisa los cortes de tarifa: cada tramo necesita precio y deben ir en orden.'
           : `No se pudo guardar (${e.status || 'sin conexión'} · ${e.code}).`
@@ -111,12 +114,14 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
     mutationFn: (f: FormUrbana) =>
       guardarRutaUrbana(f.documentId, {
         nombre: f.nombre.trim(),
-        // Con tramos, la tarifa plana queda como «desde» (el tramo más barato) para pantallas viejas
-        tarifaBs: f.porTramos ? Math.min(...tramosDe(f).map((t) => t.precioBs)) : Number(f.tarifaBs),
+        modoTarifa: f.modoTarifa,
+        ...(f.modoTarifa === 'corto_largo'
+          ? { tarifaCortaBs: Number(f.tarifaCortaBs), tarifaLargaBs: Number(f.tarifaLargaBs) }
+          : { tarifaBs: f.modoTarifa === 'tramos' ? Math.min(...tramosDe(f).map(t => t.precioBs)) : Number(f.tarifaBs) }),
         tramos: tramosDe(f),
         circuito: f.circuito,
         letreros: f.letreros,
-        activa: true,
+        activa: f.activa,
         // El trazo por las calles y las paradas con nombre: lo que ve el pasajero
         recorrido: f.recorrido,
         // Cómo se arma cada tramo (puntos de paso o a mano), para poder seguir editándolo
@@ -125,6 +130,7 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['rutas-urbanas'] });
+      queryClient.invalidateQueries({ queryKey: ['rutas-urbanas-publicas'] });
       setFormUrbana(null);
       setErrorUrbana(null);
     },
@@ -140,6 +146,7 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
       guardarRuta(f.documentId, {
         codigo: f.codigo,
         tipoViaje: f.tipoViaje,
+        ...(f.tipoViaje === 'extraurbano' && { tarifaBs: Number(f.tarifaBs), tarifaLargaBs: f.tarifaLargaBs ? Number(f.tarifaLargaBs) : null }),
         nombre: `Ruta ${f.codigo} · ${ciudadOficial(f.origen) ?? f.origen} — ${ciudadOficial(f.destino) ?? f.destino}`,
         origen: ciudadOficial(f.origen) ?? f.origen,
         destino: ciudadOficial(f.destino) ?? f.destino,
@@ -151,14 +158,14 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
         ...(f.idaYVuelta
           ? {
               tarifasVuelta: f.tarifas
-                .filter((t) => t.claseServicio && Number(t.precioUsd) > 0)
+                .filter((t) => (f.tipoViaje !== 'extraurbano' || f.preventaExtraurbana) && t.claseServicio && Number(t.precioUsd) > 0)
                 .map((t) => ({ claseServicio: t.claseServicio, precioUsd: Number(t.precioVuelta) > 0 ? Number(t.precioVuelta) : Number(t.precioUsd) })),
             }
           : {}),
         duracionMin: Number(f.duracionMin) || 0,
         distanciaKm: Number(f.distanciaKm) || 0,
         tarifas: f.tarifas
-          .filter((t) => t.claseServicio && Number(t.precioUsd) > 0)
+          .filter((t) => (f.tipoViaje !== 'extraurbano' || f.preventaExtraurbana) && t.claseServicio && Number(t.precioUsd) > 0)
           .map((t) => ({ claseServicio: t.claseServicio, precioUsd: Number(t.precioUsd) })),
         activa: true,
       }),
@@ -195,6 +202,8 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
     setForm({
       documentId: r.documentId,
       tipoViaje: r.tipoViaje ?? 'nacional',
+      tarifaBs: String(r.tarifaBs ?? ''), tarifaLargaBs: String(r.tarifaLargaBs ?? ''),
+      preventaExtraurbana: !!r.tarifas?.some(t => t.precioUsd > 0),
       codigo: r.codigo ?? '',
       origen: r.origen,
       destino: r.destino,
@@ -290,6 +299,10 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
       sub: [r.codigo ? `Código ${r.codigo}` : '', r.idaYVuelta ? 'Ida y vuelta' : 'Solo ida'].filter(Boolean).join(' · '),
       medida: r.duracionMin ? duracion(r.duracionMin) : '—',
       precio: (() => {
+        if (r.tipoViaje === 'extraurbano') return r.tarifaBs ? textoTarifa({
+          tarifaBs: r.tarifaBs, tarifaCortaBs: r.tarifaBs, tarifaLargaBs: r.tarifaLargaBs,
+          modoTarifa: r.tarifaLargaBs ? 'corto_largo' : 'unica',
+        }) : 'Configurar tarifa a bordo';
         // «$12» o «$12 / $10» (ida / vuelta) por clase
         const vuelta = r.idaYVuelta ? (rutas ?? []).find((x) => x.id === r.inversaId)?.tarifas : undefined;
         return (
@@ -316,7 +329,7 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
       sub: u.paradas?.length ? `${u.paradas[0]?.nombre ?? ''} → ${u.paradas[u.paradas.length - 1]?.nombre ?? ''}` : '',
       letreros: u.letreros,
       medida: u.paradas?.length ? `${u.paradas.length} paradas` : '—',
-      precio: u.tramos?.length ? `por tramos · desde Bs ${Number(u.tarifaBs).toLocaleString('es-VE', { minimumFractionDigits: 2 })}` : `Bs ${Number(u.tarifaBs).toLocaleString('es-VE', { minimumFractionDigits: 2 })}`,
+      precio: textoTarifa(u),
       texto: `${u.nombre} ${(u.paradas ?? []).map((p) => p.nombre).join(' ')}`.toLowerCase(),
       editar: () => {
         setTipo('urbana');
@@ -355,7 +368,12 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
         />
       </div>
 
-      <div className={ui.card} style={{ overflow: 'hidden' }}>
+      {eliminarUrbana.isError && <p role="alert" style={{ color: 'var(--bad-text)', marginBottom: 12 }}>
+        {eliminarUrbana.error instanceof ApiError && eliminarUrbana.error.code === 'ruta_con_turno_abierto'
+          ? 'Una unidad está de turno en esta ruta. Cierra el turno desde la ficha de la unidad antes de eliminar la ruta.'
+          : 'No se pudo eliminar la ruta. Inténtalo de nuevo.'}
+      </p>}
+      <div className={ui.card} style={{ overflowX: 'auto' }}>
         <table className={styles.tabla}>
           <thead>
             <tr>
@@ -400,7 +418,7 @@ export default function EmpresaRutas({ abrirNueva = 0 }: { abrirNueva?: number }
                     ? 'Ninguna ruta coincide con la búsqueda.'
                     : filas.length
                       ? 'No hay rutas de ese tipo.'
-                      : 'Todavía no tienes rutas. Crea la primera con «Nueva ruta»: de viaje entre ciudades o urbana por QR.'}
+                      : 'Crea tu primera ruta urbana o entre ciudades con «Nueva ruta».'}
                 </td>
               </tr>
             )}

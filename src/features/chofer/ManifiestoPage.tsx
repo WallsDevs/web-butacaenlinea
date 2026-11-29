@@ -38,7 +38,7 @@ export default function ManifiestoPage() {
   }, [salidas, salidaId]);
 
   const { data: manifiesto } = useQuery({
-    queryKey: ['manifiesto', salidaId],
+    queryKey: ['manifiesto', salidaId, usuarioSesion?.id],
     queryFn: () => getManifiesto(salidaId!),
     enabled: Boolean(salidaId),
     refetchInterval: 8000,
@@ -75,6 +75,7 @@ export default function ManifiestoPage() {
   const reporte = s.reporteSalida as ReporteSalida | null;
   const enRuta = s.estado === 'en_ruta';
   const finalizada = s.estado === 'finalizada';
+  const puedeOperar = Boolean(s.turnoId) || (enRuta && usuarioSesion?.role?.type === 'empresa');
 
   return (
     <div className={styles.manifiestoContenido}>
@@ -140,6 +141,8 @@ export default function ManifiestoPage() {
                   <td>
                     {p.estado === 'abordado' ? (
                       <StatusChip tono="ok">Abordado</StatusChip>
+                    ) : p.estado === 'descendido' ? (
+                      <StatusChip tono="neutral">Ya descendió</StatusChip>
                     ) : p.estado === 'pendiente' ? (
                       <StatusChip tono="warn">Pendiente</StatusChip>
                     ) : (
@@ -198,7 +201,7 @@ export default function ManifiestoPage() {
               <button
                 className={ui.btnPrimary}
                 style={{ padding: '13px 20px', borderRadius: 'var(--r-14)' }}
-                disabled={llegada.isPending}
+                disabled={llegada.isPending || !puedeOperar}
                 onClick={() => {
                   if (confirm(`¿Confirmar que la unidad llegó a ${s.ruta?.destino}? Quedará disponible allí.`)) llegada.mutate();
                 }}
@@ -210,13 +213,19 @@ export default function ManifiestoPage() {
             <button
               className={ui.btnPrimary}
               style={{ padding: '15px 24px', borderRadius: 'var(--r-14)' }}
-              disabled={cerrar.isPending}
+              disabled={cerrar.isPending || !puedeOperar}
               onClick={() => cerrar.mutate()}
             >
               {cerrar.isPending ? 'Cerrando…' : 'Cerrar abordaje · En Ruta'}
             </button>
           )}
         </div>
+        {!finalizada && !puedeOperar && (
+          <p role="status" className={styles.manifiestoMeta}>El conductor asignado debe abrir el turno de esta salida en su app.</p>
+        )}
+        {(cerrar.isError || llegada.isError) && (
+          <p role="alert">No se pudo actualizar la salida. Revisa tu conexión y el estado del turno.</p>
+        )}
       </div>
     </div>
   );

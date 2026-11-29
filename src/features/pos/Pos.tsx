@@ -1,3 +1,4 @@
+import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { PantallaCarga } from '../../components/ui/PantallaCarga';
@@ -116,6 +117,7 @@ export default function Pos() {
   const { data: salidas } = useQuery({
     queryKey: ['pos-salidas', usuario?.linea?.slug, destino, fecha],
     queryFn: () => getSalidas({ destino, desde, hasta, lineaSlug: usuario?.linea?.slug }),
+    select: filas => filas.filter(s => !soloPagoABordo(s)),
   });
 
   useEffect(() => {

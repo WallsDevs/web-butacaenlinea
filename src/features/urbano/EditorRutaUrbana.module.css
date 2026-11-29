@@ -1,0 +1,23 @@
+.cuerpo {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  min-height: 0;
+}
+
+.columnaMapa { display: flex; flex-direction: column; min-width: 0; padding: 10px; }
+.columnaLado {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 14px;
+  padding: 18px;
+  border-left: 1px solid var(--divider);
+  overflow-y: auto;
+}
+
+@media (max-width: 780px) {
+  .cuerpo { display: block; overflow: auto; }
+  .columnaMapa { height: clamp(260px, 38dvh, 380px); }
+  .columnaLado { border-left: 0; border-top: 1px solid var(--divider); padding: 14px; overflow: visible; }
+}

@@ -26,7 +26,7 @@ export default function EmpresaProgramacion() {
       <div className={styles.contenido} style={{ paddingBottom: 0 }}>
         <EncabezadoPantalla<Pestana>
           titulo="Salidas y rutas"
-          descripcion={conSalidas ? 'Programa las salidas que vende la taquilla y la web, y mantén tus rutas: de viaje entre ciudades y urbanas por QR.' : 'Las rutas urbanas que cobran por QR, con su tarifa y su recorrido.'}
+          descripcion={conSalidas ? 'Programa las salidas que vende la taquilla y la web. Aquí también puedes configurar tus rutas urbanas y sus tarifas.' : 'Configura el recorrido y las tarifas de tus rutas urbanas.'}
           pestanas={conSalidas ? { items: [{ id: 'salidas', label: 'Salidas' }, { id: 'rutas', label: 'Rutas' }], value: activa, onChange: (id) => setParams(id === 'rutas' ? { tab: 'rutas' } : {}, { replace: true }) } : undefined}
           acciones={
             activa === 'rutas' ? (

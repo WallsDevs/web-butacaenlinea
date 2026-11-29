@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { MapaParadas, type Referencia } from './MapaParadas';
 import { MAX_PARADAS, indiceParaInsertar, tramoMasCercano, trazarRecorrido } from './trazado';
 import marco from '../../components/ui/MarcoMapa.module.css';
+import vista from './EditorRutaUrbana.module.css';
 import { Field } from '../../components/ui/Field';
+import { modoTarifaDe, type ModoTarifa } from '../../lib/urbano';
 import { ApiError } from '../../lib/api/client';
 import { StatusChip } from '../../components/ui/StatusChip';
 import { Letrero } from '../../components/ui/Letrero';
@@ -21,8 +23,10 @@ export interface FormUrbana {
   documentId: string | null;
   nombre: string;
   tarifaBs: string;
-  /** Pasaje por tramos: las paradas marcadas como corte llevan el precio del tramo que termina en ellas. */
-  porTramos: boolean;
+  modoTarifa: ModoTarifa;
+  tarifaCortaBs: string;
+  tarifaLargaBs: string;
+  activa: boolean;
   /** Circuito: la buseta vuelve al origen después de la última parada. */
   circuito: boolean;
   /** El cartel del parabrisas: etiquetas cortas de por dónde pasa. */
@@ -51,7 +55,10 @@ export function nuevaFormUrbana(u?: RutaUrbanaDto): FormUrbana {
     documentId: u?.documentId ?? null,
     nombre: u?.nombre ?? '',
     tarifaBs: u ? String(u.tarifaBs) : '',
-    porTramos: tramos.length > 0,
+    modoTarifa: u ? modoTarifaDe(u) : 'unica',
+    tarifaCortaBs: u?.tarifaCortaBs != null ? String(u.tarifaCortaBs) : '',
+    tarifaLargaBs: u?.tarifaLargaBs != null ? String(u.tarifaLargaBs) : '',
+    activa: u?.activa ?? true,
     circuito: Boolean(u?.circuito),
     letreros: u?.letreros ?? [],
     paradas,
@@ -74,7 +81,7 @@ export function paradasParaGuardar(f: FormUrbana) {
 
 /** Los tramos que se mandan al servidor: cada parada-corte cierra el tramo con su precio. */
 export function tramosDe(f: FormUrbana): { hastaOrden: number; precioBs: number }[] {
-  if (!f.porTramos) return [];
+  if (f.modoTarifa !== 'tramos') return [];
   return f.paradas
     .filter((p, i) => i > 0 && p.cortePrecioBs !== undefined && Number(p.cortePrecioBs) > 0)
     .map((p) => ({ hastaOrden: p.orden, precioBs: Number(p.cortePrecioBs) }));
@@ -346,7 +353,10 @@ export function EditorRutaUrbana({
   const papelDe = (i: number) =>
     paradas.length < 2 ? 'Punto de partida' : i === 0 ? 'Origen' : i === paradas.length - 1 ? (form.circuito ? 'Última parada · vuelve al origen' : 'Destino') : 'Parada';
 
-  const listo = form.nombre.trim().length > 0 && paradas.length >= 2 && (form.porTramos ? cortesValidos : Number(form.tarifaBs) > 0);
+  const importeValido = (texto: string) => /^\d{1,8}(?:\.\d{1,2})?$/.test(texto) && Number(texto) > 0;
+  const tarifasValidas = form.modoTarifa === 'tramos' ? cortesValidos : form.modoTarifa === 'corto_largo'
+    ? importeValido(form.tarifaCortaBs) && importeValido(form.tarifaLargaBs) : importeValido(form.tarifaBs);
+  const listo = form.nombre.trim().length > 0 && paradas.length >= 2 && tarifasValidas;
 
   return (
     <div className={ui.velo ?? ''} style={estilos.velo}>
@@ -373,8 +383,8 @@ export function EditorRutaUrbana({
           </button>
         </div>
 
-        <div style={estilos.cuerpo}>
-          <div style={estilos.columnaMapa}>
+        <div className={vista.cuerpo}>
+          <div className={vista.columnaMapa}>
             <MapaParadas
               paradas={paradas}
               recorrido={form.recorrido}
@@ -429,23 +439,8 @@ export function EditorRutaUrbana({
             />
           </div>
 
-          <div style={estilos.columnaLado}>
-            <div style={{ display: 'grid', gridTemplateColumns: form.porTramos ? '1fr' : '1fr 130px', gap: 12 }}>
-              <Field
-                label="Nombre de la ruta"
-                value={form.nombre}
-                onChange={(e) => setForm({ ...form, nombre: e.target.value })}
-              />
-              {!form.porTramos && (
-                <Field
-                  label="Pasaje (Bs)"
-                  type="number"
-                  min={0}
-                  value={form.tarifaBs}
-                  onChange={(e) => setForm({ ...form, tarifaBs: e.target.value })}
-                />
-              )}
-            </div>
+          <div className={vista.columnaLado}>
+            <Field label="Nombre de la ruta" value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })}/>
 
             {/* Etiquetas: se eligen de la lista guardada de la línea (con buscador) o se crean ahí mismo */}
             <div style={{ marginTop: 12 }}>
@@ -518,37 +513,24 @@ export function EditorRutaUrbana({
               </div>
             </div>
 
-            {/* Cómo se cobra: un solo pasaje, o por tramos entre paradas marcadas como corte */}
-            <div style={{ marginTop: 12 }}>
-              <div className={ui.fieldLabel} style={{ marginBottom: 6 }}>Cómo se cobra el pasaje</div>
-              <div role="tablist" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4, padding: 4, borderRadius: 12, background: 'var(--pill-bg, #EEF2F9)' }}>
-                {([[false, 'Pasaje único'], [true, 'Por tramos']] as [boolean, string][]).map(([valor, etiqueta]) => (
-                  <button
-                    key={etiqueta}
-                    type="button"
-                    role="tab"
-                    aria-selected={form.porTramos === valor}
-                    onClick={() => setForm((f) => ({ ...f, porTramos: valor }))}
-                    style={{
-                      padding: '9px 12px',
-                      borderRadius: 9,
-                      fontSize: 13,
-                      fontWeight: 700,
-                      color: form.porTramos === valor ? 'var(--blue-700)' : 'var(--text-soft)',
-                      background: form.porTramos === valor ? 'var(--surface)' : 'transparent',
-                      boxShadow: form.porTramos === valor ? '0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border)' : 'none',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {etiqueta}
-                  </button>
-                ))}
+            <div style={{ marginTop: 16 }}>
+              <div className={ui.fieldLabel} style={{ marginBottom: 6 }}>Tarifa del pasaje</div>
+              <div role="group" aria-label="Tarifa del pasaje" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                {([['unica', 'Tarifa única'], ['corto_largo', 'Corto y largo'], ['tramos', 'Por paradas']] as const)
+                  .filter(([modo]) => modo !== 'tramos' || inicial.modoTarifa === 'tramos')
+                  .map(([modo, nombre]) => <button key={modo} type="button" aria-pressed={form.modoTarifa === modo}
+                    className={form.modoTarifa === modo ? ui.btnPrimary : ui.btnSecondary}
+                    onClick={() => setForm(f => ({ ...f, modoTarifa: modo }))}>{nombre}</button>)}
               </div>
-              <div style={{ fontSize: 12, color: 'var(--text-soft)', marginTop: 6, lineHeight: 1.45 }}>
-                {form.porTramos
-                  ? 'Marca en la lista las paradas donde cambia el precio (cortes) y ponle precio a cada tramo. El pasajero dice desde dónde hasta dónde va y paga los tramos que cruza; el colector ve dónde se baja.'
-                  : 'Todos pagan lo mismo sin importar dónde suban o bajen.'}
-              </div>
+              {form.modoTarifa === 'unica' && <Field label="Tarifa única (Bs)" type="number" inputMode="decimal" min="0.01" step="0.01"
+                value={form.tarifaBs} onChange={e => setForm({ ...form, tarifaBs: e.target.value })}/>}
+              {form.modoTarifa === 'corto_largo' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+                <Field label="Pasaje corto (Bs)" type="number" inputMode="decimal" min="0.01" step="0.01"
+                  value={form.tarifaCortaBs} onChange={e => setForm({ ...form, tarifaCortaBs: e.target.value })}/>
+                <Field label="Pasaje largo (Bs)" type="number" inputMode="decimal" min="0.01" step="0.01"
+                  value={form.tarifaLargaBs} onChange={e => setForm({ ...form, tarifaLargaBs: e.target.value })}/>
+              </div>}
+              {form.modoTarifa === 'tramos' && <p style={{ fontSize: 13, color: 'var(--text-soft)' }}>Marca las paradas donde cambia la tarifa e indica el precio de cada tramo.</p>}
               <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 14, cursor: 'pointer' }}>
                 <input
                   type="checkbox"
@@ -631,7 +613,7 @@ export function EditorRutaUrbana({
                       <div style={estilos.coords}>
                         {papelDe(i)} · {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
                       </div>
-                      {form.porTramos && i > 0 && (
+                      {form.modoTarifa === 'tramos' && i > 0 && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
                           <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--text-soft)' }}>
                             <input type="checkbox" checked={esCorte(i)} disabled={esUltima(i)} onChange={(e) => marcarCorte(i, e.target.checked)} />
@@ -747,9 +729,9 @@ export function EditorRutaUrbana({
                   ? 'Ponle nombre a la ruta.'
                   : paradas.length < 2
                     ? 'Marca al menos el origen y el destino.'
-                    : form.porTramos
+                    : form.modoTarifa === 'tramos'
                       ? 'Ponle precio a cada tramo (incluido el que termina en el destino).'
-                      : 'Falta el pasaje en bolívares.'}
+                      : form.modoTarifa === 'corto_largo' ? 'Indica los dos precios en bolívares con hasta dos decimales.' : 'Indica una tarifa positiva con hasta dos decimales.'}
               </div>
             )}
           </div>
@@ -787,16 +769,6 @@ const estilos: Record<string, React.CSSProperties> = {
     gap: 16,
     padding: '12px 18px',
     borderBottom: '1px solid var(--divider)',
-  },
-  cuerpo: { flex: 1, display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 400px', minHeight: 0 },
-  columnaMapa: { display: 'flex', flexDirection: 'column', minWidth: 0, padding: 10 },
-  columnaLado: {
-    borderLeft: '1px solid var(--divider)',
-    padding: 18,
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 14,
-    overflowY: 'auto',
   },
   filaResumen: {
     display: 'flex',

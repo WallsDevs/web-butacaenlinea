@@ -9,6 +9,32 @@ export interface Tramo {
   precioBs: number;
 }
 
+export type ModoTarifa = 'unica' | 'corto_largo' | 'tramos';
+export type TipoPasaje = 'corto' | 'largo';
+export interface TarifaUrbana {
+  tarifaBs: number;
+  modoTarifa?: ModoTarifa;
+  tarifaCortaBs?: number | null;
+  tarifaLargaBs?: number | null;
+  tramos?: Tramo[];
+  porTramos?: boolean;
+}
+
+export function modoTarifaDe(ruta: TarifaUrbana): ModoTarifa {
+  return ruta.modoTarifa ?? (ruta.porTramos || ruta.tramos?.length ? 'tramos' : 'unica');
+}
+
+export const bolivares = (n: number) => 'Bs ' + n.toLocaleString('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function textoTarifa(ruta: TarifaUrbana): string {
+  const modo = modoTarifaDe(ruta);
+  if (modo === 'corto_largo') {
+    if (ruta.tarifaCortaBs == null || ruta.tarifaLargaBs == null) return 'Tarifas pendientes';
+    return 'Corto ' + bolivares(ruta.tarifaCortaBs) + ' · Largo ' + bolivares(ruta.tarifaLargaBs);
+  }
+  return (modo === 'tramos' ? 'Desde ' : '') + bolivares(ruta.tarifaBs);
+}
+
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 /**
