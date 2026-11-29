@@ -4,6 +4,17 @@ import 'leaflet/dist/leaflet.css';
 
 /** Centro por defecto: San Cristóbal, Táchira. */
 const CENTRO: [number, number] = [7.7669, -72.225];
+const OPCIONES_VISTA_PREVIA: L.MapOptions = {
+  dragging: false,
+  scrollWheelZoom: false,
+  doubleClickZoom: false,
+  touchZoom: false,
+  boxZoom: false,
+  keyboard: false,
+  tapHold: false,
+  zoomSnap: 0,
+};
+const MARCADOR_FIJO: L.MarkerOptions = { interactive: false, keyboard: false, autoPanOnFocus: false };
 
 export interface ParadaEnMapa {
   nombre: string;
@@ -34,7 +45,7 @@ export function MapaRecorrido({
   buses = [],
   paradas = [],
   miUbicacion = null,
-  centrarEnMi = 0,
+  vistaPrevia = false,
   alto = 320,
   radio = 16,
   zoomEn = 'topleft',
@@ -49,8 +60,8 @@ export function MapaRecorrido({
   paradas?: ParadaEnMapa[];
   /** Dónde está QUIEN MIRA. Lo que le importa es la distancia entre él y la buseta. */
   miUbicacion?: { lat: number; lng: number; precision?: number } | null;
-  /** Cambia este número para pedirle al mapa que centre en el usuario. */
-  centrarEnMi?: number;
+  /** Encuadra solo el recorrido y sus paradas; el pasajero puede desplazar la página sobre el mapa. */
+  vistaPrevia?: boolean;
   /** Alto en px o cualquier valor CSS («100%» para llenar al padre). */
   alto?: number | string;
   /** Radio de las esquinas; 0 para un mapa a sangre. */
@@ -79,25 +90,26 @@ export function MapaRecorrido({
 
   // Crear el mapa una sola vez
   useEffect(() => {
-    const mapa = L.map(divRef.current!, { zoomControl: false }).setView(
-      puntosRef.current[0] ?? CENTRO,
-      13
-    );
-    L.control.zoom({ position: zoomEn }).addTo(mapa);
+    const mapa = L.map(divRef.current!, { zoomControl: false, ...(vistaPrevia && OPCIONES_VISTA_PREVIA) });
+    if (!vistaPrevia) {
+      mapa.setView(puntosRef.current[0] ?? CENTRO, 13);
+      L.control.zoom({ position: zoomEn }).addTo(mapa);
+    }
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '© OpenStreetMap',
     }).addTo(mapa);
-    fondoRef.current = L.polyline([], { color: '#9fc0ff', weight: 7, opacity: 0.9 }).addTo(mapa);
+    fondoRef.current = L.polyline([], { color: '#9fc0ff', weight: 7, opacity: 0.9, interactive: !vistaPrevia }).addTo(mapa);
     lineaRef.current = L.polyline(puntosRef.current, {
       color: '#1d4ed8',
       weight: 5,
       opacity: 0.85,
+      interactive: !vistaPrevia,
     }).addTo(mapa);
     capaBusesRef.current = L.layerGroup().addTo(mapa);
     capaParadasRef.current = L.layerGroup().addTo(mapa);
     capaYoRef.current = L.layerGroup().addTo(mapa);
-    if (onChangeRef.current) {
+    if (!vistaPrevia && onChangeRef.current) {
       mapa.on('click', (e: L.LeafletMouseEvent) => {
         onChangeRef.current?.([
           ...puntosRef.current,
@@ -117,6 +129,7 @@ export function MapaRecorrido({
     return () => {
       clearTimeout(temporizador);
       observador?.disconnect();
+      ajustado.current = false;
       mapaRef.current = null;
       mapa.remove();
     };
@@ -136,6 +149,7 @@ export function MapaRecorrido({
     const { lat, lng, precision } = miUbicacion;
     if (precision && precision > 20) {
       L.circle([lat, lng], {
+        interactive: !vistaPrevia,
         radius: precision,
         color: '#2563EB',
         weight: 1,
@@ -144,7 +158,7 @@ export function MapaRecorrido({
         fillOpacity: 0.1,
       }).addTo(capa);
     }
-    L.marker([lat, lng], {
+    const marcador = L.marker([lat, lng], {
       icon: L.divIcon({
         className: '',
         html: `<div style="
@@ -155,19 +169,26 @@ export function MapaRecorrido({
         iconSize: [18, 18],
         iconAnchor: [9, 9],
       }),
-      interactive: true,
+      ...(vistaPrevia && MARCADOR_FIJO),
       zIndexOffset: 500,
-    })
-      .bindTooltip('Estás aquí', { direction: 'top', offset: [0, -12] })
-      .addTo(capa);
-  }, [miUbicacion]);
+    }).addTo(capa);
+    if (!vistaPrevia) marcador.bindTooltip('Estás aquí', { direction: 'top', offset: [0, -12] });
+  }, [miUbicacion, vistaPrevia]);
 
-  // Centrar en el usuario cuando lo pide (botón de la pantalla)
+  // Mantener el recorrido completo en cuadro al rotar el teléfono o cambiar de ruta.
   useEffect(() => {
-    if (!centrarEnMi || !miUbicacion || !mapaRef.current) return;
-    mapaRef.current.setView([miUbicacion.lat, miUbicacion.lng], 16, { animate: true });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [centrarEnMi]);
+    const mapa = mapaRef.current;
+    if (!vistaPrevia || !mapa) return;
+    const limites = L.latLngBounds(puntos);
+    for (const parada of paradas) limites.extend(parada);
+    if (!limites.isValid()) return;
+    const encuadrar = () => {
+      mapa.fitBounds(limites, { padding: [28, 28], maxZoom: 17, animate: false });
+    };
+    encuadrar();
+    mapa.on('resize', encuadrar);
+    return () => { mapa.off('resize', encuadrar); };
+  }, [vistaPrevia, puntos, paradas]);
 
   // Paradas con nombre: puntos blancos numerados sobre la línea
   useEffect(() => {
@@ -177,7 +198,7 @@ export function MapaRecorrido({
     paradas.forEach((p, i) => {
       const extremo = i === 0 || i === paradas.length - 1;
       const etiqueta = i === 0 ? 'A' : i === paradas.length - 1 ? 'B' : String(i + 1);
-      L.marker([p.lat, p.lng], {
+      const marcador = L.marker([p.lat, p.lng], {
         icon: L.divIcon({
           className: '',
           html: `<div style="
@@ -191,21 +212,20 @@ export function MapaRecorrido({
           iconSize: [extremo ? 26 : 20, extremo ? 26 : 20],
           iconAnchor: [extremo ? 13 : 10, extremo ? 13 : 10],
         }),
-        interactive: true,
-      })
-        .bindTooltip(p.nombre, { direction: 'top', offset: [0, -12] })
-        .addTo(capa);
+        ...(vistaPrevia && MARCADOR_FIJO),
+      }).addTo(capa);
+      if (!vistaPrevia) marcador.bindTooltip(p.nombre, { direction: 'top', offset: [0, -12] });
     });
-  }, [paradas]);
+  }, [paradas, vistaPrevia]);
 
   // Redibujar la línea cuando cambian los puntos
   useEffect(() => {
     lineaRef.current?.setLatLngs(puntos);
-    if (!ajustado.current && puntos.length > 1 && mapaRef.current) {
+    if (!vistaPrevia && !ajustado.current && puntos.length > 1 && mapaRef.current) {
       mapaRef.current.fitBounds(L.latLngBounds(puntos), { padding: [30, 30] });
       ajustado.current = true;
     }
-  }, [puntos]);
+  }, [puntos, vistaPrevia]);
 
   // La ruta planificada, debajo de todo
   useEffect(() => {
@@ -214,7 +234,7 @@ export function MapaRecorrido({
 
   // Centrar en un punto cuando lo piden (la unidad elegida)
   useEffect(() => {
-    if (!enfocar || !mapaRef.current) return;
+    if (vistaPrevia || !enfocar || !mapaRef.current) return;
     mapaRef.current.invalidateSize();
     mapaRef.current.setView([enfocar.lat, enfocar.lng], Math.max(mapaRef.current.getZoom(), 15), { animate: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -222,7 +242,7 @@ export function MapaRecorrido({
 
   // Encuadrar todo lo que hay cuando cambia de qué se trata (otra unidad, otra ruta)
   useEffect(() => {
-    if (!ajustarCada || !mapaRef.current) return;
+    if (vistaPrevia || !ajustarCada || !mapaRef.current) return;
     const todo: [number, number][] = [...puntos, ...rutaFondo, ...buses.filter((b) => b.resaltado).map((b) => [b.lat, b.lng] as [number, number])];
     if (todo.length > 1) mapaRef.current.fitBounds(L.latLngBounds(todo), { padding: [30, 30] });
     else if (todo.length === 1) mapaRef.current.setView(todo[0], 15);
@@ -238,7 +258,8 @@ export function MapaRecorrido({
     for (const b of buses) {
       const fondo = b.apagado ? '#94a3b8' : '#0f2557';
       const borde = b.resaltado ? 'border:2px solid #fff;box-shadow:0 0 0 3px #2563EB,0 2px 8px rgba(0,0,0,.35)' : 'box-shadow:0 2px 8px rgba(0,0,0,.35)';
-      L.marker([b.lat, b.lng], {
+      const marcador = L.marker([b.lat, b.lng], {
+        ...(vistaPrevia && MARCADOR_FIJO),
         icon: L.divIcon({
           className: '',
           html: `<div style="background:${fondo};color:#fff;border-radius:12px;padding:3px 8px;font:700 ${b.resaltado ? 13 : 12}px system-ui;white-space:nowrap;${borde}">🚌 ${b.numero}</div>`,
@@ -246,13 +267,15 @@ export function MapaRecorrido({
           iconAnchor: [24, 12],
         }),
         zIndexOffset: b.resaltado ? 1000 : b.apagado ? 0 : 100,
-      })
-        .bindTooltip(b.apagado ? `Unidad ${b.numero} · última posición conocida` : `Unidad ${b.numero}`, { direction: 'top', offset: [0, -14] })
-        .addTo(capa);
+      }).addTo(capa);
+      if (!vistaPrevia) {
+        marcador.bindTooltip(b.apagado ? `Unidad ${b.numero} · última posición conocida` : `Unidad ${b.numero}`, { direction: 'top', offset: [0, -14] });
+      }
     }
-  }, [buses]);
+  }, [buses, vistaPrevia]);
 
   // `isolation` encierra los z-index de Leaflet (400 capas, 1000 controles)
   // dentro del mapa: sin eso se comían el menú de la barra superior
-  return <div ref={divRef} style={{ height: alto, borderRadius: radio, overflow: 'hidden', position: 'relative', zIndex: 0, isolation: 'isolate' }} />;
+  return <div ref={divRef} role={vistaPrevia ? 'region' : undefined} aria-label={vistaPrevia ? 'Mapa del recorrido y sus paradas' : undefined}
+    style={{ height: alto, borderRadius: radio, overflow: 'hidden', position: 'relative', zIndex: 0, isolation: 'isolate' }} />;
 }

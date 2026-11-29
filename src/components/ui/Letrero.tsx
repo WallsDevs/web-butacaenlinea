@@ -1,11 +1,19 @@
-/**
- * El cartel del parabrisas de la buseta («5ta Avenida · Centro · Terminal ·
- * Directo»): etiquetas cortas en mayúsculas sobre fondo blanco, como las que
- * cualquiera reconoce en la calle. Se usa igual en la lista de busetas, el
- * mapa, la pantalla de pago y el panel de la línea.
- */
-export function Letrero({ letreros, tamano = 'md' }: { letreros?: string[] | null; tamano?: 'sm' | 'md' }) {
+import css from './Letrero.module.css';
+
+/** Los nombres que aparecen en el cartel del parabrisas de la buseta. */
+export function Letrero({ letreros, tamano = 'md', variante }: {
+  letreros?: string[] | null;
+  tamano?: 'sm' | 'md';
+  variante?: 'ruta';
+}) {
   if (!letreros?.length) return null;
+  if (variante === 'ruta') {
+    return (
+      <ul className={css.letrerosRuta} aria-label="Letreros de la buseta" role="list">
+        {letreros.map(letrero => <li key={letrero}>{letrero}</li>)}
+      </ul>
+    );
+  }
   const chico = tamano === 'sm';
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: chico ? 4 : 6 }} aria-label={`Letrero: ${letreros.join(', ')}`}>
