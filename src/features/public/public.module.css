@@ -309,7 +309,7 @@
   align-items: end;
 }
 .criterios label > span { font-size: 1rem; color: var(--text-muted); }
-.criterios input, .criterios select { min-height: 3rem; font-size: 1rem; min-width: 0; }
+.criterios input, .criterios button[role="combobox"] { min-height: 3rem; font-size: 1rem; min-width: 0; }
 .resultadosCabecera { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 1rem; margin-top: 2rem; }
 .resultadosH2 { font-size: 1.875rem; letter-spacing: -.02em; font-weight: 700; }
 .resultadosSub { font-size: 14px; color: var(--text-soft); margin-top: 4px; }

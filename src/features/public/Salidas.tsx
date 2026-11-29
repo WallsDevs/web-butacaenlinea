@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { getOcupacionSalidas, getRutas, getSalidas } from '../../lib/api/endpoints';
+import { getOcupacionSalidas, getTrayectosPasajes, getSalidas } from '../../lib/api/endpoints';
 import { fechaLarga, rangoDia, hoyISO } from '../../lib/time';
 import { PantallaCarga } from '../../components/ui/PantallaCarga';
 import { Field } from '../../components/ui/Field';
 import { PillTabs } from '../../components/ui/PillTabs';
+import { SelectorTrayecto } from './SelectorTrayecto';
 import { TarjetaSalida } from './TarjetaSalida';
 import { useBooking } from './useBooking';
 import { useSeo } from '../../lib/seo';
@@ -42,7 +43,7 @@ export default function Salidas() {
     queryFn: () => getSalidas({ origen: origen || undefined, destino: destino || undefined, desde, hasta, limite: 100 }),
     refetchInterval: 60_000,
   });
-  const { data: rutasPublicas } = useQuery({ queryKey: ['rutas-publicas'], queryFn: () => getRutas() });
+  const { data: rutasPublicas } = useQuery({ queryKey: ['rutas-publicas', 'trayectos'], queryFn: () => getTrayectosPasajes() });
   const destinos = useMemo(
     () => [...new Set((rutasPublicas ?? []).map((r) => r.destino).filter(Boolean))].sort() as string[],
     [rutasPublicas]
@@ -95,32 +96,13 @@ export default function Salidas() {
       <div className={styles.criterios}>
         <label className={ui.field}>
           <span className={ui.fieldLabel}>Origen</span>
-          <select
-            className={ui.fieldInput}
-            value={origen}
-            onChange={(e) => actualizarParams(e.target.value, destino, fecha)}
-          >
-            <option value="">Todos los orígenes</option>
-            {origenes.map((o) => (
-              <option key={o} value={o}>{o}</option>
-            ))}
-          </select>
+          <SelectorTrayecto compacto titulo="Origen" valor={origen} opciones={origenes} opcional="Todos los orígenes"
+            cambiar={valor => actualizarParams(valor, destino, fecha)}/>
         </label>
         <label className={ui.field}>
           <span className={ui.fieldLabel}>Destino</span>
-          <select
-            className={ui.fieldInput}
-            value={destino}
-            onChange={(e) => {
-              setCriterios({ destino: e.target.value });
-              actualizarParams(origen, e.target.value, fecha);
-            }}
-          >
-            <option value="">Todos los destinos</option>
-            {destinos.map((d) => (
-              <option key={d} value={d}>{d}</option>
-            ))}
-          </select>
+          <SelectorTrayecto compacto titulo="Destino" valor={destino} opciones={destinos} opcional="Todos los destinos"
+            cambiar={valor => { setCriterios({ destino: valor }); actualizarParams(origen, valor, fecha); }}/>
         </label>
         <Field
           label="Fecha (vacía: próximos días)"

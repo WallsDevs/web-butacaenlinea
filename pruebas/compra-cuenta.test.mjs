@@ -35,8 +35,10 @@ const nacionalPosterior = { ...salidas[0], documentId: 'nacional-del-diez', fech
 const calendario = [...salidas, otroDestino, tourPosterior, nacionalPosterior];
 const rutaUrbana = { documentId: 'circuito-prueba', nombre: 'Circuito del Mercado', linea: 'Busetas de Prueba',
   origen: 'Centro', destino: 'Mercado', paradas: 4, busetasEnCamino: 1, tarifaBs: 12, porTramos: false };
+const segundaUrbana = { ...rutaUrbana, documentId: 'circuito-del-parque', nombre: 'Circuito del Parque',
+  origen: 'El Valle', destino: 'Jardín Botánico' };
 
-async function abrirCuenta(t, navegador, origen, ancho) {
+async function abrirCuenta(t, navegador, origen, ancho, rutasAdicionales = []) {
   const pagina = await navegador.newPage({ viewport: { width: ancho, height: 850 }, timezoneId: 'America/Caracas', serviceWorkers: 'block' });
   t.after(() => pagina.close());
   pagina.setDefaultTimeout(8000);
@@ -61,13 +63,24 @@ async function abrirCuenta(t, navegador, origen, ancho) {
       if (ruta === '/api/wallet') return respuesta({ saldoBs: 2000, movimientos: [] });
       if (ruta === '/api/mis-boletos') return respuesta(boleto ? [boleto] : []);
       if (ruta === '/api/ajustes/datos-pago') return respuesta({});
-      if (ruta === '/api/urbano/rutas') return respuesta([rutaUrbana]);
+      if (ruta === '/api/urbano/rutas') {
+        if (parametros.get('vista') !== 'catalogo') return respuesta([rutaUrbana]);
+        if (!parametros.has('cursor')) return respuesta({ rutas: [rutaUrbana], siguienteCursor: 817 });
+        if (parametros.get('cursor') === '817') return respuesta({ rutas: [segundaUrbana], siguienteCursor: null });
+      }
       if (ruta === '/api/rutas' || ruta === '/api/salidas') {
         const esSalida = ruta === '/api/salidas';
         const tipo = parametros.get(esSalida ? 'filters[ruta][tipoViaje][$eq]' : 'filters[tipoViaje][$eq]');
         consultas.push({ ruta, tipo });
         const porTipo = calendario.filter(s => !tipo || s.ruta.tipoViaje === tipo);
-        if (!esSalida) return respuesta([...new Map(porTipo.map(s => [s.ruta.documentId, s.ruta])).values()]);
+        if (!esSalida) {
+          const rutas = [...porTipo.map(s => s.ruta), ...rutasAdicionales.filter(r => !tipo || r.tipoViaje === tipo)];
+          if (parametros.get('vista') === 'trayectos') {
+            const pares = rutas.map(({ origen, destino }) => ({ origen, destino }));
+            return respuesta([...new Map(pares.map(par => [JSON.stringify(par), par])).values()]);
+          }
+          return respuesta([...new Map(rutas.map(r => [r.documentId, r])).values()]);
+        }
         const desde = parametros.get('filters[fechaHoraSalida][$gte]');
         const hasta = parametros.get('filters[fechaHoraSalida][$lte]');
         const origen = parametros.get('filters[ruta][origen][$eq]');
@@ -114,6 +127,17 @@ async function abrirCuenta(t, navegador, origen, ancho) {
 const modalidades = p => p.getByRole('group', { name: 'Tipo de viaje' });
 const modalidad = (p, nombre) => modalidades(p).getByRole('button', { name: nombre, exact: true });
 const resultado = (p, empresa) => p.getByRole('button', { name: new RegExp(empresa) });
+const campoTrayecto = (p, nombre) => p.getByRole('combobox', { name: nombre, exact: true });
+const opcionTrayecto = (p, nombre) => p.getByRole('option', { name: nombre, exact: true });
+async function elegirCiudad(pagina, campo, ciudad) {
+  await campoTrayecto(pagina, campo).click();
+  const origen = campo === 'Desde' || campo === 'Origen';
+  await pagina.getByLabel(origen ? 'Buscar origen' : 'Buscar destino', { exact: true }).fill(ciudad);
+  await opcionTrayecto(pagina, ciudad).click();
+}
+const otraFecha = p => p.getByRole('button', { name: /^Otra fecha/i });
+const dialogoFechas = p => p.getByRole('dialog', { name: 'Fecha del viaje' });
+const dia = (dialogo, fecha) => dialogo.getByRole('button', { name: new RegExp('\\b' + fecha + '\\b', 'i') });
 
 test('comprar desde la cuenta del pasajero', async (t) => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'butaca-compra-cuenta-'));
@@ -147,23 +171,26 @@ test('comprar desde la cuenta del pasajero', async (t) => {
         assert(consultas.some(c => c.ruta === ruta && c.tipo === tipo), 'el catálogo debe filtrar ' + ruta + ' por ' + tipo);
       }
     }
-    const fecha = pagina.getByLabel('Otra fecha', { exact: true });
+    const fechas = dialogoFechas(pagina);
     const sinSalidas = pagina.getByRole('heading', { name: 'No hay salidas para esta búsqueda' });
     const verPosterior = pagina.getByRole('button', { name: /^Ver salidas del / });
-    await pagina.getByRole('combobox', { name: 'Desde', exact: true }).selectOption('San Cristóbal');
-    await pagina.getByRole('combobox', { name: 'Hasta', exact: true }).selectOption('Mérida');
-    await fecha.fill('2030-04-03');
+    await elegirCiudad(pagina, 'Desde', 'San Cristóbal');
+    await elegirCiudad(pagina, 'Hasta', 'Mérida');
+    await otraFecha(pagina).click();
+    await dia(fechas, '3 de abril de 2030').click();
+    await fechas.waitFor({ state: 'hidden' });
     await sinSalidas.waitFor();
     await verPosterior.click();
     await resultado(pagina, tourPosterior.linea.nombre).waitFor();
-    assert.equal(await fecha.inputValue(), '2030-04-08');
+    assert.match(await otraFecha(pagina).innerText(), /8.*abr/i);
     assert.equal(await modalidad(pagina, 'Tours').getAttribute('aria-pressed'), 'true');
+    await otraFecha(pagina).click();
     const [proxima] = await Promise.all([
       pagina.waitForResponse(res => {
         const url = new URL(res.url());
         return url.pathname === '/api/salidas' && url.searchParams.get('filters[fechaHoraSalida][$gte]')?.startsWith('2030-04-10');
       }),
-      fecha.fill('2030-04-09'),
+      dia(fechas, '9 de abril de 2030').click(),
     ]);
     assert.deepEqual((await proxima.json()).data, [], 'la salida nacional del 10 no corresponde al filtro de Tours');
     await sinSalidas.waitFor();
@@ -171,6 +198,10 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     assert.equal(await resultado(pagina, empresas.tours).count(), 0);
     await modalidad(pagina, 'Urbano').click();
     await pagina.getByRole('heading', { name: rutaUrbana.nombre }).waitFor();
+    await elegirCiudad(pagina, 'Desde', segundaUrbana.origen);
+    await elegirCiudad(pagina, 'Hasta', segundaUrbana.destino);
+    await pagina.getByRole('heading', { name: segundaUrbana.nombre }).waitFor();
+    assert.equal(await pagina.getByRole('heading', { name: rutaUrbana.nombre }).count(), 0);
     assert.equal(await pagina.getByRole('button', { name: /Ver puestos/i }).count(), 0);
     const escanear = pagina.getByRole('link', { name: 'Escanear QR para pagar', exact: true });
     assert.equal(await escanear.getAttribute('href'), '/pagar');
@@ -182,6 +213,121 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     assert.equal(await modalidad(pagina, 'Urbano').getAttribute('aria-pressed'), 'true');
     assert.deepEqual(reservas, []);
     assert.deepEqual(emisiones, []);
+  });
+
+  await t.test('busca en todo el catálogo y actualiza los destinos al cambiar de origen', async t => {
+    const rutas = Array.from({ length: 220 }, (_, i) => ({
+      ...salidas[0].ruta, documentId: 'ruta-grande-' + i, origen: 'Terminal ' + i, destino: 'Parada ' + i,
+    }));
+    rutas.push({ ...salidas[0].ruta, documentId: 'ruta-de-oriente', origen: 'Zaraza', destino: 'Cumaná' });
+    const { pagina } = await abrirCuenta(t, navegador, origen, 320, rutas);
+    await resultado(pagina, empresas.nacional).waitFor();
+    const desde = campoTrayecto(pagina, 'Desde'), hasta = campoTrayecto(pagina, 'Hasta');
+    const lista = pagina.getByRole('listbox');
+    const buscarOrigen = pagina.getByLabel('Buscar origen', { exact: true });
+    const buscarDestino = pagina.getByLabel('Buscar destino', { exact: true });
+
+    await desde.focus();
+    await pagina.keyboard.press('Enter');
+    await buscarOrigen.waitFor();
+    assert(await buscarOrigen.evaluate(el => el === document.activeElement));
+    const marco = await lista.boundingBox();
+    assert(marco && marco.x >= 0 && marco.x + marco.width <= 320 && marco.height < 850, 'la lista cabe en el teléfono');
+    await pagina.keyboard.press('End');
+    await opcionTrayecto(pagina, 'Zaraza').waitFor();
+    assert.equal(await buscarOrigen.getAttribute('aria-activedescendant'), await opcionTrayecto(pagina, 'Zaraza').getAttribute('id'));
+    await buscarOrigen.fill('CRISTOBAL');
+    await opcionTrayecto(pagina, 'San Cristóbal').waitFor();
+    await pagina.keyboard.press('ArrowDown');
+    await pagina.keyboard.press('Enter');
+    await lista.waitFor({ state: 'hidden' });
+    assert.match(await desde.innerText(), /San Cristóbal/);
+    await elegirCiudad(pagina, 'Hasta', 'Mérida');
+
+    await desde.click();
+    await buscarOrigen.fill('ciudad inexistente');
+    await pagina.getByRole('dialog').getByRole('status').filter({ hasText: /sin coincidencias/i }).waitFor();
+    assert.equal(await lista.getByRole('option').count(), 0);
+    await pagina.keyboard.press('Escape');
+    await lista.waitFor({ state: 'hidden' });
+    assert(await desde.evaluate(el => el === document.activeElement));
+    assert.match(await desde.innerText(), /San Cristóbal/);
+    assert.match(await hasta.innerText(), /Mérida/);
+
+    await desde.click();
+    await buscarOrigen.fill('zara');
+    await opcionTrayecto(pagina, 'Zaraza').click();
+    assert.match(await hasta.innerText(), /Todos los destinos/);
+    await hasta.click();
+    assert.equal(await opcionTrayecto(pagina, 'Mérida').count(), 0);
+    await buscarDestino.fill('cumANA');
+    await opcionTrayecto(pagina, 'Cumaná').click();
+    assert.match(await hasta.innerText(), /Cumaná/);
+    await elegirCiudad(pagina, 'Desde', 'Todos los orígenes');
+    assert.match(await desde.innerText(), /Todos los orígenes/);
+    assert.match(await hasta.innerText(), /Todos los destinos/);
+  });
+
+  await t.test('en el catálogo público cada selector actualiza su filtro en la URL', async t => {
+    const { pagina } = await abrirCuenta(t, navegador, origen, 1440);
+    const inicial = new URL('/salidas', origen);
+    inicial.search = new URLSearchParams({ origen: 'San Cristóbal', destino: 'Mérida', fecha: '2030-04-02' });
+    await pagina.goto(inicial.href);
+    const desde = campoTrayecto(pagina, 'Origen'), hasta = campoTrayecto(pagina, 'Destino');
+    assert.match(await hasta.innerText(), /Mérida/);
+    await hasta.click();
+    await pagina.getByLabel('Buscar destino', { exact: true }).fill('valen');
+    await opcionTrayecto(pagina, 'Valencia').click();
+    await pagina.waitForURL(url => url.searchParams.get('destino') === 'Valencia');
+    assert.equal(new URL(pagina.url()).searchParams.get('origen'), 'San Cristóbal');
+    await elegirCiudad(pagina, 'Origen', 'Todos los orígenes');
+    await pagina.waitForURL(url => !url.searchParams.has('origen'));
+    assert.match(await hasta.innerText(), /Valencia/);
+    assert.equal(new URL(pagina.url()).searchParams.get('fecha'), '2030-04-02');
+    await pagina.goBack();
+    assert.match(await desde.innerText(), /San Cristóbal/);
+    assert.match(await hasta.innerText(), /Valencia/);
+  });
+
+  await t.test('el calendario permite explorar y cancelar con teclado o elegir una fecha en el teléfono', async t => {
+    const { pagina } = await abrirCuenta(t, navegador, origen, 1440);
+    const abrir = otraFecha(pagina);
+    const modal = dialogoFechas(pagina);
+    await abrir.focus();
+    await pagina.keyboard.press('Enter');
+    await modal.waitFor();
+    assert(await dia(modal, '1 de abril de 2030').isDisabled(), 'ayer no se puede elegir');
+    const hoy = dia(modal, '2 de abril de 2030');
+    assert(await hoy.evaluate(el => el === document.activeElement));
+    await pagina.keyboard.press('ArrowLeft');
+    assert(await hoy.evaluate(el => el === document.activeElement), 'la navegación se detiene en la fecha mínima');
+    await pagina.keyboard.press('ArrowRight');
+    assert(await dia(modal, '3 de abril de 2030').evaluate(el => el === document.activeElement));
+    await pagina.keyboard.press('Escape');
+    await modal.waitFor({ state: 'hidden' });
+    assert(await abrir.evaluate(el => el === document.activeElement));
+    assert.equal(await pagina.getByRole('button', { name: /^Hoy\b/ }).getAttribute('aria-pressed'), 'true');
+
+    await pagina.setViewportSize({ width: 320, height: 568 });
+    await abrir.click();
+    const siguiente = modal.getByRole('button', { name: /mes siguiente/i });
+    await siguiente.click();
+    const primeroDeMayo = dia(modal, '1 de mayo de 2030');
+    await primeroDeMayo.waitFor();
+    const marco = await modal.boundingBox();
+    assert(marco.x >= 0 && marco.x + marco.width <= 320, 'el calendario cabe en el teléfono');
+    assert(await modal.evaluate(el => el.scrollWidth <= el.clientWidth), 'el mes se puede leer sin desplazamiento horizontal');
+    await primeroDeMayo.click();
+    await modal.waitFor({ state: 'hidden' });
+    assert.match(await abrir.innerText(), /1.*may/i);
+    await abrir.click();
+    assert(await primeroDeMayo.evaluate(el => el === document.activeElement), 'al volver a abrir se muestra la fecha elegida');
+    await modal.getByRole('combobox', { name: 'Año', exact: true }).selectOption('2032');
+    await modal.getByRole('combobox', { name: 'Mes', exact: true }).selectOption('2');
+    await dia(modal, '29 de febrero de 2032').focus();
+    await pagina.keyboard.press('Enter');
+    await modal.waitFor({ state: 'hidden' });
+    assert.match(await abrir.innerText(), /29.*feb/i);
   });
 
   for (const [etiqueta, tipo] of [['Nacional', 'nacional'], ['Tours', 'tours']]) {

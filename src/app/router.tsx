@@ -27,7 +27,6 @@ function lazy<T extends ComponentType<any>>(cargar: () => Promise<{ default: T }
 }
 import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router';
 import { AppChrome } from './AppChrome';
-import { AvisoInstalar } from '../components/AvisoInstalar';
 import { GuiaActiva } from '../features/guia/GuiaActiva';
 import { PantallaCarga } from '../components/ui/PantallaCarga';
 import { ErrorPantalla } from '../features/public/NoEncontrada';
@@ -96,12 +95,9 @@ const PagoEquipaje = lazy(() => import('../features/equipaje/PagoEquipaje'));
 const Colector = lazy(() => import('../features/urbano/Colector'));
 
 function AppLayout() {
-  const { pathname } = useLocation();
   return (
     <>
       <AppChrome />
-      {/* La portada coloca el aviso debajo de su propia cabecera. */}
-      {pathname !== '/' && <AvisoInstalar />}
       <Suspense fallback={<PantallaCarga />}>
         <Outlet />
       </Suspense>

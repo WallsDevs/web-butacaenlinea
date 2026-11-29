@@ -535,6 +535,12 @@ export const marcarReembolsado = (boletoId: string) =>
 export const actualizarConfiguracionEmpresa = (datos: Record<string, unknown>) =>
   api<{ actualizada: boolean }>('/api/empresa/configuracion', { method: 'PUT', body: datos });
 
+export const getTrayectosPasajes = (tipoViaje?: TipoViaje) => {
+  const q = new URLSearchParams({ vista: 'trayectos' });
+  if (tipoViaje) q.set('filters[tipoViaje][$eq]', tipoViaje);
+  return api<{ origen: string | null; destino: string | null }[]>(`/api/rutas?${q}`);
+};
+
 export const getRutas = (lineaSlug?: string, tipoViaje?: TipoViaje) => {
   const q = new URLSearchParams({
     'populate[tarifas]': 'true',
@@ -1051,6 +1057,20 @@ export const getRutasUrbanasPublicas = (opts?: { buscar?: string; lat?: number; 
   const cola = q.toString();
   return api<RutaUrbanaPublica[]>(`/api/urbano/rutas${cola ? `?${cola}` : ''}`, { auth: false });
 };
+
+export async function getCatalogoRutasUrbanas(signal?: AbortSignal) {
+  const rutas: RutaUrbanaPublica[] = [];
+  const q = new URLSearchParams({ vista: 'catalogo' });
+  type PaginaUrbana = { rutas: RutaUrbanaPublica[]; siguienteCursor: number | null };
+  while (true) {
+    const pagina = await api<PaginaUrbana | RutaUrbanaPublica[]>(`/api/urbano/rutas?${q}`, { auth: false, signal });
+    if (Array.isArray(pagina)) return pagina;
+    rutas.push(...pagina.rutas);
+    if (pagina.siguienteCursor === null) break;
+    q.set('cursor', String(pagina.siguienteCursor));
+  }
+  return rutas.sort((a, b) => b.busetasEnCamino - a.busetasEnCamino || a.nombre.localeCompare(b.nombre, 'es'));
+}
 
 export const getMapaRutaUrbana = (rutaId: string) =>
   api<MapaRutaUrbana>(`/api/urbano/rutas/${rutaId}/mapa`, { auth: false });

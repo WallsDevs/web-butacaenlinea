@@ -6,8 +6,12 @@
   box-sizing: border-box;
 }
 .enPanel { position: relative; margin-bottom: 18px; }
-.silueta { container: buscador / inline-size; filter: drop-shadow(0 16px 22px rgba(11, 42, 107, .16)); }
-.enPanel .silueta { filter: none; }
+.silueta {
+  --radio-formulario: clamp(22px, 2.35vw, 34px);
+  container: buscador / inline-size;
+  filter: drop-shadow(0 16px 22px rgba(11, 42, 107, .16));
+}
+.enPanel .silueta { --radio-formulario: 22px; filter: none; }
 .selector {
   position: relative;
   width: 74%;
@@ -57,10 +61,10 @@
   gap: 20px;
   padding: clamp(22px, 2.8vw, 40px);
   background: #fff;
-  border-radius: clamp(22px, 2.35vw, 34px);
+  border-radius: var(--radio-formulario);
   color: #0f172a;
 }
-.enPanel .formulario { padding: 20px; gap: 16px; border: 1px solid #e6ebf4; border-radius: 22px; }
+.enPanel .formulario { padding: 20px; gap: 16px; border: 1px solid #e6ebf4; }
 .ciudades { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
 .ciudad, .invertir, .dia, .calendario, .pasajeros > div { border: 1.5px solid #e2e8f2; background: #fff; }
 .ciudad {
@@ -74,7 +78,7 @@
 .ciudad i { flex: none; width: 15px; height: 15px; box-sizing: border-box; border: 2.5px solid #2563eb; border-radius: 50%; }
 .ciudad:last-child i { background: #2563eb; }
 .ciudad > span { flex: 1; min-width: 0; color: #657391; font-size: 14px; font-weight: 600; }
-.ciudad :is(select, input) {
+.ciudad :is(.valorTrayecto, input) {
   display: block;
   width: 100%;
   appearance: none;
@@ -88,9 +92,13 @@
   color: #0f172a;
   cursor: pointer;
 }
+button.ciudad { text-align: start; font: inherit; cursor: pointer; }
+button.ciudad:enabled:hover, button.ciudad[aria-expanded="true"] { border-color: #2563eb; }
+.campoCatalogo { display: flex; align-items: center; gap: .5rem; min-width: 0; min-height: 3rem; text-align: start; cursor: pointer; }
+.campoCatalogo[aria-expanded="true"], .campoCatalogo:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 1px; }
 .ciudad input { cursor: text; padding: 0; }
-.ciudad input::placeholder, .ciudad select:disabled { color: #64748b; opacity: 1; }
-.enPanel .ciudad :is(select, input) { font-size: 20px; }
+.ciudad input::placeholder, .ciudad:disabled .valorTrayecto { color: #64748b; opacity: 1; }
+.enPanel .ciudad :is(.valorTrayecto, input) { font-size: 20px; }
 .invertir { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: #2563eb; cursor: pointer; }
 .pasajeros, .pasajeros > div { display: flex; align-items: center; }
 .controles { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: center; }
@@ -118,14 +126,13 @@
 .calendario { flex-direction: row; position: relative; gap: 9px; overflow: hidden; }
 .calendario svg { color: #2563eb; }
 .calendario[data-activa="true"] svg { color: inherit; }
-.calendario input { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; opacity: 0; cursor: pointer; }
 .pasajeros { gap: 14px; color: #657391; font-size: 15px; font-weight: 600; }
 .pasajeros > div { border-radius: 12px; color: #0f172a; min-height: 54px; }
 .pasajeros strong { min-width: 22px; text-align: center; }
 .pasajeros button { width: 44px; min-height: 44px; border: 0; background: transparent; font: inherit; font-size: 24px; color: #2563eb; cursor: pointer; }
 .formulario :disabled { opacity: .55; cursor: default; }
 .dia:enabled:hover, .calendario:hover, .invertir:enabled:hover, .ciudad:focus-within { border-color: #2563eb; }
-.formulario button:focus-visible, .calendario:focus-within { outline: 2px solid #2563eb; outline-offset: 2px; }
+.formulario button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .resultadosPortada { max-width: 1440px; margin: 0 auto; padding: 0 28px 80px; }
 .resultadosEnPanel { min-width: 0; }
 .resultadosEnPanel, .resultadosPortada { container: resultados / inline-size; }
@@ -268,8 +275,8 @@
 }
 
 @container buscador (max-width: 820px) {
-  .selector { width: 96%; padding-inline: 4%; }
-  .selector button { gap: 6px; padding-inline: 4px; }
+  .selector { width: auto; margin-inline: calc(var(--radio-formulario) + 4px); }
+  .selector button { min-height: 44px; gap: 6px; padding-inline: 4px; }
   .formulario, .enPanel .formulario { padding: 16px; gap: 14px; }
   .ciudades { gap: 8px; }
   .ciudad { padding: 10px 12px; }
@@ -284,8 +291,8 @@
   .pasajeros > div { min-height: 46px; }
 }
 @container buscador (max-width: 570px) {
-  .selector { width: 100%; padding-inline: 3%; height: 55px; }
-  .selector button { flex-direction: column; gap: 3px; min-height: 44px; padding-inline: 0; font-size: clamp(11px, 3.2cqi, 14px); line-height: 1.1; }
+  .selector { padding-inline: 3%; height: 55px; }
+  .selector button { flex-direction: column; gap: 3px; padding-inline: 0; font-size: clamp(11px, 3.2cqi, 14px); line-height: 1.1; }
   .selector svg:not(.curva) { width: 19px; height: 19px; }
   .controles { grid-template-columns: minmax(0, 1fr); }
   .fechas { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.8fr); }
@@ -351,7 +358,7 @@
 .enPanel .selector button:focus-visible { outline: 2px solid var(--navy); outline-offset: 1px; }
 .enPanel .selector svg { width: 21px; height: 21px; }
 .enPanel .formulario { padding: 18px 0 0; border: 0; border-radius: 0; gap: 18px; }
-.enPanel .ciudad select { appearance: auto; font-size: 1.12rem; }
+.enPanel .ciudad .valorTrayecto { font-size: 1.12rem; }
 .enPanel .ciudad { padding-block: 11px; }
 .enPanel .controles { align-items: end; }
 .fechaTitulo, .enPanel .pasajeros > span { color: var(--text-muted); font-size: .94rem; font-weight: 600; }

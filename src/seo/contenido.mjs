@@ -370,11 +370,17 @@ export const textosInicio = () => ({
   descripcion: 'Compra pasajes de bus o autobús en línea a Caracas, Maracaibo, Valencia, Mérida y toda Venezuela. Escoge tu puesto y recibe tu boleto al instante.',
   h1Antes: 'Pasajes de bus en Venezuela',
   h1: 'Escoge tu puesto y aborda con el teléfono',
-  intro: 'Elige la salida, toca tu asiento en el mapa y paga. Así se ve tu boleto: lo llevas en el teléfono y funciona sin señal.',
+  intro: 'Elige tu salida, selecciona tu asiento en el mapa y paga. Lleva tu boleto en el teléfono para mostrarlo al abordar, incluso sin señal.',
   sinCuenta: 'No hace falta registrarte para comprar tu pasaje. Pagas por Pago Móvil a Butaca, escribes los datos de tu comprobante y el boleto te llega al instante.',
   nosotros: [
-    'Butaca En Línea nació en San Cristóbal para resolver algo que todo viajero conoce: la cola en taquilla, el puesto apartado por WhatsApp que nadie respeta y el boleto de papel que se pierde.',
-    'Hoy somos la plataforma que conecta a las líneas de transporte con sus pasajeros. El viajero escoge su puesto y paga desde el teléfono; la línea vende en web y taquilla desde un mismo sistema, y el chofer valida el abordaje aunque no haya señal en la vía.',
+    'Butaca En Línea nació en San Cristóbal. Aquí puedes pagar el pasaje urbano cuando subes a la buseta, comprar un pasaje extraurbano o nacional y reservar un puesto para un tour con las líneas afiliadas.',
+    'También trabajamos con quienes te llevan. Las líneas organizan sus rutas y venden pasajes en taquilla y por internet. A bordo, choferes y colectores pueden registrar los cobros y validar los boletos desde el teléfono.',
+  ],
+  tiposDeViaje: [
+    { modalidad: 'Urbano', detalle: 'Consulta las paradas y la tarifa. En las busetas habilitadas, escanea el código QR para pagar al subir.' },
+    { modalidad: 'Extraurbano', detalle: 'Busca pasajes entre tu ciudad y las poblaciones cercanas.' },
+    { modalidad: 'Nacional', detalle: 'Consulta horarios y elige tu puesto para viajar entre ciudades de Venezuela.' },
+    { modalidad: 'Tours', detalle: 'Explora excursiones y paseos según el destino y la fecha de salida.' },
   ],
 });
 

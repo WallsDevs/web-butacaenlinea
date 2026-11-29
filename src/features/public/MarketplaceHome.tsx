@@ -13,12 +13,12 @@ import { CompraSinCuenta } from './inicio/CompraSinCuenta';
 import { TarjetasNfc } from './inicio/TarjetasNfc';
 import { Destinos } from './inicio/Destinos';
 import { H2 } from './inicio/piezas';
-import { TableroMuestra } from './inicio/Tablero';
+import { IconoModalidad } from './FormularioViaje';
 import { BuscadorPasajes } from './BuscadorPasajes';
 import type { Modalidad } from '../../lib/api/types';
 import { useInstalar } from './inicio/useInstalar';
 import css from './inicio/inicio.module.css';
-import { rutaCiudad, rutaPar } from '../../seo/contenido.mjs';
+import { rutaCiudad, rutaPar, textosInicio } from '../../seo/contenido.mjs';
 import { CIUDADES_INICIO, RUTAS_INICIO, nombreVisible, rutaTerminal } from '../../seo/guias.mjs';
 
 /** Las ciudades más buscadas: enlaces directos a su página de pasajes (los buscadores siguen estos enlaces). */
@@ -30,6 +30,7 @@ const AFILIAR = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, quie
 /** La única red social de Butaca, de momento. */
 const INSTAGRAM = 'https://www.instagram.com/butacaenlinea/';
 const HOME_POR_ROL: Record<string, string> = { superadmin: '/admin', empresa: '/empresa', cajero: '/pos', chofer: '/app-conductor', colector: '/colector', cliente: '/cuenta' };
+const textos = textosInicio();
 
 
 /**
@@ -38,11 +39,7 @@ const HOME_POR_ROL: Record<string, string> = { superadmin: '/admin', empresa: '/
  * de kilómetros se presenta como demostración.
  */
 export default function MarketplaceHome() {
-  useSeo(
-    'Pasajes de bus en Venezuela: compra en línea | Butaca En Línea',
-    'Compra pasajes de bus o autobús en línea a Caracas, Maracaibo, Valencia, Mérida y toda Venezuela. Escoge tu puesto y recibe tu boleto al instante.',
-    { ruta: '/' }
-  );
+  useSeo(textos.titulo, textos.descripcion, { ruta: '/' });
   const navigate = useNavigate();
   const portada = useRef<HTMLDivElement>(null);
   const [menuAbierto, setMenuAbierto] = useState(false);
@@ -92,7 +89,7 @@ export default function MarketplaceHome() {
           <div style={{ position: 'absolute', right: 220, top: 300, width: 300, height: 300, borderRadius: '50%', background: 'rgba(96,165,250,.10)' }} />
         </div>
 
-        <header style={{ position: 'relative', maxWidth: 1440, margin: '0 auto', padding: '20px 28px', display: 'flex', alignItems: 'center', gap: 24 }}>
+        <header className={css.cabecera}>
           <a href="/" aria-label="Butaca En Línea" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <Isotipo size={34} trazo={5} contorno="#FFFFFF" acento="#60A5FA" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -100,8 +97,8 @@ export default function MarketplaceHome() {
               <div style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.16em', color: '#9FC0FF', lineHeight: 1 }}>EN LÍNEA</div>
             </div>
           </a>
-          <nav style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 26, fontSize: 14, fontWeight: 500 }}>
-            <span className={css.navHorizontal} style={{ display: 'flex', alignItems: 'center', gap: 26 }}>
+          <nav className={css.navegacion}>
+            <span className={css.navHorizontal}>
               <a className={css.navLink} href="/pasajes">Pasajes</a>
               <a className={css.navLink} href="/busetas">Busetas</a>
               <a className={css.navLink} href="#kilometros">Kilómetros</a>
@@ -136,17 +133,13 @@ export default function MarketplaceHome() {
           )}
         </header>
 
-        <AvisoInstalar />
         <div className={css.presentacion}>
           <div className={css.textoPresentacion}>
-            {/* El H1 dice qué se busca («pasajes de bus en Venezuela») y promete lo que convierte */}
             <h1>
-              <span>Pasajes de bus en Venezuela</span>
-              Escoge tu puesto y aborda con el teléfono
+              <span className={css.temaPortada}>{textos.h1Antes}</span>{' '}
+              <span className={css.lemaPortada}>{textos.h1}</span>
             </h1>
-            <p>
-              Elige la salida, toca tu asiento en el mapa y paga. Así se ve tu boleto: lo llevas en el teléfono y funciona sin señal.
-            </p>
+            <p>{textos.intro}</p>
           </div>
 
           {/* Boleto de muestra */}
@@ -211,25 +204,23 @@ export default function MarketplaceHome() {
           </ul>
         </section>
 
-        <section id="nosotros" style={{ display: 'flex', flexWrap: 'wrap', gap: 40, alignItems: 'stretch' }}>
-          <div data-entrada="texto" style={{ flex: '1 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 18 }}>
+        <section id="nosotros" className={css.nosotros}>
+          <div data-entrada="texto" className={css.historia}>
             <H2>Quiénes somos</H2>
-            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.65, color: '#334155', textWrap: 'pretty' }}>
-              Butaca En Línea nació en San Cristóbal para resolver algo que todo viajero conoce: la cola en taquilla, el puesto apartado por WhatsApp que nadie respeta y el boleto de papel que se pierde.
-            </p>
-            <p style={{ margin: 0, fontSize: 17, lineHeight: 1.65, color: '#334155', textWrap: 'pretty' }}>
-              Hoy somos la plataforma que conecta a las líneas de transporte con sus pasajeros. El viajero escoge su puesto y paga desde el teléfono; la línea vende en web y taquilla desde un mismo sistema, y el chofer valida el abordaje aunque no haya señal en la vía.
-            </p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 12, marginTop: 6 }}>
-              {[['Para el viajero', 'Puesto, pago y boleto en un solo lugar.', '#2563EB'], ['Para la línea', 'Boletería, flota y cierre de caja.', '#0B2A6B'], ['Para el chofer', 'Manifiesto y abordaje con el teléfono.', '#60A5FA']].map(([t, d, c]) => (
-                <div key={t} style={{ borderTop: `3px solid ${c}`, paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  <span style={{ fontSize: 16, fontWeight: 700 }}>{t}</span>
-                  <span style={{ fontSize: 14, lineHeight: 1.5, color: '#475569' }}>{d}</span>
+            {textos.nosotros.map(parrafo => <p key={parrafo}>{parrafo}</p>)}
+            <a href="#buscar-pasajes">Buscar pasajes</a>
+          </div>
+          <div className={css.servicios}>
+            <h3>Tipos de viaje</h3>
+            <dl>
+              {textos.tiposDeViaje.map(({ modalidad, detalle }) => (
+                <div key={modalidad}>
+                  <dt><IconoModalidad modalidad={modalidad}/>{modalidad}</dt>
+                  <dd>{detalle}</dd>
                 </div>
               ))}
-            </div>
+            </dl>
           </div>
-          <TableroMuestra />
         </section>
       </div>
 
@@ -306,6 +297,8 @@ export default function MarketplaceHome() {
           </div>
         </div>
       </footer>
+
+      <AvisoInstalar />
 
       {WHATSAPP && (
         <a

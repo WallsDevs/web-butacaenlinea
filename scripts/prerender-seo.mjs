@@ -319,7 +319,8 @@ for (const temp of TEMPORADAS) {
     lista('Rutas más buscadas', rutasInicio.map(([o, d]) => [rutaPar(o, d), `Pasaje de ${nombreVisible(o)} a ${nombreVisible(d)}`])) +
     lista('Pasajes por ciudad', CIUDADES_INICIO.filter((c) => conRuta.has(c)).map((c) => [rutaCiudad(c), `Pasajes en ${c}`])) +
     lista('Precios de pasajes', [[RUTA_PRECIOS, 'Precios de pasajes de bus hoy, en dólares y bolívares'], ...TERMINALES.map((x) => [rutaTerminal(x.slug), `${x.nombre}: precios de pasajes`])]) +
-    `<section><h2>Quiénes somos</h2>${ti.nosotros.map((p) => `<p>${esc(p)}</p>`).join('')}</section>`;
+    `<section id="nosotros"><h2>Quiénes somos</h2>${ti.nosotros.map((p) => `<p>${esc(p)}</p>`).join('')}
+    <h3>Tipos de viaje</h3><dl>${ti.tiposDeViaje.map(({ modalidad, detalle }) => `<dt>${esc(modalidad)}</dt><dd>${esc(detalle)}</dd>`).join('')}</dl></section>`;
   const t = { titulo: ti.titulo, descripcion: ti.descripcion, h1: `${ti.h1Antes}: ${ti.h1.toLowerCase()}`, intro: ti.intro };
   const html = pagina('/', t, `<p><a href="/salidas">Ver todas las salidas y comprar</a> · <a href="/pasajes">Pasajes por ciudad</a></p>${cuerpo}`, [{ nombre: 'Inicio', ruta: '/' }], { comprar: false });
   await writeFile(join(DIST, 'index.html'), html);
