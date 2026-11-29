@@ -1,8 +1,10 @@
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { MODALIDADES, type Modalidad } from '../../lib/api/types';
 import { IconoNav } from '../../app/iconos';
 import { fechaCorta, fechaParaInput, hoyISO } from '../../lib/time';
+import { SelectorTrayecto } from './SelectorTrayecto';
+import { CalendarioViaje } from './CalendarioViaje';
 import styles from './FormularioViaje.module.css';
 
 const ICONOS: Record<Modalidad, ReactNode> = {
@@ -28,7 +30,7 @@ const EJEMPLOS: Record<Modalidad, [string, string]> = {
 };
 
 function CampoTrayecto({ titulo, valor, opciones, ejemplo, editable, opcional, cambiar }: {
-  titulo: string;
+  titulo: 'Desde' | 'Hasta';
   valor: string;
   opciones: string[];
   ejemplo: string;
@@ -36,19 +38,14 @@ function CampoTrayecto({ titulo, valor, opciones, ejemplo, editable, opcional, c
   opcional?: string;
   cambiar: (valor: string) => void;
 }) {
+  if (!editable) return <SelectorTrayecto titulo={titulo} valor={valor} opciones={opciones} opcional={opcional}
+    ejemplo={ejemplo} deshabilitado={!opciones.length} cambiar={cambiar}/>;
   return (
     <label className={styles.ciudad}>
       <i aria-hidden="true"/>
       <span>{titulo}
-        {editable ? (
-          <input aria-label={titulo} value={valor} placeholder={ejemplo} maxLength={100}
-            onChange={e => cambiar(e.target.value)}/>
-        ) : (
-          <select aria-label={titulo} disabled={!opciones.length} value={valor} onChange={e => cambiar(e.target.value)}>
-            {opcional ? <option value="">{opcional}</option> : !opciones.length && <option value="">{ejemplo}</option>}
-            {opciones.map(o => <option key={o}>{o}</option>)}
-          </select>
-        )}
+        <input aria-label={titulo} value={valor} placeholder={ejemplo} maxLength={100}
+          onChange={e => cambiar(e.target.value)}/>
       </span>
     </label>
   );
@@ -73,6 +70,7 @@ interface Props {
 
 export function FormularioViaje({ modalidad, elegirModalidad, enPanel, origenes, destinos, origen, destino, invertir, cambiarTrayecto, fecha, pasajeros, cambiarFecha, cambiarPasajeros, consultaLibre }: Props) {
   const id = useId();
+  const [calendarioAbierto, setCalendarioAbierto] = useState(false);
   const hoy = hoyISO();
   const dias = Array.from({ length: 4 }, (_, i) => {
     const d = new Date(hoy + 'T12:00:00');
@@ -122,13 +120,15 @@ export function FormularioViaje({ modalidad, elegirModalidad, enPanel, origenes,
                 {dias.map(d => <button key={d.valor} type="button" aria-pressed={fecha === d.valor} className={styles.dia} onClick={() => cambiarFecha(d.valor)}>
                   <span>{d.dia}</span><strong>{d.num}</strong>
                 </button>)}
-                <label className={styles.calendario} data-activa={otraFecha} htmlFor={id}>
+                <button type="button" className={styles.calendario} data-activa={otraFecha}
+                  aria-label={otraFecha ? 'Otra fecha, ' + fechaCorta(fecha + 'T12:00:00') : 'Otra fecha'}
+                  aria-haspopup="dialog" aria-expanded={calendarioAbierto} aria-controls={calendarioAbierto ? id : undefined}
+                  onClick={e => { e.currentTarget.focus({ preventScroll: true }); setCalendarioAbierto(true); }}>
                   <Icono><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v5m10-5v5M3 10h18"/></Icono>
                   {otraFecha ? fechaCorta(fecha + 'T12:00:00') : 'Otra fecha'}
-                  <input id={id} type="date" aria-label="Otra fecha" min={hoy} value={fecha}
-                    onClick={e => e.currentTarget.showPicker?.()}
-                    onChange={e => { if (e.target.value && e.target.validity.valid) cambiarFecha(e.target.value); }}/>
-                </label>
+                </button>
+                {calendarioAbierto && <CalendarioViaje id={id} fecha={fecha} hoy={hoy} elegir={cambiarFecha}
+                  cerrar={() => setCalendarioAbierto(false)}/>}
               </div>
               <div className={styles.pasajeros} data-guia="buscar-pasajeros">
                 <span>Pasajeros</span>

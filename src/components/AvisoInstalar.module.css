@@ -1,28 +1,47 @@
-/* Aviso para instalar: arriba, debajo de la cabecera, dentro de la página (no tapa nada) */
 .aviso {
-  position: relative;
-  margin: 12px 12px 0;
-  z-index: 5;
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-areas: 'icono texto' 'botones botones';
-  gap: 10px 12px;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--navy, #0B2A6B);
-  color: #fff;
-  box-shadow: 0 10px 26px rgba(11, 42, 107, 0.25);
-  animation: sube 0.28s ease-out;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  padding: 0;
+  width: min(24rem, calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-width: none;
+  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--r-22);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-phone);
 }
-@keyframes sube { from { transform: translateY(-10px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .aviso { animation: none; } }
-.icono { grid-area: icono; width: 44px; height: 44px; border-radius: 12px; background: rgba(255, 255, 255, 0.1); display: grid; place-items: center; }
-.texto { grid-area: texto; display: flex; flex-direction: column; gap: 3px; font-size: 13px; line-height: 1.45; color: #C7D9FB; }
-.texto > b { font-size: 15px; color: #fff; }
-.texto b { color: #fff; }
-.paso { display: inline-flex; vertical-align: -3px; padding: 1px 4px; border-radius: 6px; background: rgba(255, 255, 255, 0.14); color: #fff; }
-.botones { grid-area: botones; display: flex; gap: 8px; justify-content: flex-end; }
-.instalar, .ahoraNo { height: 38px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
-.instalar { background: #fff; color: var(--navy, #0B2A6B); border: none; }
-.ahoraNo { background: transparent; color: #C7D9FB; border: 1px solid rgba(199, 217, 251, 0.35); }
-.instalar:focus-visible, .ahoraNo:focus-visible { outline: 2px solid #60A5FA; outline-offset: 2px; }
+.aviso::backdrop { background: rgb(12 23 47 / 56%); }
+:global(html):has(.aviso[open]) { overflow: hidden; }
+
+.contenido {
+  display: grid;
+  gap: 16px;
+  padding: clamp(20px, 5vw, 28px);
+}
+.cabecera { display: flex; align-items: center; gap: 12px; }
+.icono {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-14);
+  background: var(--navy);
+}
+.cabecera h2 {
+  font-size: 21px;
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+  outline: none;
+}
+.contenido p { color: var(--text-muted); font-size: 15px; }
+.contenido strong { color: var(--text); }
+.compartir { vertical-align: -2px; color: var(--blue-700); }
+.botones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.botones button { flex: 1 1 auto; min-height: 44px; padding: 10px 16px; }
+.botones button:focus-visible { outline: 2px solid var(--blue-700); outline-offset: 2px; }

@@ -1,30 +1,15 @@
-import { useEffect, useState } from 'react';
-import { useLocation } from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useInstalacion } from '../lib/instalacion';
 import { Isotipo } from './brand/LogoMark';
+import ui from './ui/ui.module.css';
 import styles from './AvisoInstalar.module.css';
 
-/** Se cerró en esta visita: vuelve a salir la próxima vez que se abra la web. */
 const CLAVE = 'bel-aviso-instalar-cerrado';
-const ANCHO_TELEFONO = 1024;
+const PANTALLA_MOVIL = '(max-width: 1024px)';
 
-/** El ícono de Compartir de Safari, para que el paso se reconozca. */
-const Compartir = () => (
-  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-label="Compartir" role="img">
-    <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5" />
-    <path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
-  </svg>
-);
-
-/**
- * Cada vez que se abre la web en un teléfono o tablet (y no está instalada),
- * un aviso arriba, debajo de la cabecera, ofrece agregarla a la pantalla de inicio. En Android abre el
- * diálogo del navegador; en iPhone explica «Compartir → Agregar a inicio».
- * «Ahora no» lo esconde hasta la próxima vez que se abra.
- */
 export function AvisoInstalar() {
   const { puede, instalada, plataforma, instalar } = useInstalacion();
-  const { pathname } = useLocation();
   const [cerrado, setCerrado] = useState(() => {
     try {
       return sessionStorage.getItem(CLAVE) === '1';
@@ -32,56 +17,84 @@ export function AvisoInstalar() {
       return false;
     }
   });
-  const [telefono, setTelefono] = useState(() => typeof window !== 'undefined' && window.matchMedia(`(max-width: ${ANCHO_TELEFONO}px)`).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(`(max-width: ${ANCHO_TELEFONO}px)`);
-    const cambio = () => setTelefono(mq.matches);
-    mq.addEventListener('change', cambio);
-    return () => mq.removeEventListener('change', cambio);
-  }, []);
-  // Mientras escanea o paga en la buseta no estorba
-  const pantallaDePago = pathname.startsWith('/pagar') || pathname.startsWith('/checkout');
-  const visible = !(instalada || cerrado || !telefono || pantallaDePago);
-  if (!visible) return null;
+  const [movil, setMovil] = useState(() => typeof window !== 'undefined' && window.matchMedia(PANTALLA_MOVIL).matches);
+  const [abriendo, setAbriendo] = useState(false);
+  const ref = useRef<HTMLDialogElement>(null);
+  const visible = movil && !cerrado && !instalada;
 
-  const cerrar = () => {
+  useEffect(() => {
+    const media = window.matchMedia(PANTALLA_MOVIL);
+    const actualizar = () => setMovil(media.matches);
+    actualizar();
+    media.addEventListener('change', actualizar);
+    return () => media.removeEventListener('change', actualizar);
+  }, []);
+
+  useLayoutEffect(() => {
+    const dialogo = ref.current;
+    if (!visible || !dialogo) return;
+    const focoAnterior = document.activeElement;
+    dialogo.showModal();
+    return () => {
+      dialogo.close();
+      if (document.activeElement === document.body && focoAnterior instanceof HTMLElement && focoAnterior.isConnected) {
+        focoAnterior.focus({ preventScroll: true });
+      }
+    };
+  }, [visible]);
+
+  function cerrar() {
     setCerrado(true);
     try {
       sessionStorage.setItem(CLAVE, '1');
     } catch {
-      /* sin almacenamiento: se cierra solo en esta pantalla */
+      /* En navegadores sin almacenamiento se cierra para esta pantalla. */
     }
-  };
+  }
 
-  return (
-    <aside className={styles.aviso} role="dialog" aria-label="Agregar Butaca a tu pantalla de inicio">
-      <div className={styles.icono} aria-hidden>
-        <Isotipo size={30} trazo={5} contorno="#FFFFFF" acento="#60A5FA" />
+  async function agregar() {
+    setAbriendo(true);
+    const aceptada = await instalar();
+    setAbriendo(false);
+    // Si el diálogo nativo falló, la misma ventana muestra los pasos manuales.
+    if (aceptada !== undefined) cerrar();
+  }
+
+  if (!visible) return null;
+  const ofreceInstalacion = puede || abriendo;
+  return createPortal(
+    <dialog ref={ref} className={styles.aviso} aria-labelledby="titulo-instalar" aria-describedby="pasos-instalar"
+      onCancel={(e) => { e.preventDefault(); cerrar(); }}
+      onClick={(e) => { if (e.target === e.currentTarget) cerrar(); }}>
+      <div className={styles.contenido}>
+        <div className={styles.cabecera}>
+          <span className={styles.icono} aria-hidden="true"><Isotipo size={32} fondo="navy" /></span>
+          <h2 id="titulo-instalar" tabIndex={-1} autoFocus>Agrega Butaca a tu pantalla de inicio</h2>
+        </div>
+        <p id="pasos-instalar">
+          {ofreceInstalacion ? 'Ábrela como una app, con tu boleto a mano aunque no tengas señal.' : plataforma === 'ios' ? (
+            <>
+              Toca <strong>Compartir</strong>{' '}
+              <svg className={styles.compartir} viewBox="0 0 24 24" width="17" height="17" fill="none"
+                stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1" />
+              </svg>{' '}
+              y elige <strong>Agregar a inicio</strong>.
+            </>
+          ) : (
+            <>Abre el menú del navegador y elige <strong>Instalar app</strong> o <strong>Agregar a pantalla de inicio</strong>.</>
+          )}
+        </p>
+        <div className={styles.botones}>
+          {ofreceInstalacion ? (
+            <>
+              <button type="button" className={ui.btnSecondary} onClick={cerrar}>Ahora no</button>
+              <button type="button" className={ui.btnPrimary} disabled={abriendo} onClick={() => void agregar()}>Agregar</button>
+            </>
+          ) : <button type="button" className={ui.btnPrimary} onClick={cerrar}>Entendido</button>}
+        </div>
       </div>
-      <div className={styles.texto}>
-        <b>Agrega Butaca a tu pantalla de inicio</b>
-        {puede ? (
-          <span>Ábrela como una app, con tu boleto a mano aunque no tengas señal.</span>
-        ) : plataforma === 'ios' ? (
-          <span>
-            Toca <span className={styles.paso}><Compartir /></span> abajo en Safari y luego <b>«Agregar a inicio»</b>.
-          </span>
-        ) : (
-          <span>
-            Abre el menú del navegador <b>⋮</b> y toca <b>«Instalar app»</b> o <b>«Agregar a pantalla de inicio»</b>.
-          </span>
-        )}
-      </div>
-      <div className={styles.botones}>
-        {puede && (
-          <button type="button" className={styles.instalar} onClick={() => void instalar()}>
-            Agregar
-          </button>
-        )}
-        <button type="button" className={styles.ahoraNo} onClick={cerrar}>
-          {puede ? 'Ahora no' : 'Entendido'}
-        </button>
-      </div>
-    </aside>
+    </dialog>,
+    document.body,
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { getOcupacionSalidas, getRutas, getRutasUrbanasPublicas, getSalidas, type RutaUrbanaPublica } from '../../lib/api/endpoints';
+import { getCatalogoRutasUrbanas, getOcupacionSalidas, getTrayectosPasajes, getSalidas, type RutaUrbanaPublica } from '../../lib/api/endpoints';
 import { capacidadPiso } from '../../lib/asientos';
 import type { Modalidad, TipoViaje } from '../../lib/api/types';
 import { fechaConAnio, fechaCorta, fechaParaInput, rangoDia, hoyISO } from '../../lib/time';
@@ -123,9 +123,9 @@ export function BuscadorPasajes({ enPanel = false, modalidad = 'Nacional', elegi
   const urbano = modalidad === 'Urbano';
   const tipoViaje = urbano ? undefined : TIPO_PROGRAMADO[modalidad];
   const programadas = useQuery({
-    queryKey: ['rutas-publicas', tipoViaje], queryFn: () => getRutas(undefined, tipoViaje), enabled: !urbano,
+    queryKey: ['rutas-publicas', 'trayectos', tipoViaje], queryFn: () => getTrayectosPasajes(tipoViaje), enabled: !urbano,
   });
-  const urbanas = useQuery({ queryKey: ['rutas-urbanas-publicas', 'inicio'], queryFn: () => getRutasUrbanasPublicas(), enabled: urbano, refetchInterval: urbano ? 15_000 : false });
+  const urbanas = useQuery({ queryKey: ['rutas-urbanas-publicas', 'inicio'], queryFn: ({ signal }) => getCatalogoRutasUrbanas(signal), enabled: urbano, refetchInterval: urbano ? 15_000 : false });
   const catalogo = urbano ? urbanas : programadas;
   const rutas = catalogo.data;
   const seleccion = modalidad === 'Nacional' ? criterios : trayectos[modalidad];

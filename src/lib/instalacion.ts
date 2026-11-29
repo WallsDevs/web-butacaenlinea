@@ -59,15 +59,19 @@ export function useInstalacion() {
     puede: Boolean(ofrecida),
     instalada: yaInstalada || enModoApp(),
     plataforma: plataforma(),
-    instalar: async () => {
-      if (!evento) return false;
-      await evento.prompt();
-      const { outcome } = await evento.userChoice;
-      if (outcome === 'accepted') {
-        evento = null;
-        avisar();
+    /** true si instaló, false si canceló, undefined si debe usar el menú del navegador. */
+    instalar: async (): Promise<boolean | undefined> => {
+      const invitacion = evento;
+      if (!invitacion) return;
+      evento = null;
+      avisar();
+      try {
+        await invitacion.prompt();
+        const { outcome } = await invitacion.userChoice;
+        return outcome === 'accepted';
+      } catch {
+        return undefined;
       }
-      return outcome === 'accepted';
     },
   };
 }
