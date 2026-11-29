@@ -1,0 +1,34 @@
+.letrerosRuta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.letrerosRuta li {
+  position: relative;
+  max-width: 100%;
+  padding: 4px 10px 4px 16px;
+  border: 1px solid rgb(159 192 255 / 36%);
+  border-radius: var(--r-8);
+  background: rgb(159 192 255 / 14%);
+  color: var(--surface);
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.letrerosRuta li::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 7px;
+  inset-block-start: .7em;
+  width: 3px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--blue-200);
+}
