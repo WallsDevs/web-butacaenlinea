@@ -244,7 +244,7 @@ export default function Checkout() {
   const pisoLabel = [...new Set(pasajeros.map((p) => p.piso))].join(' · ');
 
   return (
-    <div className={styles.layoutCheckout}>
+    <main className={`${styles.paginaCompra} ${styles.layoutCheckout}`}>
       <div>
         <button className={ui.btnGhost} onClick={() => navigate(-1)}>
           ← Regresar al mapa
@@ -448,6 +448,6 @@ export default function Checkout() {
           }
         />
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,0 +1,29 @@
+.panel {
+  container: seleccion / inline-size;
+  min-width: 0;
+  margin: 0 8px 8px;
+  padding: clamp(12px, 2vw, 20px);
+  border-radius: var(--r-12);
+  background: var(--surface);
+  color: var(--text);
+}
+.cuerpo { display: grid; gap: 14px; }
+.leyenda, .pisos, .resumen { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.leyenda, .resumen { justify-content: space-between; }
+.mapa { container: mapa-pasajero / inline-size; min-width: 0; overflow-x: auto; padding-block: 4px; }
+.mapa > div { margin-inline: auto; }
+.resumen { gap: 14px; padding-top: 14px; border-top: 1px solid var(--divider); }
+@container seleccion (min-width: 650px) {
+  .cuerpo { grid-template-columns: minmax(0, 1fr) minmax(205px, 30%); align-items: start; }
+  .leyenda, .pisos, .aviso { grid-column: 1 / -1; }
+  .mapa { grid-column: 1; }
+  .resumen {
+    grid-column: 2;
+    display: grid;
+    justify-content: stretch;
+    padding: 18px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-14);
+    background: var(--surface-alt);
+  }
+}

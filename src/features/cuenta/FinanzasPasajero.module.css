@@ -1,0 +1,107 @@
+.contenido { display: grid; gap: 15px; min-width: 0; }
+.panel, .editor {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-16);
+  box-shadow: var(--shadow-card);
+  min-width: 0;
+  overflow: hidden;
+}
+.resumen {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px 32px;
+  padding: clamp(20px, 3vw, 36px);
+  border-radius: var(--r-18);
+  background: var(--grad-hero);
+  color: var(--surface);
+}
+.cifra { min-width: 0; }
+.cifra > span:first-child { color: var(--blue-150); font-size: 15px; }
+.cifra strong { display: block; font-size: clamp(30px, 4vw, 48px); letter-spacing: -.045em; line-height: 1.22; overflow-wrap: anywhere; }
+.cifra strong + span { white-space: normal; margin-top: 6px; }
+.accionesSaldo, .botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.accionesSaldo { flex-shrink: 0; }
+.recargar, .pagar {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: 10px 16px; min-height: 44px; border-radius: var(--r-12); font-weight: 700; font-size: 14px;
+}
+.recargar { background: var(--surface); color: var(--navy); }
+.pagar { color: var(--surface); border: 1px solid var(--blue-200); text-decoration: none; }
+.recargar:hover { background: var(--tint-100); }
+.pagar:hover { background: var(--navy-mid); }
+.enlaces { display: flex; align-items: center; flex-wrap: wrap; column-gap: 22px; }
+.enlaces :is(a, button), .verMas {
+  display: inline-flex; align-items: center; min-height: 40px;
+  color: var(--blue-700); font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.enlaces :is(a, button):hover, .verMas:hover, .operaciones button:hover { text-decoration: underline; }
+.titulo, .editor h2, .dialogo h2 { font-size: 20px; color: var(--navy); line-height: 1.2; letter-spacing: -.025em; }
+.titulo { padding: 18px 20px; }
+.tabla { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; }
+.tabla th, .tabla td { padding: 12px 18px; overflow-wrap: anywhere; }
+.tabla thead { background: var(--surface-alt); color: var(--text-muted); }
+.tabla thead th { font-size: 13px; font-weight: 600; }
+.tabla tbody tr { border-top: 1px solid var(--border); }
+.tabla th[scope="row"] { font-weight: 700; }
+.tabla small { display: block; font-size: 13px; color: var(--text-soft); font-weight: 400; }
+.movimientos thead th:first-child, .metodos thead th:first-child { width: 32%; }
+.movimientos thead th:last-child, .monto, .metodos thead th:last-child, .operaciones { text-align: end; }
+.fecha, .estadoMov, .datos, .titular { color: var(--text-muted); }
+.monto { font-weight: 700; }
+.monto[data-entrada="true"] { color: var(--ok-text); }
+.verMas { display: flex; justify-content: center; border-top: 1px solid var(--border); width: 100%; }
+.estado, .aviso { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 20px; color: var(--text-muted); font-size: 14px; }
+.aviso { border-radius: var(--r-12); background: var(--tint-50); color: var(--navy); }
+.insignia { display: block; margin-top: 5px; }
+.operaciones button { min-height: 42px; }
+.operaciones button + button { margin-inline-start: 16px; }
+.eliminar { color: var(--bad-text); font-size: 14px; font-weight: 600; }
+.editor { padding: 20px; }
+.camposMetodo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; margin-top: 16px; }
+.predeterminado { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; font-size: 14px; }
+.error { color: var(--bad-text); font-size: 14px; }
+.botones { justify-content: flex-end; margin-top: 14px; }
+.dialogo {
+  margin: auto; background: var(--surface); color: var(--text); border: 0;
+  border-radius: var(--r-18); width: min(520px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+  padding: clamp(18px, 3vw, 28px); box-shadow: var(--shadow-elevated); overflow: auto;
+}
+.dialogo::backdrop { background: rgba(11, 42, 107, .45); }
+.dialogo[data-formulario="true"] { width: min(840px, calc(100% - 24px)); }
+.instruccion { font-size: 14px; color: var(--text-muted); margin: 6px 0 16px; }
+.cuerpoRecarga, .camposRecarga { display: grid; gap: 14px; }
+.destinatario { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 720px) {
+  .dialogo[data-formulario="true"] .cuerpoRecarga { grid-template-columns: minmax(0, .9fr) minmax(0, 1fr); gap: 20px; }
+}
+@media (min-width: 440px) {
+  .camposRecarga { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container pasajero (max-width: 760px) {
+  .camposMetodo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container pasajero (max-width: 650px) {
+  .resumen { flex-direction: column; align-items: stretch; gap: 14px; }
+  .accionesSaldo { flex-shrink: 1; }
+  .enlaces { column-gap: 16px; }
+  .tabla, .tabla tbody { display: block; }
+  .tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabla tbody tr { padding: 14px 16px; display: grid; gap: 4px 10px; }
+  .tabla tbody :is(th, td) { padding: 0; }
+  .movimientos tr { grid-template-columns: minmax(0, 1fr) minmax(82px, auto); grid-template-areas: 'concepto monto' 'fecha estado'; }
+  .concepto { grid-area: concepto; }
+  .monto { grid-area: monto; }
+  .fecha { grid-area: fecha; font-size: 13px; }
+  .estadoMov { grid-area: estado; text-align: end; font-size: 13px; }
+  .metodos tbody tr { grid-template-areas: 'concepto' 'datos' 'titular' 'operaciones'; }
+  .datos { grid-area: datos; }
+  .titular { grid-area: titular; }
+  .operaciones { grid-area: operaciones; text-align: start; }
+}
+@container pasajero (max-width: 450px) {
+  .camposMetodo { grid-template-columns: minmax(0, 1fr); }
+  .recargar, .pagar { flex: 1 1 auto; }
+}

@@ -330,21 +330,30 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     assert.match(await abrir.innerText(), /29.*feb/i);
   });
 
-  for (const [etiqueta, tipo] of [['Nacional', 'nacional'], ['Tours', 'tours']]) {
+  for (const [etiqueta, tipo, ancho] of [['Nacional', 'nacional', 1440], ['Tours', 'tours', 1180]]) {
     await t.test('en escritorio compra ' + etiqueta + ' y emite su boleto con el saldo de la cuenta', async t => {
-      const { pagina, reservas, emisiones } = await abrirCuenta(t, navegador, origen, 1440);
+      const { pagina, reservas, emisiones } = await abrirCuenta(t, navegador, origen, ancho);
       await modalidad(pagina, etiqueta).click();
       await resultado(pagina, empresas[tipo]).click();
       const puesto = nombre => pagina.getByRole('button', { name: nombre, exact: true });
       assert(await puesto('Puesto 01 (ocupado)').isDisabled());
       await puesto('Puesto 02').click();
-      await puesto('Pagar boleto').click();
+      const botonPago = puesto('Pagar boleto');
+      if (ancho === 1440) {
+        const asiento = await puesto('Puesto 02 (seleccionado)').boundingBox();
+        const confirmar = await botonPago.boundingBox();
+        assert(confirmar.x > asiento.x + asiento.width, 'el resumen de la selección aprovecha la columna lateral');
+      }
+      await botonPago.click();
       await pagina.waitForURL(origen + '/checkout');
       await pagina.getByRole('heading', { name: 'Datos de los pasajeros' }).waitFor();
       await pagina.getByText(etiqueta, { exact: true }).waitFor();
       assert.deepEqual(reservas, [{ salidaId: 'salida-' + tipo, asientos: ['02'] }]);
       const nombre = pagina.getByLabel('Nombre y apellido', { exact: true });
       assert.equal(await nombre.inputValue(), pasajero.nombreCorto);
+      const resumen = await pagina.getByRole('article', { name: 'Boleto electrónico' }).boundingBox();
+      const campo = await nombre.boundingBox();
+      assert(resumen.x > campo.x + campo.width, 'el comprobante se ve al lado del formulario en laptop');
       const pagar = pagina.getByRole('button', { name: /Pagar .* con mi saldo/ });
       assert(await pagar.isDisabled(), 'el documento es obligatorio');
       await pagina.getByLabel('Cédula o pasaporte', { exact: true }).fill('QA-000001');
@@ -359,6 +368,16 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       assert.equal(emisiones[0].reservaToken, 'reserva-prueba');
       assert.deepEqual(emisiones[0].pasajeros.map(({ asientoId, nombre, documento }) => ({ asientoId, nombre, documento })),
         [{ asientoId: '02', nombre: pasajero.nombreCorto, documento: 'QA-000001' }]);
+      await pagina.getByRole('button', { name: /← Mis boletos/ }).click();
+      const boleto = pagina.getByRole('link', { name: /Ver boleto QA-00021/ });
+      await boleto.waitFor();
+      const fila = pagina.getByRole('table', { name: 'Próximos viajes' }).locator('tbody tr').first();
+      assert.equal(await fila.evaluate(el => getComputedStyle(el).display), 'table-row');
+      await pagina.setViewportSize({ width: 360, height: 780 });
+      assert.equal(await fila.evaluate(el => getComputedStyle(el).display), 'grid');
+      assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await boleto.click();
+      await pagina.getByText('Presenta este código al abordar', { exact: true }).waitFor();
     });
   }
 });

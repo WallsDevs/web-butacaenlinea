@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useAuth } from '../../stores/auth';
+import { IconoNav } from '../../app/iconos';
 import { useSeo } from '../../lib/seo';
 import { useInstalacion } from '../../lib/instalacion';
 import { PaginaPasajero } from '../cuenta/CuentaLayout';
@@ -15,6 +16,7 @@ interface Tutorial {
   id: string;
   titulo: string;
   resumen: string;
+  icono: string;
   pasos: { titulo: string; texto: string }[];
   ir?: { texto: string; ruta: string; conCuenta?: boolean };
 }
@@ -23,6 +25,7 @@ interface Tutorial {
 const TUTORIALES: Tutorial[] = [
   {
     id: 'comprar',
+    icono: 'boletos',
     titulo: 'Cómo comprar un pasaje',
     resumen: 'De la búsqueda al boleto con QR en unos minutos.',
     pasos: [
@@ -36,6 +39,7 @@ const TUTORIALES: Tutorial[] = [
   },
   {
     id: 'recargar',
+    icono: 'wallet',
     titulo: 'Cómo recargar tu saldo',
     resumen: 'Tu saldo sirve para pagar las busetas y también tus pasajes.',
     pasos: [
@@ -49,6 +53,7 @@ const TUTORIALES: Tutorial[] = [
   },
   {
     id: 'pagar-buseta',
+    icono: 'flota',
     titulo: 'Cómo pagar el pasaje de la buseta',
     resumen: 'Sin efectivo: escaneas el QR de la buseta y se descuenta de tu saldo.',
     pasos: [
@@ -92,95 +97,102 @@ export default function Ayuda() {
 
   // Desde un enlace «¿Cómo recargo?» se llega directo a ese tutorial
   useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' });
   }, [hash]);
 
   return (
-    <PaginaPasajero titulo="Ayuda" sub="Todo lo que necesitas para viajar con Butaca, paso a paso.">
-      <nav className={styles.atajos} aria-label="Tutoriales">
-        {TUTORIALES.map((t) => (
-          <a key={t.id} href={`#${t.id}`} className={styles.atajo} onClick={(e) => { e.preventDefault(); navigate(`/ayuda#${t.id}`, { replace: true }); }}>
-            <b>{t.titulo}</b>
-            <span>{t.resumen}</span>
-          </a>
-        ))}
-      </nav>
-
-      {TUTORIALES.map((t) => (
-        <section key={t.id} id={t.id} className={styles.tutorial}>
-          <div className={styles.tutorialCabeza}>
-            <h2 className={styles.tutorialTitulo}>{t.titulo}</h2>
-            {GUIAS[t.id] && (
-              <button type="button" className={styles.hazlo} onClick={() => guiar(t.id)}>
-                <span aria-hidden>▶</span> {conCuenta ? 'Hazlo conmigo' : 'Ingresa y hazlo conmigo'}
-              </button>
-            )}
-          </div>
-          <ol className={styles.pasos}>
-            {t.pasos.map((p) => (
-              <li key={p.titulo}>
-                <b>{p.titulo}</b>
-                <span>{p.texto}</span>
-              </li>
+    <PaginaPasajero titulo="Ayuda">
+      <div className={styles.pagina}>
+        <div className={styles.distribucion}>
+          <nav className={styles.indice} aria-labelledby="ayuda-temas">
+            <h2 id="ayuda-temas">Temas de ayuda</h2>
+            {TUTORIALES.map(t => (
+              <a key={t.id} href={`#${t.id}`}>
+                <IconoNav id={t.icono} size={18} />{GUIAS[t.id]?.titulo ?? t.titulo}
+              </a>
             ))}
-          </ol>
-          {t.ir && (
-            <button type="button" className={ui.btnSecondary} onClick={() => navigate(t.ir!.conCuenta && !conCuenta ? '/ingresar' : t.ir!.ruta)}>
-              {t.ir.conCuenta && !conCuenta ? 'Ingresar para empezar' : t.ir.texto}
-            </button>
-          )}
-        </section>
-      ))}
+            {!instalada && <a href="#instalar"><IconoNav id="telefono" size={18} />Instalar Butaca</a>}
+            <a href="#preguntas"><IconoNav id="ayuda" size={18} />Preguntas frecuentes</a>
+          </nav>
+          <div className={styles.contenido}>
+            {TUTORIALES.map((t) => (
+              <section key={t.id} id={t.id} className={styles.tutorial}>
+                <div className={styles.tutorialCabeza}>
+                  <div>
+                    <h2 className={styles.tutorialTitulo}>{t.titulo}</h2>
+                    <p className={styles.nota}>{t.resumen}</p>
+                  </div>
+                  {GUIAS[t.id] && (
+                    <button type="button" className={styles.hazlo} onClick={() => guiar(t.id)}>
+                      <span aria-hidden>▶</span> {conCuenta ? 'Hazlo conmigo' : 'Ingresa y hazlo conmigo'}
+                    </button>
+                  )}
+                </div>
+                <ol className={styles.pasos}>
+                  {t.pasos.map((p) => (
+                    <li key={p.titulo}>
+                      <b>{p.titulo}</b>
+                      <span>{p.texto}</span>
+                    </li>
+                  ))}
+                </ol>
+                {t.ir && (
+                  <button type="button" className={ui.btnSecondary} onClick={() => navigate(t.ir!.conCuenta && !conCuenta ? '/ingresar' : t.ir!.ruta)}>
+                    {t.ir.conCuenta && !conCuenta ? 'Ingresar para empezar' : t.ir.texto}
+                  </button>
+                )}
+              </section>
+            ))}
 
-      {!instalada && (
-        <section id="instalar" className={styles.tutorial}>
-          <h2 className={styles.tutorialTitulo}>Cómo tener Butaca como app</h2>
-          {puede ? (
-            <>
-              <p className={styles.nota}>Tu navegador puede instalarla: queda en tu pantalla de inicio y se abre sin la barra del navegador.</p>
-              <button type="button" className={ui.btnPrimary} onClick={() => void instalar()}>Agregar a mi pantalla de inicio</button>
-            </>
-          ) : (
-            <ol className={styles.pasos}>
-              {plataforma === 'ios' ? (
-                <>
-                  <li><b>Abre Butaca en Safari</b><span>En iPhone solo Safari permite agregarla al inicio.</span></li>
-                  <li><b>Toca Compartir</b><span>El cuadrado con la flecha hacia arriba, abajo en la pantalla.</span></li>
-                  <li><b>Toca «Agregar a inicio»</b><span>Confirma con «Agregar»: Butaca queda con su ícono junto a tus apps.</span></li>
-                </>
-              ) : (
-                <>
-                  <li><b>Abre el menú del navegador</b><span>Los tres puntos ⋮ arriba a la derecha.</span></li>
-                  <li><b>Toca «Instalar app» o «Agregar a pantalla de inicio»</b><span>Según tu navegador aparece con uno u otro nombre.</span></li>
-                  <li><b>Confirma</b><span>Butaca queda con su ícono junto a tus apps.</span></li>
-                </>
-              )}
-            </ol>
-          )}
-        </section>
-      )}
+            {!instalada && (
+              <section id="instalar" className={styles.tutorial}>
+                <h2 className={styles.tutorialTitulo}>Cómo tener Butaca como app</h2>
+                {puede ? (
+                  <>
+                    <p className={styles.nota}>Tu navegador puede instalarla: queda en tu pantalla de inicio y se abre sin la barra del navegador.</p>
+                    <button type="button" className={ui.btnPrimary} onClick={() => void instalar()}>Agregar a mi pantalla de inicio</button>
+                  </>
+                ) : (
+                  <ol className={styles.pasos}>
+                    {plataforma === 'ios' ? (
+                      <>
+                        <li><b>Abre Butaca en Safari</b><span>En iPhone solo Safari permite agregarla al inicio.</span></li>
+                        <li><b>Toca Compartir</b><span>El cuadrado con la flecha hacia arriba, abajo en la pantalla.</span></li>
+                        <li><b>Toca «Agregar a inicio»</b><span>Confirma con «Agregar»: Butaca queda con su ícono junto a tus apps.</span></li>
+                      </>
+                    ) : (
+                      <>
+                        <li><b>Abre el menú del navegador</b><span>Los tres puntos ⋮ arriba a la derecha.</span></li>
+                        <li><b>Toca «Instalar app» o «Agregar a pantalla de inicio»</b><span>Según tu navegador aparece con uno u otro nombre.</span></li>
+                        <li><b>Confirma</b><span>Butaca queda con su ícono junto a tus apps.</span></li>
+                      </>
+                    )}
+                  </ol>
+                )}
+              </section>
+            )}
 
-      <section id="preguntas" className={styles.tutorial}>
-        <h2 className={styles.tutorialTitulo}>Preguntas frecuentes</h2>
-        <div className={styles.preguntas}>
-          {PREGUNTAS.map((q) => (
-            <details key={q.p} className={styles.pregunta}>
-              <summary>{q.p}</summary>
-              <p>{q.r}</p>
-            </details>
-          ))}
+            <section id="preguntas" className={styles.tutorial}>
+              <h2 className={styles.tutorialTitulo}>Preguntas frecuentes</h2>
+              <div className={styles.preguntas}>
+                {PREGUNTAS.map((q) => (
+                  <details key={q.p} className={styles.pregunta}>
+                    <summary>{q.p}</summary>
+                    <p>{q.r}</p>
+                  </details>
+                ))}
+              </div>
+              <Link to="/recuperar-boletos" className={styles.recuperar}>Recuperar mis boletos (compré sin cuenta)</Link>
+            </section>
+
+            <div className={styles.contacto}>
+              <span>¿No encontraste lo que buscabas?</span>
+              <a className={ui.btnPrimary} href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, necesito ayuda con Butaca En Línea')}`} target="_blank" rel="noopener noreferrer">
+                Escríbenos por WhatsApp
+              </a>
+            </div>
+          </div>
         </div>
-      </section>
-
-      <p style={{ textAlign: 'center', margin: '4px 0 18px', fontSize: 15 }}>
-        <Link to="/recuperar-boletos" style={{ fontWeight: 700, textDecoration: 'underline' }}>Recuperar mis boletos (compré sin cuenta)</Link>
-      </p>
-
-      <div className={styles.contacto}>
-        <span>¿No encontraste lo que buscabas?</span>
-        <a className={ui.btnPrimary} href={`https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, necesito ayuda con Butaca En Línea')}`} target="_blank" rel="noopener noreferrer">
-          Escríbenos por WhatsApp
-        </a>
       </div>
     </PaginaPasajero>
   );

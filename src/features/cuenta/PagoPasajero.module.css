@@ -1,0 +1,45 @@
+.columnas {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+.panel, .resumen, .confirmado {
+  min-width: 0;
+  padding: clamp(18px, 2.4cqi, 30px);
+  border: 1px solid var(--border);
+  border-radius: var(--r-16);
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.panel, .resumen, .confirmado { display: grid; align-content: start; gap: 12px; }
+.panel h2, .resumen h2 { font-size: 20px; color: var(--navy); line-height: 1.25; }
+.panel p, .resumen p { color: var(--text-muted); line-height: 1.5; }
+.panel > button, .panel > a { justify-self: start; }
+.resumen { background: var(--surface-alt); }
+.resumen strong { color: var(--navy); }
+.importe { font-weight: 700; font-size: clamp(28px, 4cqi, 42px); line-height: 1.12; letter-spacing: -.035em; }
+.confirmado { border-color: var(--ok-border); color: var(--ok-text); background: var(--ok-bg); }
+.tarifas { padding: 0; border: 0; margin: 8px 0 0; min-width: 0; }
+.tarifas legend { font-weight: 700; margin-bottom: 8px; }
+.opciones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.opciones button { display: grid; gap: 3px; padding-inline: 8px; }
+.opciones select { width: 100%; min-width: 0; }
+.opciones label { min-width: 0; }
+.opciones p { grid-column: 1 / -1; font-size: 14px; }
+.error { color: var(--bad-text); font-size: 14px; }
+.error a { font-weight: 700; }
+.resumen button { white-space: normal; }
+.escaner { display: grid; gap: 14px; min-width: 0; }
+.escaner > div:first-child { aspect-ratio: 16 / 10; min-height: 240px; max-height: 410px; }
+.lista { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.lista li { padding-block: 8px; border-top: 1px solid var(--border); }
+.lista a { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; min-height: 38px; }
+@container pasajero (max-width: 620px) {
+  .columnas { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .escaner > div:first-child { aspect-ratio: 1; max-height: 370px; }
+}
+@container pasajero (max-width: 360px) {
+  .opciones:has(select) { grid-template-columns: minmax(0, 1fr); }
+}
+.resumen a, .confirmado a { text-align: center; }

@@ -92,7 +92,7 @@ export default function Salidas() {
   };
 
   return (
-    <div className={styles.contenido}>
+    <div className={`${styles.contenido} ${styles.catalogo}`}>
       {/* Criterios reeditables */}
       <div className={styles.criterios}>
         <label className={ui.field}>

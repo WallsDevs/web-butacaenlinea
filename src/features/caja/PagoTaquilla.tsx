@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   getCobroDeTaquilla,
@@ -10,6 +10,8 @@ import { ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
+import { PaginaPasajero } from '../cuenta/CuentaLayout';
+import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
 
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
@@ -62,181 +64,79 @@ export default function PagoTaquilla() {
     },
   });
 
-  if (isLoading) {
-    return <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando…</div>;
-  }
-  if (isError || !data) {
+  if (isLoading || isError || !data) {
     return (
-      <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>
-        Este código no corresponde a una taquilla activa.
-      </div>
+      <PaginaPasajero titulo="Pagar en taquilla">
+        <p className={css.panel} role="status">{isLoading ? 'Cargando taquilla…' : 'Este código no corresponde a una taquilla activa.'}</p>
+      </PaginaPasajero>
     );
   }
 
-  // Éxito: la pantalla verde con los folios (el POS imprime los boletos)
   if (pagar.isSuccess) {
     const r = pagar.data;
     return (
-      <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-        <div
-          style={{
-            background: 'var(--ok-bg)',
-            border: '2px solid var(--ok-dot)',
-            borderRadius: 20,
-            padding: '34px 24px',
-            textAlign: 'center',
-          }}
-        >
-          <div
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: '50%',
-              background: 'var(--ok-dot)',
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 40,
-              margin: '0 auto 14px',
-            }}
-          >
-            ✓
-          </div>
-          <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--ok-text)' }}>Pago realizado</div>
-          <div style={{ fontSize: 38, fontWeight: 700, margin: '10px 0 4px' }}>{bs(r.totalBs)}</div>
-          <div style={{ fontSize: 14, color: 'var(--text-soft)', marginBottom: 14 }}>
-            {data.taquilla.linea} · {data.taquilla.nombre}
-          </div>
-          {r.boletos.map((b) => (
-            <button
-              key={b.qrId}
-              onClick={() => navigate(`/boleto/${b.qrId}`)}
-              style={{
-                display: 'flex',
-                width: '100%',
-                alignItems: 'center',
-                gap: 10,
-                background: '#fff',
-                border: '1px solid var(--border)',
-                borderRadius: 12,
-                padding: '10px 14px',
-                marginTop: 8,
-                fontSize: 14,
-                cursor: 'pointer',
-              }}
-            >
-              <span style={{ fontWeight: 700 }}>{b.folio}</span>
-              <span style={{ color: 'var(--text-soft)' }}>
-                Puesto {b.asientoId} · {b.pasajeroNombre}
-              </span>
-              <span style={{ marginLeft: 'auto', color: 'var(--blue-700, #1d4ed8)', fontWeight: 700 }}>Ver ›</span>
-            </button>
-          ))}
-          <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 12 }}>
-            El cajero ya ve tu pago y te entrega los boletos impresos.
-          </div>
+      <PaginaPasajero titulo="Pago realizado" sub={data.taquilla.linea + ' · ' + data.taquilla.nombre}>
+        <div className={css.columnas}>
+          <section className={css.panel}>
+            <h2>Boletos emitidos</h2>
+            <ul className={css.lista}>
+              {r.boletos.map(b => (
+                <li key={b.qrId}><Link to={`/boleto/${b.qrId}`}><strong>{b.folio}</strong><span>Puesto {b.asientoId} · {b.pasajeroNombre}</span></Link></li>
+              ))}
+            </ul>
+            <p>El cajero puede entregarte los boletos impresos.</p>
+          </section>
+          <section className={css.confirmado}>
+            <h2>Total pagado</h2>
+            <strong className={css.importe}>{bs(r.totalBs)}</strong>
+            <p>Saldo restante · {bs(r.saldoBs)}</p>
+            <Link className={ui.btnSecondary} to="/cuenta/boletos">Ver mis boletos</Link>
+          </section>
         </div>
-        <div style={{ textAlign: 'center', marginTop: 14, fontSize: 14, color: 'var(--text-soft)' }}>
-          Saldo restante: <strong>{bs(r.saldoBs)}</strong>
-        </div>
-        <button className={ui.btnSecondary} style={{ width: '100%', marginTop: 12 }} onClick={() => navigate('/cuenta/boletos')}>
-          Ver mis boletos
-        </button>
-      </div>
+      </PaginaPasajero>
     );
   }
 
   const cobro = data.cobro;
-
-  // Sin cobro publicado todavía: el polling lo trae solo
   if (!cobro) {
     return (
-      <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-        <div className={ui.card} style={{ padding: 30, textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>{data.taquilla.linea}</div>
-          <div style={{ fontSize: 20, fontWeight: 700, margin: '4px 0' }}>{data.taquilla.nombre}</div>
-          {data.taquilla.terminal && (
-            <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>{data.taquilla.terminal}</div>
-          )}
-          <div style={{ margin: '22px 0 6px', fontSize: 34 }}>🎫</div>
-          <div style={{ fontSize: 15, fontWeight: 600 }}>Esperando que el cajero prepare tu cobro…</div>
-          <div style={{ fontSize: 13, color: 'var(--text-faint)', marginTop: 8, lineHeight: 1.5 }}>
-            Dile al cajero qué viaje quieres. Cuando publique el cobro, aparecerá aquí para que
-            lo pagues con tu saldo. Esta pantalla se actualiza sola.
-          </div>
+      <PaginaPasajero titulo="Pagar en taquilla" sub={data.taquilla.linea}>
+        <div className={css.panel}>
+          <h2>{data.taquilla.nombre}</h2>
+          {data.taquilla.terminal && <p>{data.taquilla.terminal}</p>}
+          <p role="status">El importe aparecerá aquí cuando el cajero prepare tu cobro.</p>
         </div>
-      </div>
+      </PaginaPasajero>
     );
   }
 
   const res = cobro.resumen;
   return (
-    <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-      <div className={ui.card} style={{ padding: 26 }}>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>
-            {res.lineaNombre} · {res.taquillaNombre}
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 700, margin: '4px 0' }}>
-            {res.origen} → {res.destino}
-          </div>
-          <div style={{ fontSize: 14, color: 'var(--text-soft)' }}>
-            {fechaCorta(res.fechaHoraSalida)} · {hora(res.fechaHoraSalida)}
-            {res.unidadNumero ? ` · unidad ${res.unidadNumero}` : ''}
-          </div>
-        </div>
-        <div style={{ margin: '16px 0', borderTop: '1px solid var(--border)', paddingTop: 12 }}>
-          {res.pasajeros.map((p) => (
-            <div key={p.asientoId} style={{ display: 'flex', fontSize: 14, padding: '4px 0' }}>
-              <span style={{ fontWeight: 700, width: 70 }}>Puesto {p.asientoId}</span>
-              <span style={{ color: 'var(--text-soft)' }}>{p.nombre}</span>
-            </div>
-          ))}
-        </div>
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>Total a pagar</div>
-          <div style={{ fontSize: 42, fontWeight: 700, letterSpacing: '-0.02em', marginBottom: 16 }}>
-            {bs(cobro.totalBs)}
-          </div>
-
+    <PaginaPasajero titulo="Pagar en taquilla" sub={res.lineaNombre + ' · ' + res.taquillaNombre}>
+      <div className={css.columnas}>
+        <section className={css.panel}>
+          <h2>{res.origen} → {res.destino}</h2>
+          <p>{fechaCorta(res.fechaHoraSalida)} · {hora(res.fechaHoraSalida)}{res.unidadNumero ? ' · Unidad ' + res.unidadNumero : ''}</p>
+          <ul className={css.lista}>
+            {res.pasajeros.map(p => <li key={p.asientoId}><strong>Puesto {p.asientoId}</strong> · {p.nombre}</li>)}
+          </ul>
+        </section>
+        <section className={css.resumen}>
+          <h2>Total a pagar</h2>
+          <strong className={css.importe}>{bs(cobro.totalBs)}</strong>
           {!usuario ? (
-            <button
-              className={`${ui.btnPrimary} ${ui.btnPrimaryLg}`}
-              style={{ width: '100%' }}
-              onClick={() => navigate(`/ingresar?next=${encodeURIComponent(`/caja/${taquillaId}`)}`)}
-            >
-              Ingresar para pagar
-            </button>
+            <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(`/caja/${taquillaId}`)}`)}>Ingresar para pagar</button>
           ) : (
             <>
-              <button
-                className={`${ui.btnPrimary} ${ui.btnPrimaryLg}`}
-                style={{ width: '100%' }}
-                disabled={pagar.isPending}
-                onClick={() => {
-                  setError(null);
-                  pagar.mutate(cobro.documentId);
-                }}
-              >
-                {pagar.isPending
-                  ? 'Pagando…'
-                  : `Pagar con mi saldo · disponible ${bs(wallet?.saldoBs ?? 0)}`}
+              {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
+              <button className={ui.btnPrimary} disabled={pagar.isPending} onClick={() => { setError(null); pagar.mutate(cobro.documentId); }}>
+                {pagar.isPending ? 'Pagando…' : 'Pagar con mi saldo'}
               </button>
-              {error && (
-                <div style={{ fontSize: 13, color: 'var(--bad-text)', marginTop: 12 }}>
-                  {error}{' '}
-                  <a href="/cuenta/saldo" style={{ fontWeight: 700 }}>
-                    Ver mi saldo
-                  </a>
-                </div>
-              )}
+              {error && <div className={css.error} role="alert">{error} <Link to="/cuenta/saldo">Ver mi saldo</Link></div>}
             </>
           )}
-        </div>
+        </section>
       </div>
-      <p style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'center', marginTop: 12, lineHeight: 1.5 }}>
-        Verifica que el detalle coincida con lo que pediste en la taquilla antes de pagar.
-      </p>
-    </div>
+    </PaginaPasajero>
   );
 }

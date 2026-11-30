@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { ScannerView } from '../chofer/ScannerView';
 import { useSeo } from '../../lib/seo';
+import { PaginaPasajero } from '../cuenta/CuentaLayout';
+import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
 
 /**
@@ -51,43 +53,20 @@ export default function EscanerPago() {
   };
 
   return (
-    <div style={{ maxWidth: 430, margin: '0 auto', padding: '24px 16px' }}>
-      <h2 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.02em', textAlign: 'center' }}>
-        Pagar pasaje
-      </h2>
-      <p style={{ fontSize: 14, color: 'var(--text-soft)', textAlign: 'center', margin: '6px 0 16px' }}>
-        Escanea el código QR pegado en la buseta.
-      </p>
-
-      <ScannerView onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla" />
-
-      {error && (
-        <div
-          style={{
-            marginTop: 14,
-            padding: '12px 14px',
-            borderRadius: 12,
-            background: 'var(--bad-bg, #fdeaea)',
-            color: 'var(--bad-text)',
-            fontSize: 13,
-            textAlign: 'center',
-          }}
-        >
-          Este código no es de una buseta de Butaca En Línea.
+    <PaginaPasajero titulo="Pagar pasaje">
+      <div className={css.columnas}>
+        <div className={css.escaner}>
+          <ScannerView onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla"
+            sinCamaraHint="Cámara no disponible" />
+          {error && <p className={css.error} role="alert">Escanea un código de buseta o taquilla de Butaca.</p>}
         </div>
-      )}
-
-      <button
-        className={ui.btnSecondary}
-        style={{ width: '100%', marginTop: 16 }}
-        onClick={() => navigate('/cuenta/saldo')}
-      >
-        Ver mi saldo
-      </button>
-      <p style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'center', marginTop: 12, lineHeight: 1.5 }}>
-        También puedes escanear el QR con la cámara normal de tu teléfono: abre esta misma
-        pantalla de pago.
-      </p>
-    </div>
+        <section className={css.panel}>
+          <h2>Escanear para pagar</h2>
+          <p>Enfoca el código de la unidad o de la taquilla. Podrás revisar el importe antes de confirmar el pago.</p>
+          <p>También puedes abrir el código directamente con la cámara de tu teléfono.</p>
+          <Link to="/cuenta/saldo" className={ui.btnSecondary}>Ver mi saldo</Link>
+        </section>
+      </div>
+    </PaginaPasajero>
   );
 }

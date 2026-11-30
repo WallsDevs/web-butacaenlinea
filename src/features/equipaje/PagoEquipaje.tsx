@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getCobroEquipaje, getWallet, pagarCobroEquipaje } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
 import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
+import { PaginaPasajero } from '../cuenta/CuentaLayout';
+import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
 
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
@@ -61,153 +63,57 @@ export default function PagoEquipaje() {
     },
   });
 
-  if (isLoading) {
-    return <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando…</div>;
-  }
-  if (isError || !cobro) {
+  if (isLoading || isError || !cobro) {
     return (
-      <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>
-        Este código no corresponde a ningún cobro. Pídele ayuda al conductor.
-      </div>
+      <PaginaPasajero titulo="Pagar equipaje">
+        <p className={css.panel} role="status">{isLoading ? 'Cargando equipaje…' : 'Este código no corresponde a ningún cobro. Pídele ayuda al conductor.'}</p>
+      </PaginaPasajero>
     );
   }
 
-  if (cobro.estado === 'pagada' || pagar.isSuccess) {
+  if (cobro.estado === 'vencido' && !pagar.isSuccess) {
     return (
-      <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-        <div
-          style={{
-            background: 'var(--ok-bg)',
-            border: '2px solid var(--ok-dot)',
-            borderRadius: 20,
-            padding: '36px 24px',
-            textAlign: 'center',
-          }}
-        >
-          <div
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: '50%',
-              background: 'var(--ok-dot)',
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 40,
-              margin: '0 auto 14px',
-            }}
-          >
-            ✓
-          </div>
-          <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--ok-text)' }}>Equipaje pagado</div>
-          <div style={{ fontSize: 40, fontWeight: 700, margin: '10px 0 2px' }}>{bs(cobro.montoBs)}</div>
-          <div style={{ fontSize: 15, color: 'var(--text-soft)' }}>Pieza {cobro.codigo}</div>
-          {cobro.viaje && <div style={{ fontSize: 14, color: 'var(--text-soft)' }}>{cobro.viaje}</div>}
-          <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 12, lineHeight: 1.5 }}>
-            El conductor lo ve en su pantalla al instante. Guarda tu talón hasta que te
-            entreguen la maleta.
-          </div>
-        </div>
-        {pagar.data && (
-          <div style={{ textAlign: 'center', marginTop: 16, fontSize: 14, color: 'var(--text-soft)' }}>
-            Saldo restante: <strong>{bs(pagar.data.saldoBs)}</strong>
-          </div>
-        )}
-        <button
-          className={ui.btnSecondary}
-          style={{ width: '100%', marginTop: 14 }}
-          onClick={() => navigate('/cuenta/saldo')}
-        >
-          Ver mi saldo
-        </button>
-      </div>
+      <PaginaPasajero titulo="Este cobro venció">
+        <p className={css.panel}>Pídele al conductor que vuelva a generarlo desde su app.</p>
+      </PaginaPasajero>
     );
   }
 
-  if (cobro.estado === 'vencido') {
-    return (
-      <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-        <div className={ui.card} style={{ padding: 30, textAlign: 'center' }}>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>Este cobro venció</div>
-          <div style={{ fontSize: 14, color: 'var(--text-soft)', marginTop: 8, lineHeight: 1.5 }}>
-            Pídele al conductor que vuelva a generarlo desde su app.
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  const pagado = cobro.estado === 'pagada' || pagar.isSuccess;
   const saldo = wallet?.saldoBs ?? 0;
   const alcanza = saldo >= cobro.montoBs;
-
   return (
-    <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-      <div className={ui.card} style={{ padding: 26, textAlign: 'center' }}>
-        <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>{cobro.linea}</div>
-        <div style={{ fontSize: 20, fontWeight: 700, marginTop: 4 }}>Pieza de equipaje extra</div>
-        <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.03em', margin: '12px 0 4px' }}>
-          {bs(cobro.montoBs)}
-        </div>
-        <div style={{ fontSize: 14, color: 'var(--text-soft)' }}>
-          Pieza {cobro.codigo}
-          {cobro.asientoId ? ` · puesto ${cobro.asientoId}` : ''}
-        </div>
-        {cobro.viaje && (
-          <div style={{ fontSize: 14, color: 'var(--text-soft)' }}>
-            {cobro.viaje}
-            {cobro.unidad ? ` · unidad ${cobro.unidad}` : ''}
-          </div>
-        )}
-        {cobro.pasajero && (
-          <div style={{ fontSize: 13, color: 'var(--text-faint)', marginTop: 6 }}>{cobro.pasajero}</div>
-        )}
-
-        {!usuario ? (
-          <>
-            <div style={{ fontSize: 14, color: 'var(--text-soft)', margin: '18px 0 12px', lineHeight: 1.5 }}>
-              Entra con tu cuenta para pagar con tu saldo.
-            </div>
-            <button
-              className={ui.btnPrimary}
-              style={{ width: '100%' }}
-              onClick={() => navigate(`/ingresar?next=/equipaje/${token}`)}
-            >
-              Entrar y pagar
-            </button>
-          </>
-        ) : (
-          <>
-            <div style={{ fontSize: 14, color: 'var(--text-soft)', margin: '18px 0 10px' }}>
-              Tu saldo: <strong>{bs(saldo)}</strong>
-            </div>
-            {error && (
-              <div style={{ fontSize: 13, color: 'var(--bad-text)', marginBottom: 10, lineHeight: 1.5 }}>
-                {error}
-              </div>
-            )}
-            <button
-              className={ui.btnPrimary}
-              style={{ width: '100%' }}
-              disabled={!alcanza || pagar.isPending}
-              onClick={() => {
-                setError(null);
-                pagar.mutate();
-              }}
-            >
-              {pagar.isPending ? 'Pagando…' : `Pagar ${bs(cobro.montoBs)}`}
-            </button>
-            {!alcanza && (
-              <button
-                className={ui.btnSecondary}
-                style={{ width: '100%', marginTop: 10 }}
-                onClick={() => navigate('/cuenta/saldo')}
-              >
-                Recargar mi saldo
+    <PaginaPasajero titulo={pagado ? 'Equipaje pagado' : 'Pagar equipaje'} sub={cobro.linea}>
+      <div className={css.columnas}>
+        <section className={css.panel}>
+          <h2>Pieza {cobro.codigo}</h2>
+          {cobro.viaje && <p>{cobro.viaje}</p>}
+          {!pagado && (cobro.unidad || cobro.asientoId) && <p>{[cobro.unidad && 'Unidad ' + cobro.unidad, cobro.asientoId && 'Puesto ' + cobro.asientoId].filter(Boolean).join(' · ')}</p>}
+          {!pagado && cobro.pasajero && <p>{cobro.pasajero}</p>}
+          {pagado && <p>Guarda tu talón hasta que te entreguen la maleta.</p>}
+        </section>
+        <section className={pagado ? css.confirmado : css.resumen}>
+          <h2>{pagado ? 'Total pagado' : 'Total a pagar'}</h2>
+          <strong className={css.importe}>{bs(cobro.montoBs)}</strong>
+          {pagado ? (
+            <>
+              {pagar.data && <p>Saldo restante · <strong>{bs(pagar.data.saldoBs)}</strong></p>}
+              <Link className={ui.btnSecondary} to="/cuenta/saldo">Ver mi saldo</Link>
+            </>
+          ) : !usuario ? (
+            <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=/equipaje/${token}`)}>Entrar y pagar</button>
+          ) : (
+            <>
+              {wallet && <p>Saldo disponible · <strong>{bs(saldo)}</strong></p>}
+              {error && <div className={css.error} role="alert">{error}</div>}
+              <button className={ui.btnPrimary} disabled={!alcanza || pagar.isPending} onClick={() => { setError(null); pagar.mutate(); }}>
+                {pagar.isPending ? 'Pagando…' : 'Pagar ' + bs(cobro.montoBs)}
               </button>
-            )}
-          </>
-        )}
+              {!alcanza && <Link className={ui.btnSecondary} to="/cuenta/saldo">Recargar mi saldo</Link>}
+            </>
+          )}
+        </section>
       </div>
-    </div>
+    </PaginaPasajero>
   );
 }
