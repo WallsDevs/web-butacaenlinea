@@ -987,11 +987,12 @@ export interface UnidadUrbana {
     circuito?: boolean;
     /** El cartel del parabrisas: por dónde pasa la buseta. */
     letreros?: string[];
-    paradas: { orden: number; nombre: string; lat: number; lng: number }[];
+    paradas: { orden: number; nombre: string; lat: number | null; lng: number | null }[];
     /** Parada más cercana a la buseta ahora: la propuesta para subirse. */
     paradaSugerida: number | null;
   } | null;
   enServicio: boolean;
+  turnoId?: string | null;
 }
 export const getUnidadUrbana = (documentId: string) =>
   api<UnidadUrbana>(`/api/urbano/unidad/${documentId}`, { auth: false });
@@ -1004,11 +1005,22 @@ export interface ParadaTramo {
  * Si la respuesta se pierde (sin señal) y se reintenta, el servidor devuelve
  * el mismo pago (`repetido`) en vez de cobrar otra vez.
  */
-export const pagarPasajeUrbano = (unidadId: string, clave: string, seleccion: { montoEsperadoBs: number; terminal?: string; turnoId?: string; rutaId?: string; tipoPasaje?: TipoPasaje; desdeOrden?: number; hastaOrden?: number }) =>
-  api<{ pagado: boolean; repetido?: boolean; tipoPasaje?: TipoPasaje | null; medio?: 'qr' | 'nfc'; tarifaBs: number; ruta: string; unidad: string; linea: string; desde: ParadaTramo | null; hasta: ParadaTramo | null; hora: string; saldoBs: number }>(
-    '/api/urbano/pagar',
-    { method: 'POST', body: { unidadId, idempotencyKey: clave, ...seleccion } }
-  );
+export interface ReciboUrbano {
+  pagado: boolean; pagoId?: string; repetido?: boolean; tipoPasaje?: TipoPasaje | null; medio?: 'qr' | 'nfc';
+  tarifaBs: number; ruta: string; unidad: string; linea: string; desde: ParadaTramo | null; hasta: ParadaTramo | null;
+  hora: string; saldoBs: number; saldoActualizado?: boolean;
+}
+export async function pagarPasajeUrbano(unidadId: string, clave: string, seleccion: { montoEsperadoBs: number; terminal?: string; turnoId?: string; rutaId?: string; tipoPasaje?: TipoPasaje; desdeOrden?: number; hastaOrden?: number }) {
+  const controlador = new AbortController();
+  const espera = setTimeout(() => controlador.abort(), 15_000);
+  try {
+    return await api<ReciboUrbano>('/api/urbano/pagar', {
+      method: 'POST', body: { unidadId, idempotencyKey: clave, ...seleccion }, signal: controlador.signal,
+    });
+  } finally {
+    clearTimeout(espera);
+  }
+}
 export interface CobrosUrbanos extends TarifaUrbana {
   unidad: string;
   ruta: string | null;
@@ -1017,6 +1029,17 @@ export interface CobrosUrbanos extends TarifaUrbana {
   pagos: { documentId: string; hora: string; pasajero: string; tipoPasaje?: TipoPasaje | null; medio?: 'nfc' | 'qr'; montoBs: number; desde?: ParadaTramo | null; hasta?: ParadaTramo | null }[];
   totalHoy: number;
   recaudoHoyBs: number;
+}
+export async function getUnidadesColector(lineaSlug: string, signal?: AbortSignal) {
+  type UnidadColector = Pick<UnidadDto, 'documentId' | 'numero' | 'marcaModelo'>;
+  const unidades: UnidadColector[] = [];
+  const q = new URLSearchParams({ 'filters[linea][slug][$eq]': lineaSlug, sort: 'numero', 'pagination[pageSize]': '100' });
+  for (let pagina = 1; ; pagina++) {
+    q.set('pagination[page]', String(pagina));
+    const lote = await api<UnidadColector[]>(`/api/unidades?${q}`, { signal });
+    unidades.push(...lote);
+    if (lote.length < 100) return unidades;
+  }
 }
 export const getCobrosUrbanos = (unidad: string) =>
   api<CobrosUrbanos>(`/api/urbano/cobros?unidad=${unidad}`);

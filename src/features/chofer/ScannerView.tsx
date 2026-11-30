@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BrowserQRCodeReader, type IScannerControls } from '@zxing/browser';
+import { BrowserCodeReader, type IScannerControls } from '@zxing/browser';
+import { LectorQr } from '../../lib/lector-qr';
 import styles from './chofer.module.css';
 
 /**
@@ -28,7 +29,7 @@ export function ScannerView({
 
   useEffect(() => {
     let cancelado = false;
-    const lector = new BrowserQRCodeReader(undefined, { delayBetweenScanAttempts: 300 });
+    const lector = new BrowserCodeReader(new LectorQr(), undefined, { delayBetweenScanAttempts: 300 });
     (async () => {
       try {
         const controles = await lector.decodeFromVideoDevice(undefined, videoRef.current!, (result) => {

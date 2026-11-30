@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { getCobrosUrbanos, getUnidades } from '../../lib/api/endpoints';
+import { getCobrosUrbanos, getUnidadesColector } from '../../lib/api/endpoints';
 import { textoTarifa } from '../../lib/urbano';
 import { hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
@@ -17,33 +17,63 @@ const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigit
 export default function Colector() {
   const usuario = useAuth((s) => s.usuario);
   const [unidadId, setUnidadId] = useState<string>('');
-  const ultimoTotal = useRef<number | null>(null);
+  const ultimoTotal = useRef<{ unidadId: string; total: number } | null>(null);
   const [nuevoPago, setNuevoPago] = useState(false);
+  const audio = useRef<AudioContext | null>(null);
+  const [sonidoActivo, setSonidoActivo] = useState(false);
+  const [errorSonido, setErrorSonido] = useState(false);
 
-  const { data: unidades } = useQuery({
-    queryKey: ['unidades', usuario?.linea?.slug],
-    queryFn: () => getUnidades(usuario?.linea?.slug),
+  useEffect(() => () => {
+    if (audio.current) {
+      audio.current.onstatechange = null;
+      void audio.current.close().catch(() => undefined);
+      audio.current = null;
+    }
+  }, []);
+
+  async function cambiarSonido() {
+    try {
+      const contexto = audio.current ??= new AudioContext();
+      contexto.onstatechange = () => setSonidoActivo(contexto.state === 'running');
+      if (sonidoActivo) await contexto.suspend();
+      else await contexto.resume();
+      setSonidoActivo(contexto.state === 'running');
+      setErrorSonido(false);
+    } catch {
+      setErrorSonido(true);
+    }
+  }
+
+  const { data: unidades, isError: errorUnidades, refetch: cargarUnidades } = useQuery({
+    queryKey: ['unidades-colector', usuario?.linea?.slug],
+    queryFn: ({ signal }) => getUnidadesColector(usuario!.linea!.slug, signal),
     enabled: Boolean(usuario?.linea?.slug),
+    networkMode: 'always',
+    retry: false,
   });
   useEffect(() => {
     if (!unidadId && unidades?.length === 1) setUnidadId(unidades[0].documentId);
   }, [unidades, unidadId]);
 
-  const { data: cobros } = useQuery({
+  const { data: cobros, isError: errorCobros, refetch: cargarCobros, dataUpdatedAt } = useQuery({
     queryKey: ['cobros-urbanos', unidadId],
     queryFn: () => getCobrosUrbanos(unidadId),
     enabled: Boolean(unidadId),
     refetchInterval: 5000,
+    networkMode: 'always',
+    retry: false,
   });
 
   // Sonido + destello cuando entra un pago nuevo
   useEffect(() => {
     if (!cobros) return;
-    if (ultimoTotal.current !== null && cobros.totalHoy > ultimoTotal.current) {
+    const anterior = ultimoTotal.current;
+    ultimoTotal.current = { unidadId, total: cobros.totalHoy };
+    if (anterior?.unidadId === unidadId && cobros.totalHoy > anterior.total) {
       setNuevoPago(true);
-      setTimeout(() => setNuevoPago(false), 1800);
-      try {
-        const actx = new AudioContext();
+      const apagar = setTimeout(() => setNuevoPago(false), 1800);
+      const actx = audio.current;
+      if (actx?.state === 'running') {
         const osc = actx.createOscillator();
         const gain = actx.createGain();
         osc.connect(gain);
@@ -53,12 +83,11 @@ export default function Colector() {
         gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.5);
         osc.start();
         osc.stop(actx.currentTime + 0.5);
-      } catch {
-        /* sin audio disponible */
       }
+      return () => clearTimeout(apagar);
     }
-    ultimoTotal.current = cobros.totalHoy;
-  }, [cobros]);
+    setNuevoPago(false);
+  }, [cobros, unidadId]);
 
   return (
     <div className={styles.contenido} style={{ maxWidth: 520 }}>
@@ -76,14 +105,23 @@ export default function Colector() {
         </label>
       )}
 
+      {errorUnidades && <div role="alert">No se pudo consultar la flota. <button className={ui.btnSecondary} onClick={() => void cargarUnidades()}>Volver a consultar</button></div>}
+      {errorCobros && <div role="alert">
+        No se están actualizando los pagos.{dataUpdatedAt > 0 && ' Última consulta a las ' + hora(new Date(dataUpdatedAt).toISOString()) + '.'}{' '}
+        <button className={ui.btnSecondary} onClick={() => void cargarCobros()}>Consultar pagos</button>
+      </div>}
       {!unidadId ? (
         <div className={ui.card} style={{ padding: 28, textAlign: 'center', color: 'var(--text-soft)' }}>
-          Escoge la unidad donde estás trabajando.
+          {unidades?.length ? 'Escoge la unidad donde estás trabajando.' : !usuario?.linea?.slug ? 'Tu cuenta necesita una línea asignada.' : unidades ? 'Esta línea aún no tiene unidades disponibles.' : !errorUnidades ? 'Consultando unidades…' : null}
         </div>
-      ) : !cobros ? (
+      ) : !cobros ? !errorCobros && (
         <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-soft)' }}>Conectando…</div>
       ) : (
         <>
+          <button className={ui.btnSecondary} aria-pressed={sonidoActivo} onClick={() => void cambiarSonido()}>
+            {sonidoActivo ? 'Desactivar avisos sonoros' : 'Activar avisos sonoros'}
+          </button>
+          {errorSonido && <p role="status">Este navegador no pudo activar el audio. Los pagos se muestran en pantalla.</p>}
           <div
             className={ui.card}
             style={{
@@ -151,7 +189,7 @@ export default function Colector() {
             ))}
             {!cobros.pagos.length && (
               <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-soft)', fontSize: 13 }}>
-                Aún no hay pagos hoy. Cuando un pasajero escanee el QR de la unidad, sonará aquí.
+                Aún no hay pagos hoy. Los cobros confirmados con QR o tarjeta aparecerán aquí.
               </div>
             )}
           </div>

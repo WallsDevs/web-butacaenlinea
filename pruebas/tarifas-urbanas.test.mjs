@@ -20,26 +20,27 @@ const rutaInicial = { documentId: 'ruta-uno', nombre: 'Centro – Mercado', acti
 const jwt = 'prueba.' + Buffer.from('{"exp":4102444800}').toString('base64url') + '.prueba';
 
 async function abrir(t, navegador, origen, rol, ruta, alPagar) {
-  const p = await navegador.newPage({ viewport: { width: rol === 'cliente' ? 390 : 1280, height: 850 }, serviceWorkers: 'block' });
-  t.after(() => p.close());
+  const contexto = await navegador.newContext({ viewport: { width: rol === 'cliente' ? 390 : 1280, height: 850 }, serviceWorkers: 'block' });
+  t.after(() => contexto.close());
+  const p = await contexto.newPage();
   p.setDefaultTimeout(8000);
-  const usuario = { id: 11, documentId: 'usuario-prueba', username: 'prueba', nombreCorto: 'Ana', role: { type: rol }, linea: rol === 'empresa' ? linea : undefined };
-  await p.addInitScript(({ usuario, jwt }) => {
+  const usuario = { id: 11, documentId: 'usuario-prueba', username: 'prueba', nombreCorto: 'Ana', role: { type: rol }, linea: ['empresa', 'colector'].includes(rol) ? linea : undefined };
+  await contexto.addInitScript(({ usuario, jwt }) => {
     localStorage.setItem('bel-auth', JSON.stringify({state: { usuario, jwt }, version: 0}));
   }, { usuario, jwt });
   const pagos = [], cambios = [];
-  await p.route('**/*', async r => {
+  await contexto.route('**/*', async r => {
     const req = r.request(), u = new URL(req.url());
     if (u.origin !== api) return u.origin === origen ? r.continue() : r.abort();
     const responder = data => r.fulfill({json:{data}});
-    if (u.pathname === '/api/urbano/unidad/' + unidad.documentId) return responder({ enServicio: true, unidad, linea, ruta });
+    if (u.pathname === '/api/urbano/unidad/' + unidad.documentId) return responder({ enServicio: true, unidad, linea, ruta, turnoId: 'turno-24' });
     if (u.pathname === '/api/wallet') return responder({saldoBs: 155, movimientos: []});
     if (u.pathname === '/api/urbano/pagar' && req.method() === 'POST') {
       const body = req.postDataJSON();
       pagos.push(body);
       const interceptada = alPagar?.(r, pagos);
       if (interceptada) return interceptada;
-      return responder({ pagado: true, tarifaBs: body.montoEsperadoBs, tipoPasaje: body.tipoPasaje,
+      return responder({ pagado: true, pagoId: 'referencia-24', tarifaBs: body.montoEsperadoBs, tipoPasaje: body.tipoPasaje,
         ruta: ruta.nombre, unidad: unidad.numero, linea: linea.nombre, medio: 'qr', hora: new Date().toISOString(), saldoBs: 122.5 });
     }
     if (u.pathname === '/api/contratos/mio') return responder({modulos:['urbano'], vencido:false, sinContrato:false});
@@ -127,6 +128,108 @@ test('tarifas de las rutas urbanas', async t => {
     await p.getByText('Pasaje pagado').waitFor();
     assert.equal(pagos[0].montoEsperadoBs,12);
     assert.equal(pagos[0].tipoPasaje,undefined);
+  });
+
+  await t.test('el QR impreso confirma el turno consultado y al actualizar conserva el comprobante', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'});
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByText('Referencia del pago · referencia-24').waitFor();
+    await p.reload();
+    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    assert.equal(await p.getByRole('button',{name:'Pagar con mi saldo'}).count(),0);
+    assert.deepEqual(pagos.map(p => [p.turnoId,p.terminal]),[['turno-24',undefined]]);
+  });
+
+  await t.test('un nuevo escaneo recupera en otra pestaña el intento de la misma unidad', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial},(r,intentos) =>
+      intentos.length === 1 && r.fulfill({status:503,json:{error:{message:'temporal'}}}));
+    const anterior = '7da33149-e388-4b39-a320-c6d10fbf034b';
+    const nuevo = '8290d0a5-941b-4e67-88b7-655506c184b6';
+    await p.goto(origen + '/pagar/unidad-24?turno=turno-24&terminal=' + anterior);
+    await p.getByRole('button',{name:/Corto.*12,00/}).click();
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('heading',{name:'Confirma tu pago'}).waitFor();
+    const otra = await p.context().newPage();
+    await p.close();
+    await otra.goto(origen + '/pagar/unidad-24?turno=turno-24&terminal=' + nuevo);
+    await otra.getByRole('button',{name:'Confirmar el mismo pago'}).click();
+    await otra.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    assert.equal(pagos.length,2);
+    assert.equal(pagos[1].terminal,anterior);
+    assert.deepEqual(pagos[0],pagos[1]);
+  });
+
+  await t.test('el QR compartido del conductor verifica el turno sin terminal', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'});
+    await p.goto(origen + '/pagar/unidad-24?turno=turno-anterior');
+    await p.getByRole('heading',{name:'Escanea el QR vigente'}).waitFor();
+    assert.equal(await p.getByRole('button',{name:'Pagar con mi saldo'}).count(),0);
+    await p.goto(origen + '/pagar/unidad-24?turno=turno-24');
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    assert.deepEqual(pagos.map(p => [p.turnoId,p.terminal]),[['turno-24',undefined]]);
+  });
+
+  await t.test('con saldo insuficiente conserva el importe rechazado y ofrece recargar', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial},r =>
+      r.fulfill({status:400,json:{error:{message:'saldo_insuficiente',details:{saldoBs:4,requeridoBs:12}}}}));
+    await p.getByRole('button',{name:/Corto.*12,00/}).click();
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('alert').filter({hasText:/Saldo insuficiente.*4,00.*12,00/}).waitFor();
+    assert.equal(await p.getByRole('link',{name:'Recargar'}).getAttribute('href'),'/cuenta/saldo');
+    assert.equal(pagos.length,1);
+  });
+
+  await t.test('el pago por tramos permite elegir paradas sin GPS y confirma el importe elegido', async t => {
+    const ruta = {...rutaInicial,modoTarifa:'tramos',tramos:[{hastaOrden:2,precioBs:8},{hastaOrden:3,precioBs:10}],
+      paradas:[...paradas,{orden:3,nombre:'Terminal',lat:null,lng:null}]};
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',ruta);
+    await p.getByLabel('Me subo en').selectOption('2');
+    await p.getByLabel('Me bajo en').selectOption('2');
+    assert(await p.getByRole('button',{name:'Pagar con mi saldo'}).isDisabled());
+    await p.getByLabel('Me bajo en').selectOption('3');
+    await p.getByRole('region',{name:'Resumen del pago'}).getByText('Bs 10,00').waitFor();
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    assert.deepEqual(pagos.map(p => [p.desdeOrden,p.hastaOrden,p.montoEsperadoBs]),[[2,3,10]]);
+  });
+
+  await t.test('una respuesta incompleta mantiene el pago pendiente y permite recuperar el recibo', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'},
+      (r,intentos) => intentos.length === 1 && r.fulfill({json:{data:{}}}));
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('link',{name:'Consultar mis movimientos'}).waitFor();
+    await p.getByRole('button',{name:'Confirmar el mismo pago'}).click();
+    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    assert.deepEqual(pagos[0],pagos[1]);
+  });
+
+  await t.test('el colector encuentra una unidad de la segunda página y puede recuperar el feed', async t => {
+    const {p} = await abrir(t,navegador,origen,'colector',{...rutaInicial});
+    const flota = Array.from({ length: 101 }, (_,i) => ({ documentId: 'unidad-' + i, numero: String(i), marcaModelo: 'Buseta' }));
+    const paginas = [];
+    await p.route(api + '/api/unidades?**', r => {
+      const q = new URL(r.request().url()).searchParams;
+      const n = Number(q.get('pagination[page]'));
+      assert.equal(q.get('pagination[pageSize]'),'100');
+      paginas.push(n);
+      return r.fulfill({json:{data:flota.slice((n-1)*100,n*100)}});
+    });
+    let lecturas = 0;
+    await p.route(api + '/api/urbano/cobros?**', r => {
+      assert.equal(new URL(r.request().url()).searchParams.get('unidad'),'unidad-100');
+      if (lecturas++ === 0) return r.fulfill({status:503,json:{error:{message:'temporal'}}});
+      return r.fulfill({json:{data:{unidad:'100',ruta:'Centro',tarifaBs:12,totalHoy:1,recaudoHoyBs:12,
+        pagos:[{documentId:'ref-cobro', hora:'2026-11-25T13:30:00Z', pasajero:'Ana Torres',medio:'nfc',montoBs:12}]}}});
+    });
+    await p.goto(origen + '/colector');
+    await p.getByLabel('Unidad').selectOption('unidad-100');
+    await p.getByRole('alert').filter({hasText:'No se están actualizando los pagos'}).waitFor();
+    await p.getByRole('button',{name:'Consultar pagos'}).click();
+    await p.getByText('Ana Torres').waitFor();
+    await p.getByRole('button',{name:'Activar avisos sonoros'}).click();
+    await p.getByRole('button',{name:'Desactivar avisos sonoros'}).waitFor();
+    assert.deepEqual([...new Set(paginas)],[1,2]);
   });
 
   await t.test('el QR de la tablet conserva turno y terminal al reintentar un cobro extraurbano', async t => {

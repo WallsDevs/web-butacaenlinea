@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getUnidadUrbana, getWallet, pagarPasajeUrbano } from '../../lib/api/endpoints';
+import { getUnidadUrbana, getWallet, pagarPasajeUrbano, type ReciboUrbano } from '../../lib/api/endpoints';
 import { ApiError, esSinConexion } from '../../lib/api/client';
 import { hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
@@ -16,12 +16,23 @@ type Intento = { unidadId: string; clave: string; creadoEn: number; seleccion: P
 // La API conserva la respuesta de una clave de idempotencia durante siete días.
 const VIGENCIA_REINTENTO = 7 * 24 * 60 * 60 * 1000;
 
-function leerPendiente(clave: string, unidadId: string): Intento | null {
+function leerIntento(valor: string | null, unidadId: string): Intento | null {
+  if (!valor) return null;
+  const pago = JSON.parse(valor) as Intento | null;
+  return pago?.unidadId === unidadId && typeof pago.clave === 'string' && Number.isFinite(pago.creadoEn)
+    && Number.isFinite(pago.seleccion?.montoEsperadoBs) ? pago : null;
+}
+
+function leerPendiente(clave: string, unidadId: string, claveAnterior: string) {
   try {
-    const pago = JSON.parse(sessionStorage.getItem(clave) ?? 'null') as Intento | null;
-    if (pago?.unidadId === unidadId && typeof pago.clave === 'string' && Number.isFinite(pago.creadoEn) && Number.isFinite(pago.seleccion?.montoEsperadoBs)) return pago;
-  } catch { /* El navegador puede desactivar el almacenamiento. */ }
-  return null;
+    const compartido = leerIntento(localStorage.getItem(clave), unidadId);
+    if (compartido) return compartido;
+  } catch { /* El navegador puede bloquear el almacenamiento compartido. */ }
+  try {
+    return leerIntento(sessionStorage.getItem(claveAnterior), unidadId);
+  } catch {
+    return null;
+  }
 }
 
 /** Pago del pasajero al escanear el QR de una unidad en servicio. */
@@ -29,18 +40,28 @@ export default function PagoUrbano() {
   const { unidadId } = useParams<{ unidadId: string }>();
   const usuarioId = useAuth(s => s.usuario?.id);
   const [query] = useSearchParams();
-  const conTerminal = query.has('terminal') || query.has('turno');
-  const terminal = conTerminal ? { terminal: query.get('terminal') ?? '', turnoId: query.get('turno') ?? '' } : undefined;
-  const clavePendiente = 'bel-pago-urbano:' + usuarioId + ':' + unidadId + (terminal ? ':' + terminal.terminal : '');
-  return <DetallePago key={clavePendiente} unidadId={unidadId!} clavePendiente={clavePendiente} terminal={terminal}/>;
+  const terminal = query.get('terminal');
+  const turnoQr = query.get('turno');
+  const clavePendiente = 'bel-pago-urbano:' + usuarioId + ':' + unidadId;
+  return <DetallePago key={JSON.stringify([clavePendiente, turnoQr, terminal])}
+    unidadId={unidadId!} clavePendiente={clavePendiente} turnoQr={turnoQr} terminal={terminal}/>;
 }
 
-function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string; clavePendiente: string; terminal?: { terminal: string; turnoId: string } }) {
+function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
+  unidadId: string; clavePendiente: string; turnoQr: string | null; terminal: string | null;
+}) {
+  const claveAnterior = clavePendiente + (terminal ? ':' + terminal : '');
   useSeo('Pagar pasaje — Butaca En Línea', undefined, { noindex: true });
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
   const usuario = useAuth((s) => s.usuario);
+  const guardado = location.state?.reciboUrbano as { clavePendiente: string; recibo: ReciboUrbano } | undefined;
+  const reciboEnHistorial = guardado?.clavePendiente === clavePendiente ? guardado.recibo : undefined;
+  const [intento, setIntento] = useState<Intento | null>(() => leerPendiente(clavePendiente, unidadId, claveAnterior));
+  const consultaImporte = !intento && !reciboEnHistorial?.pagado;
+  const enviando = useRef(false);
+  const [qrCaducado, setQrCaducado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Pagar exige internet (decisión de negocio): sin conexión no se ofrece y se dice por qué
@@ -58,7 +79,7 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
   const { data: info, isLoading, isError, error: errorInfo, refetch: reintentarInfo } = useQuery({
     queryKey: ['unidad-urbana', unidadId],
     queryFn: () => getUnidadUrbana(unidadId!),
-    enabled: Boolean(unidadId),
+    enabled: Boolean(unidadId) && consultaImporte,
     retry: false,
     // Re-chequeo suave: si la buseta inicia su jornada mientras la pantalla
     // está abierta, el botón de pago aparece solo
@@ -67,7 +88,7 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
   const { data: wallet } = useQuery({
     queryKey: ['wallet', usuario?.id],
     queryFn: getWallet,
-    enabled: Boolean(usuario),
+    enabled: usuario?.role?.type === 'cliente' && consultaImporte,
   });
 
   // Con tarifa por tramos el pasajero dice desde dónde hasta dónde va; el precio sale de ahí
@@ -92,34 +113,66 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
   if (ruta && modo === 'corto_largo') precioBs = tipo === 'corto' ? ruta.tarifaCortaBs ?? null : tipo === 'largo' ? ruta.tarifaLargaBs ?? null : null;
 
   // Si la respuesta se pierde, incluso el reintento manual repite la misma operación.
-  const [intento, setIntento] = useState<Intento | null>(() => leerPendiente(clavePendiente, unidadId));
-  function guardarIntento(pago: Intento | null) {
+  function guardarIntento(pago: Intento) {
     setIntento(pago);
+    // Un nuevo escaneo desde la cámara puede abrir otra pestaña o traer un QR nuevo de la misma unidad.
     try {
-      if (pago) sessionStorage.setItem(clavePendiente, JSON.stringify(pago));
-      else sessionStorage.removeItem(clavePendiente);
-    } catch { /* El reintento sigue disponible en memoria. */ }
+      localStorage.setItem(clavePendiente, JSON.stringify(pago));
+    } catch {
+      try { sessionStorage.setItem(claveAnterior, JSON.stringify(pago)); } catch { /* Disponible en memoria. */ }
+    }
+  }
+  function quitarIntento(pago: Intento) {
+    setIntento(null);
+    try {
+      if (leerIntento(localStorage.getItem(clavePendiente), unidadId)?.clave === pago.clave) localStorage.removeItem(clavePendiente);
+    } catch { /* Disponible en memoria. */ }
+    try {
+      const claveSesion = clavePendiente + (pago.seleccion.terminal ? ':' + pago.seleccion.terminal : '');
+      for (const clave of new Set([claveSesion, claveAnterior])) {
+        if (leerIntento(sessionStorage.getItem(clave), unidadId)?.clave === pago.clave) sessionStorage.removeItem(clave);
+      }
+    } catch { /* Disponible en memoria. */ }
   }
   const pagar = useMutation({
-    mutationFn: (solicitud: Intento) => pagarPasajeUrbano(solicitud.unidadId, solicitud.clave, solicitud.seleccion),
-    // Sin respuesta del servidor se reintenta solo: con la misma clave no hay cobro doble
-    retry: (n, e) => esSinConexion(e) && n < 2,
-    onSuccess: () => {
-      guardarIntento(null);
+    mutationFn: async (solicitud: Intento) => {
+      const recibo = await pagarPasajeUrbano(solicitud.unidadId, solicitud.clave, solicitud.seleccion);
+      if (recibo?.pagado !== true || !Number.isFinite(recibo.tarifaBs) || !Number.isFinite(recibo.saldoBs)) {
+        throw new ApiError(502, 'respuesta_no_confirmada');
+      }
+      return recibo;
+    },
+    networkMode: 'always',
+    retry: (n, e) => navigator.onLine && esSinConexion(e) && n < 1,
+    onSuccess: (recibo, solicitud) => {
+      // Conservar el comprobante en esta entrada del historial incluso al actualizar la página.
+      if (useAuth.getState().usuario?.id === usuario?.id && window.location.pathname + window.location.search === location.pathname + location.search) {
+        void navigate(location.pathname + location.search, { replace: true, state: { reciboUrbano: { clavePendiente, recibo } } });
+      }
+      quitarIntento(solicitud);
       void queryClient.invalidateQueries({ queryKey: ['wallet'] });
     },
-    onError: (e) => {
+    onError: (e, solicitud) => {
       if (e instanceof ApiError && e.status >= 400 && e.status < 500
-          && ![401, 408, 429].includes(e.status) && e.code !== 'operacion_en_curso') guardarIntento(null);
+          && ![401, 408, 429].includes(e.status) && e.code !== 'operacion_en_curso') quitarIntento(solicitud);
       if (e instanceof ApiError && ['tarifa_cambiada', 'ruta_cambiada', 'tipo_pasaje_requerido', 'tipo_pasaje_invalido'].includes(e.code)) {
         setError('Cambió la tarifa o la ruta. Revisa el pasaje y confirma el importe actualizado.');
         setTipo(null);
         void reintentarInfo();
       } else if (e instanceof ApiError && e.code === 'saldo_insuficiente') {
         const d = e.details as { saldoBs?: number; requeridoBs?: number };
-        setError(`Saldo insuficiente: tienes ${bs(d.saldoBs ?? 0)} y el pasaje es ${bs(d.requeridoBs ?? 0)}. Recarga tu saldo.`);
+        setError(`Saldo insuficiente: tienes ${bs(d?.saldoBs ?? 0)} y el pasaje es ${bs(d?.requeridoBs ?? solicitud.seleccion.montoEsperadoBs)}. Recarga tu saldo.`);
+      } else if (e instanceof ApiError && e.code === 'servicio_cambiado' && turnoQr === null && terminal === null) {
+        setError('Cambió el turno de esta unidad. Revisa el servicio y el importe antes de volver a pagar.');
+        setTipo(null);
+        void reintentarInfo();
       } else if (e instanceof ApiError && ['qr_utilizado', 'qr_vencido', 'qr_invalido', 'servicio_cambiado'].includes(e.code)) {
-        setError('Este QR ya no está disponible. Escanea uno nuevo en la tablet.');
+        if ((solicitud.seleccion.terminal ?? null) === terminal && (turnoQr === null || solicitud.seleccion.turnoId === turnoQr)) {
+          setQrCaducado(true);
+        } else {
+          setError('El intento anterior ya no se puede completar. Revisa el pasaje del nuevo código.');
+          void reintentarInfo();
+        }
       } else if (e instanceof ApiError && e.code === 'tramo_requerido') {
         setError('Dinos desde qué parada hasta cuál vas para calcular tu pasaje.');
         queryClient.invalidateQueries({ queryKey: ['unidad-urbana', unidadId] });
@@ -129,34 +182,51 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
       } else if (esSinConexion(e)) {
         setError('Se perdió la conexión. Reintenta para confirmar este mismo pago.');
       } else {
-        setError('No se pudo procesar el pago. Intenta de nuevo.');
+        setError(e instanceof ApiError && (e.status >= 500 || e.code === 'operacion_en_curso' || [408, 429].includes(e.status))
+          ? 'El servicio aún no ha confirmado el resultado. Consulta el mismo pago.'
+          : 'No se pudo procesar el pago. Intenta de nuevo.');
       }
     },
   });
 
-  function confirmarPago() {
-    if (pagar.isPending) return;
+  async function confirmarPago() {
+    if (pagar.isPending || enviando.current) return;
     setError(null);
     if (intento) {
       if (Date.now() - intento.creadoEn >= VIGENCIA_REINTENTO) {
-        guardarIntento(null);
+        quitarIntento(intento);
         navigate('/cuenta/saldo');
         return;
       }
       pagar.mutate(intento);
       return;
     }
-    if (!ruta || precioBs == null || precioBs <= 0) return;
-    const seleccion = { ...terminal, montoEsperadoBs: precioBs, rutaId: ruta.documentId,
+    if (!info || !ruta || precioBs == null || precioBs <= 0) return;
+    const seleccion = { ...(turnoQr !== null || info.turnoId ? { turnoId: turnoQr ?? info.turnoId! } : {}),
+      ...(terminal !== null ? { terminal } : {}), montoEsperadoBs: precioBs, rutaId: ruta.documentId,
       ...(modo === 'corto_largo' && tipo ? { tipoPasaje: tipo } : {}),
       ...(porTramos && desde !== null && hasta !== null ? { desdeOrden: desde, hastaOrden: hasta } : {}) };
-    const nuevo = { unidadId, clave: crypto.randomUUID(), creadoEn: Date.now(), seleccion };
-    guardarIntento(nuevo);
-    pagar.mutate(nuevo);
+    const preparar = () => {
+      const previo = leerPendiente(clavePendiente, unidadId, claveAnterior);
+      if (previo) {
+        setIntento(previo);
+        return;
+      }
+      const nuevo = { unidadId, clave: crypto.randomUUID(), creadoEn: Date.now(), seleccion };
+      guardarIntento(nuevo);
+      pagar.mutate(nuevo);
+    };
+    enviando.current = true;
+    try {
+      if (navigator.locks) await navigator.locks.request(clavePendiente, preparar);
+      else preparar();
+    } finally {
+      enviando.current = false;
+    }
   }
 
-  if (pagar.isSuccess) {
-    const r = pagar.data;
+  const r = pagar.data ?? reciboEnHistorial;
+  if (r?.pagado) {
     return (
       <PaginaPasajero titulo="Pasaje pagado">
         <div className={css.columnas}>
@@ -165,9 +235,10 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
             <p>{r.linea} · Unidad {r.unidad} · {hora(r.hora)}</p>
             <p>{r.ruta}{r.tipoPasaje ? ' · Pasaje ' + r.tipoPasaje : ''}</p>
             {r.desde && r.hasta && <p>{r.desde.nombre} → <strong>{r.hasta.nombre}</strong></p>}
+            {r.pagoId && <p>Referencia del pago · {r.pagoId}</p>}
           </section>
           <section className={css.resumen}>
-            <h2>Saldo restante</h2>
+            <h2>{r.saldoActualizado ? 'Saldo actual' : 'Saldo restante'}</h2>
             <strong className={css.importe}>{bs(r.saldoBs)}</strong>
             <Link className={ui.btnSecondary} to="/cuenta/saldo">Ver mi saldo</Link>
           </section>
@@ -182,22 +253,33 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
       <PaginaPasajero titulo={pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}>
         <div className={css.panel}>
           <strong>Pasaje{intento.seleccion.tipoPasaje ? ' ' + intento.seleccion.tipoPasaje : ''} · {bs(intento.seleccion.montoEsperadoBs)}</strong>
+          {!pagar.isPending && error && <p role="alert">{error}</p>}
           {!pagar.isPending && <p>{vencido ? 'Ha pasado una semana desde este pago. Revisa los movimientos de tu saldo.' : 'La respuesta quedó pendiente. Confirma el mismo pago para recibir tu comprobante.'}</p>}
           <button className={ui.btnPrimary} disabled={(!enLinea && !vencido) || pagar.isPending} onClick={confirmarPago}>
             {pagar.isPending ? 'Pagando…' : vencido ? 'Ver mi saldo' : enLinea ? 'Confirmar el mismo pago' : 'Conéctate para confirmar'}
           </button>
+          {!pagar.isPending && !vencido && <Link className={ui.btnSecondary} to="/cuenta/saldo">Consultar mis movimientos</Link>}
         </div>
       </PaginaPasajero>
     );
   }
 
-  if (isLoading || isError || !info) {
-    const sinInternet = isError && esSinConexion(errorInfo);
+  if (qrCaducado || (terminal !== null && (!terminal || !turnoQr)) || turnoQr === '' ||
+      (turnoQr && info?.turnoId !== undefined && info.turnoId !== turnoQr)) {
+    return <PaginaPasajero titulo="Escanea el QR vigente"><div className={css.panel}>
+      <p>Este código ya no permite pagar. Pide al conductor el QR actual de la unidad.</p>
+      <Link className={ui.btnPrimary} to="/pagar">Escanear otro código</Link>
+    </div></PaginaPasajero>;
+  }
+
+  if (!info) {
+    const noExiste = errorInfo instanceof ApiError && errorInfo.status === 404;
     return (
       <PaginaPasajero titulo="Pagar pasaje">
         <div className={css.panel} role="status">
-          {isLoading ? 'Cargando unidad…' : sinInternet ? 'Necesitas conexión a internet para consultar y pagar el pasaje.' : 'Este código no corresponde a una buseta activa. Pide ayuda al colector.'}
-          {sinInternet && <button className={ui.btnPrimary} onClick={() => void reintentarInfo()}>Intentar de nuevo</button>}
+          {!enLinea ? 'Necesitas conexión a internet para consultar y pagar el pasaje.' : isLoading ? 'Cargando unidad…'
+            : noExiste ? 'Este código no corresponde a una buseta activa. Pide ayuda al colector.' : 'No pudimos consultar la unidad. Vuelve a intentar.'}
+          {enLinea && isError && !noExiste && <button className={ui.btnPrimary} onClick={() => void reintentarInfo()}>Intentar de nuevo</button>}
         </div>
       </PaginaPasajero>
     );
@@ -263,6 +345,8 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
           <strong className={css.importe}>{precioBs != null ? bs(precioBs) : '—'}</strong>
           {!usuario ? (
             <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(location.pathname + location.search)}`)}>Ingresar para pagar</button>
+          ) : usuario.role?.type !== 'cliente' ? (
+            <p>Para pagar necesitas una cuenta de pasajero.</p>
           ) : (
             <>
               {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
