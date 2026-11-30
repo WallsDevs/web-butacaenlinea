@@ -6,6 +6,7 @@ import { ApiError } from '../../../lib/api/client';
 import { Money } from '../../../components/ui/Money';
 import { SeatMap, SeatLegend } from '../../../components/seat-map/SeatMap';
 import { useBooking } from '../useBooking';
+import styles from './PanelAsientos.module.css';
 
 interface Elegido { piso: number; id: string }
 
@@ -84,19 +85,19 @@ export function PanelAsientos({ salidaId, pax }: { salidaId: string; pax: number
       : `Falta ${falta === 1 ? '1 puesto' : `${falta} puestos`}`;
 
   return (
-    <div style={{ margin: '0 8px 8px', borderRadius: 12, background: '#FFFFFF', color: '#0F172A', padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
+    <div className={styles.panel}>
       {(!mapa && errorMapa) || (mapa && !piso) ? (
         <div role="status">No pudimos mostrar los puestos de esta salida. <button type="button" onClick={() => recargarMapa()}>Reintentar</button></div>
       ) : !mapa || !piso ? (
         <div style={{ padding: 28, textAlign: 'center', color: '#7C8AA5', fontSize: 14 }}>Cargando mapa…</div>
       ) : (
-        <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <div className={styles.cuerpo}>
+          <div className={styles.leyenda}>
             <span style={{ fontSize: 15, fontWeight: 600, color: '#1D4ED8' }}>{pedido}</span>
             <SeatLegend />
           </div>
           {mapa.pisos.length > 1 && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div className={styles.pisos}>
               {mapa.pisos.map((p) => {
                 const on = p.numero === piso.numero;
                 return (
@@ -107,8 +108,8 @@ export function PanelAsientos({ salidaId, pax }: { salidaId: string; pax: number
               })}
             </div>
           )}
-          {error && <div role="alert" style={{ fontSize: 13, color: '#8A5108', background: '#FEF3E2', border: '1px solid #F5D9A8', borderRadius: 12, padding: '10px 14px' }}>{error}</div>}
-          <div style={{ overflowX: 'auto', display: 'flex', justifyContent: 'center' }}>
+          {error && <div role="alert" className={styles.aviso} style={{ fontSize: 13, color: '#8A5108', background: '#FEF3E2', border: '1px solid #F5D9A8', borderRadius: 12, padding: '10px 14px' }}>{error}</div>}
+          <div className={styles.mapa}>
             <SeatMap
               piso={piso}
               seleccionados={sel.filter((e) => e.piso === piso.numero).map((e) => e.id)}
@@ -117,7 +118,7 @@ export function PanelAsientos({ salidaId, pax }: { salidaId: string; pax: number
               readOnly={reservar.isPending}
             />
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14, paddingTop: 14, borderTop: '1px solid #EEF2F9' }}>
+          <div className={styles.resumen}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
               <span style={{ fontSize: 13, color: '#7C8AA5' }}>
                 {sel.length ? `${pax} pasajero${pax > 1 ? 's' : ''} · Puesto${sel.length > 1 ? 's' : ''} ${ordenados.join(' · ')}` : 'Ningún puesto elegido'}
@@ -135,7 +136,7 @@ export function PanelAsientos({ salidaId, pax }: { salidaId: string; pax: number
               {reservar.isPending ? 'Apartando…' : listo ? 'Pagar boleto' : `Elige ${falta === 1 ? '1 puesto' : `${falta} puestos`}`}
             </button>
           </div>
-        </>
+        </div>
       )}
     </div>
   );

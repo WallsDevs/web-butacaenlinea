@@ -1,71 +1,67 @@
-/* Ayuda del pasajero */
-.atajos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 28px; }
-.atajo {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 16px 18px;
-  border-radius: 18px;
-  background: var(--navy, #0B2A6B);
-  color: #fff;
-  text-decoration: none;
-}
-.atajo:hover { filter: brightness(1.08); }
-.atajo b { font-size: 16px; }
-.atajo span { font-size: 13px; color: #C7D9FB; line-height: 1.4; }
-
-.tutorial { scroll-margin-top: 16px; margin-bottom: 30px; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
-.tutorialCabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; width: 100%; }
-/* Guía en vivo: la acción principal de cada tutorial */
-.hazlo { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px; border-radius: 12px; border: none; background: var(--blue-600, #2563EB); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; font-family: inherit; }
-.hazlo span { font-size: 10px; }
-.hazlo:focus-visible { outline: 2px solid #60A5FA; outline-offset: 2px; }
-.tutorialTitulo { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
-.nota { margin: 0; font-size: 14px; color: var(--text-soft); line-height: 1.5; }
-
-/* Pasos: es una secuencia de verdad, por eso van numerados */
-.pasos { list-style: none; counter-reset: paso; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; width: 100%; }
-.pasos li {
-  counter-increment: paso;
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px 12px 58px;
-  border-radius: 14px;
-  background: var(--surface);
+.pagina { container-type: inline-size; }
+.distribucion { display: grid; grid-template-columns: minmax(200px, 24%) minmax(0, 1fr); gap: clamp(16px, 2cqi, 28px); align-items: start; }
+.indice, .tutorial {
   border: 1px solid var(--border);
+  border-radius: var(--r-18);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
+.indice { position: sticky; top: 82px; padding: 10px; display: grid; gap: 2px; }
+.indice h2 { padding: 8px 10px; color: var(--navy); font-size: 17px; }
+.indice a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: var(--r-10);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.indice a:hover, .indice a:focus-visible { background: var(--tint-50); color: var(--blue-700); }
+.indice svg { flex: none; color: var(--blue-700); }
+.contenido { min-width: 0; display: grid; gap: 18px; }
+.tutorial { scroll-margin-top: 84px; display: grid; justify-items: start; gap: 18px; padding: clamp(18px, 2.4cqi, 32px); }
+.tutorialCabeza { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap; width: 100%; }
+.tutorialTitulo { font-size: clamp(19px, 2cqi, 23px); color: var(--navy); letter-spacing: -.025em; }
+.nota { max-width: 72ch; color: var(--text-muted); font-size: 14px; line-height: 1.55; }
+.tutorialCabeza .nota { margin-top: 3px; }
+.hazlo { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: var(--r-10); background: var(--blue-600); color: var(--surface); font-size: 14px; font-weight: 700; }
+.hazlo:hover { background: var(--blue-700); }
+.hazlo span { font-size: 10px; }
+.pasos { list-style: none; counter-reset: paso; margin: 0; padding: 0; width: 100%; }
+.pasos li { counter-increment: paso; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--border); }
+.pasos li:last-child { padding-bottom: 0; }
 .pasos li::before {
   content: counter(paso);
-  position: absolute;
-  left: 14px;
-  top: 12px;
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--tint-50);
   color: var(--blue-700);
-  font-weight: 800;
+  background: var(--tint-50);
+  font-weight: 700;
   font-size: 14px;
 }
 .pasos b { font-size: 15px; }
-.pasos span { font-size: 14px; color: var(--text-soft); line-height: 1.5; }
-
-.preguntas { display: flex; flex-direction: column; gap: 8px; width: 100%; }
-.pregunta { border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
-.pregunta summary { cursor: pointer; padding: 14px 16px; font-size: 15px; font-weight: 700; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+.pasos span, .pregunta p { max-width: 80ch; font-size: 14px; color: var(--text-muted); line-height: 1.55; }
+.preguntas { width: 100%; }
+.pregunta { border-top: 1px solid var(--border); }
+.pregunta summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 12px 0; cursor: pointer; list-style: none; font-weight: 600; }
 .pregunta summary::-webkit-details-marker { display: none; }
-.pregunta summary::after { content: '+'; color: var(--text-faint); font-weight: 600; }
+.pregunta summary::after { content: '+'; color: var(--blue-700); }
 .pregunta[open] summary::after { content: '−'; }
-.pregunta p { margin: 0; padding: 0 16px 14px; font-size: 14px; color: var(--text-soft); line-height: 1.55; }
-
-.contacto { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 18px 20px; border-radius: 18px; background: var(--tint-50); font-size: 15px; font-weight: 600; }
-
-@media (max-width: 720px) {
-  .atajos { grid-template-columns: minmax(0, 1fr); }
-  .tutorialTitulo { font-size: 19px; }
-  .contacto a { width: 100%; text-align: center; }
+.pregunta p { padding-bottom: 14px; }
+.recuperar { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.contacto { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 18px 20px; border-radius: var(--r-16); background: var(--tint-100); font-weight: 600; }
+.contacto a:hover { color: var(--surface); }
+@container (max-width: 690px) {
+  .distribucion { grid-template-columns: minmax(0, 1fr); }
+  .indice { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 12px; }
+  .indice h2 { grid-column: 1 / -1; padding: 2px 6px 6px; }
+  .indice a { gap: 7px; padding: 8px; background: var(--tint-50); }
+  .tutorial { gap: 14px; }
 }

@@ -10,6 +10,7 @@ import { hora, fechaConAnio } from '../../lib/time';
 import { TicketCard } from '../../components/ticket/TicketCard';
 import { StatusChip } from '../../components/ui/StatusChip';
 import ui from '../../components/ui/ui.module.css';
+import styles from './Boleto.module.css';
 import { useSeo } from '../../lib/seo';
 
 /**
@@ -101,18 +102,18 @@ export default function Boleto() {
   }
 
   return (
-    <div style={{ maxWidth: 900, margin: '0 auto', padding: '24px 16px 56px' }}>
+    <main className={styles.pagina}>
       <button type="button" className={`${ui.btnGhost} no-print`} onClick={volver} style={{ marginBottom: 8, paddingLeft: 0 }}>
         ← {esCliente ? 'Mis boletos' : 'Volver'}
       </button>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}>
-        <span style={{ fontWeight: 700, fontSize: 20 }}>Tu boleto</span>
-        <span style={{ marginLeft: 'auto' }}>
+      <header className={styles.encabezado}>
+        <h1>Tu boleto</h1>
+        <span>
           <StatusChip tono={chip.tono} dot={chip.tono === 'ok'}>
             {chip.label}
           </StatusChip>
         </span>
-      </div>
+      </header>
 
       {anulado && (
         <div role="status" style={{ marginBottom: 12, padding: '12px 14px', borderRadius: 'var(--r-14)', background: 'var(--bad-bg)', color: 'var(--bad-text)', fontSize: 13, lineHeight: 1.45 }}>
@@ -137,98 +138,60 @@ export default function Boleto() {
         </div>
       )}
 
-      <TicketCard
-        data={{
-          folio: boleto.folio,
-          tipo: boleto.salida.ruta && NOMBRE_TIPO_VIAJE[boleto.salida.ruta.tipoViaje],
-          codigo: boleto.qrId.slice(0, 8).toUpperCase(),
-          qrValue: boleto.qr ?? undefined,
-          lineaNombre: boleto.linea?.nombre,
-          unidad: boleto.salida.unidad?.numero,
-          origen: boleto.salida.ruta?.origen ?? '',
-          destino: boleto.salida.ruta?.destino ?? '',
-          fecha: fechaConAnio(boleto.salida.fechaHoraSalida),
-          salidaHora: hora(boleto.salida.fechaHoraSalida),
-          llegadaHora: hora(boleto.salida.fechaHoraLlegada),
-          puestos: boleto.asientoId,
-          piso: `${boleto.piso}${boleto.claseServicio === 'vip' ? ' VIP' : ''}`,
-          rampa: boleto.salida.rampa?.replace('Rampa ', ''),
-          pasajeroNombre: boleto.pasajeroNombre,
-          pasajeroDoc: boleto.pasajeroDocumento,
-          totalUsd: boleto.totalUsd,
-          anulado,
-        }}
-      />
-
-      {grupo && grupo.length > 1 && (
-        <div className="no-print" style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
-          {grupo.map((g) => (
-            <button
-              key={g.qrId}
-              className={ui.btnSecondary}
-              style={g.qrId === codigo ? { borderColor: 'var(--blue-600)', color: 'var(--blue-700)' } : undefined}
-              onClick={() => navigate(`/boleto/${g.qrId}`, { state: { grupo } })}
-            >
-              Puesto {g.asientoId}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="no-print" style={{ display: 'flex', gap: 10, marginTop: 14 }}>
-        {!instalacion.instalada && (
-          <button
-            className={`${ui.btnPrimary}`}
-            style={{ flex: 1, padding: 13, borderRadius: 13, fontSize: 14 }}
-            onClick={() => (instalacion.puede ? void instalacion.instalar() : setPistaInstalar(true))}
-          >
-            Añadir a la pantalla de inicio
-          </button>
-        )}
-        <button className={ui.btnSecondary} onClick={() => window.print()}>
-          PDF
-        </button>
-      </div>
-      {pistaInstalar && (
-        <p className="no-print" style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 8, lineHeight: 1.5 }}>
-          {instalacion.plataforma === 'ios'
-            ? 'En el iPhone: toca Compartir (el cuadro con la flecha) y luego «Agregar a pantalla de inicio».'
-            : 'Abre el menú del navegador (⋮) y toca «Instalar app» o «Agregar a pantalla de inicio».'}
-        </p>
-      )}
-
-      <div
-        className="no-print"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 10,
-          background: 'var(--tint-50)',
-          border: '1px solid var(--tint-200)',
-          borderRadius: 'var(--r-14)',
-          padding: '12px 14px',
-          marginTop: 12,
-        }}
-      >
-        <span
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 'var(--r-8)',
-            background: 'var(--blue-600)',
-            color: '#fff',
-            display: 'grid',
-            placeItems: 'center',
-            fontSize: 13,
-            flex: 'none',
+      <div className={styles.rejilla}>
+        <TicketCard
+          data={{
+            folio: boleto.folio,
+            tipo: boleto.salida.ruta && NOMBRE_TIPO_VIAJE[boleto.salida.ruta.tipoViaje],
+            codigo: boleto.qrId.slice(0, 8).toUpperCase(),
+            qrValue: boleto.qr ?? undefined,
+            lineaNombre: boleto.linea?.nombre,
+            unidad: boleto.salida.unidad?.numero,
+            origen: boleto.salida.ruta?.origen ?? '',
+            destino: boleto.salida.ruta?.destino ?? '',
+            fecha: fechaConAnio(boleto.salida.fechaHoraSalida),
+            salidaHora: hora(boleto.salida.fechaHoraSalida),
+            llegadaHora: hora(boleto.salida.fechaHoraLlegada),
+            puestos: boleto.asientoId,
+            piso: `${boleto.piso}${boleto.claseServicio === 'vip' ? ' VIP' : ''}`,
+            rampa: boleto.salida.rampa?.replace('Rampa ', ''),
+            pasajeroNombre: boleto.pasajeroNombre,
+            pasajeroDoc: boleto.pasajeroDocumento,
+            totalUsd: boleto.totalUsd,
+            anulado,
           }}
-        >
-          ↓
-        </span>
-        <span style={{ fontSize: 12, color: 'var(--blue-700)', lineHeight: 1.45 }}>
-          Funciona sin señal: el boleto queda guardado en el teléfono.
-        </span>
+        />
+        <aside className={`${styles.herramientas} no-print`} aria-label="Opciones del boleto">
+          {grupo && grupo.length > 1 && (
+            <div className={styles.puestos} role="group" aria-label="Boletos de esta compra">
+              {grupo.map((g) => (
+                <button
+                  key={g.qrId}
+                  className={ui.btnSecondary}
+                  aria-pressed={g.qrId === codigo}
+                  style={g.qrId === codigo ? { borderColor: 'var(--blue-600)', color: 'var(--blue-700)' } : undefined}
+                  onClick={() => navigate(`/boleto/${g.qrId}`, { state: { grupo } })}
+                >
+                  Puesto {g.asientoId}
+                </button>
+              ))}
+            </div>
+          )}
+          <button className={ui.btnSecondary} onClick={() => window.print()}>Imprimir o guardar PDF</button>
+          {!instalacion.instalada && (
+            <button className={ui.btnPrimary}
+              onClick={() => (instalacion.puede ? void instalacion.instalar() : setPistaInstalar(true))}>
+              Añadir a la pantalla de inicio
+            </button>
+          )}
+          {pistaInstalar && (
+            <p role="status">{instalacion.plataforma === 'ios'
+              ? 'En el iPhone, toca Compartir y luego «Agregar a pantalla de inicio».'
+              : 'Abre el menú del navegador y toca «Instalar app» o «Agregar a pantalla de inicio».'}</p>
+          )}
+          <p>El boleto queda guardado en este dispositivo para consultarlo sin señal.</p>
+        </aside>
       </div>
-    </div>
+    </main>
   );
 }

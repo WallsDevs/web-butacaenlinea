@@ -88,7 +88,7 @@ export default function Asientos() {
   const s = mapa.salida;
 
   return (
-    <div className={styles.layoutAsientos}>
+    <main className={`${styles.paginaCompra} ${styles.layoutAsientos}`}>
       <div>
         <button className={ui.btnGhost} onClick={() => navigate(-1)}>
           ← Regresar a las salidas
@@ -149,7 +149,6 @@ export default function Asientos() {
       </div>
 
       <aside className={styles.panelViaje}>
-        <div className={styles.panelFoto}>Foto de la unidad {s.unidad?.numero}</div>
         <div className={styles.panelCuerpo}>
           <div className={styles.panelKicker}>Tu viaje</div>
           <div className={styles.panelRuta}>
@@ -202,6 +201,6 @@ export default function Asientos() {
           </button>
         </div>
       </aside>
-    </div>
+    </main>
   );
 }

@@ -11,10 +11,12 @@ export function ScannerView({
   onDecode,
   pausado,
   hint = 'Enfoca el código del pasajero',
+  sinCamaraHint = 'Sin cámara disponible · usa el modo manual',
 }: {
   onDecode: (raw: string) => void;
   pausado: boolean;
   hint?: string;
+  sinCamaraHint?: string;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
@@ -51,7 +53,7 @@ export function ScannerView({
         <div className={styles.lineaEscaneo} />
       </div>
       <div className={styles.visorHint}>
-        {sinCamara ? 'Sin cámara disponible · usa el modo manual' : hint}
+        {sinCamara ? sinCamaraHint : hint}
       </div>
     </div>
   );

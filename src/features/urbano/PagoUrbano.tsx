@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getUnidadUrbana, getWallet, pagarPasajeUrbano } from '../../lib/api/endpoints';
 import { ApiError, esSinConexion } from '../../lib/api/client';
@@ -8,6 +8,8 @@ import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
 import { bolivares as bs, modoTarifaDe, precioTramo, type TipoPasaje } from '../../lib/urbano';
 import { Letrero } from '../../components/ui/Letrero';
+import { PaginaPasajero } from '../cuenta/CuentaLayout';
+import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
 
 type Intento = { unidadId: string; clave: string; creadoEn: number; seleccion: Parameters<typeof pagarPasajeUrbano>[2] };
@@ -153,221 +155,127 @@ function DetallePago({ unidadId, clavePendiente, terminal }: { unidadId: string;
     pagar.mutate(nuevo);
   }
 
-  // Confirmación en verde: la "pantalla del pagado"
   if (pagar.isSuccess) {
     const r = pagar.data;
     return (
-      <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-        <div
-          style={{
-            background: 'var(--ok-bg)',
-            border: '2px solid var(--ok-dot)',
-            borderRadius: 20,
-            padding: '36px 24px',
-            textAlign: 'center',
-          }}
-        >
-          <div
-            style={{
-              width: 72,
-              height: 72,
-              borderRadius: '50%',
-              background: 'var(--ok-dot)',
-              color: '#fff',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 40,
-              margin: '0 auto 14px',
-            }}
-          >
-            ✓
-          </div>
-          <div style={{ fontSize: 26, fontWeight: 700, color: 'var(--ok-text)' }}>Pasaje pagado</div>
-          <div style={{ fontSize: 40, fontWeight: 700, margin: '10px 0 2px' }}>{bs(r.tarifaBs)}</div>
-          <div style={{ fontSize: 15, color: 'var(--text-soft)' }}>
-            {r.linea} · Unidad {r.unidad}
-          </div>
-          <div style={{ fontSize: 14, color: 'var(--text-soft)' }}>{r.ruta}{r.tipoPasaje ? ' · Pasaje ' + r.tipoPasaje : ''}</div>
-          {r.desde && r.hasta && (
-            <div style={{ marginTop: 12, background: 'var(--surface)', borderRadius: 12, padding: '10px 14px', fontSize: 14 }}>
-              <div style={{ color: 'var(--text-soft)' }}>{r.desde.nombre} → {r.hasta.nombre}</div>
-              <div style={{ fontWeight: 700, marginTop: 2 }}>Te bajas en {r.hasta.nombre}</div>
-            </div>
-          )}
-          <div style={{ fontSize: 30, fontWeight: 700, letterSpacing: '0.04em', marginTop: 12 }}>
-            {hora(r.hora)}
-          </div>
-          <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 10 }}>
-            {r.hasta ? 'El colector y el conductor ven tu pago y dónde te bajas.' : 'El colector ve tu pago en su pantalla al instante.'}
-          </div>
+      <PaginaPasajero titulo="Pasaje pagado">
+        <div className={css.columnas}>
+          <section className={css.confirmado} aria-label="Comprobante del pasaje">
+            <strong className={css.importe}>{bs(r.tarifaBs)}</strong>
+            <p>{r.linea} · Unidad {r.unidad} · {hora(r.hora)}</p>
+            <p>{r.ruta}{r.tipoPasaje ? ' · Pasaje ' + r.tipoPasaje : ''}</p>
+            {r.desde && r.hasta && <p>{r.desde.nombre} → <strong>{r.hasta.nombre}</strong></p>}
+          </section>
+          <section className={css.resumen}>
+            <h2>Saldo restante</h2>
+            <strong className={css.importe}>{bs(r.saldoBs)}</strong>
+            <Link className={ui.btnSecondary} to="/cuenta/saldo">Ver mi saldo</Link>
+          </section>
         </div>
-        <div style={{ textAlign: 'center', marginTop: 16, fontSize: 14, color: 'var(--text-soft)' }}>
-          Saldo restante: <strong>{bs(r.saldoBs)}</strong>
-        </div>
-        <button
-          className={`${ui.btnSecondary}`}
-          style={{ width: '100%', marginTop: 14 }}
-          onClick={() => navigate('/cuenta/saldo')}
-        >
-          Ver mi saldo
-        </button>
-      </div>
+      </PaginaPasajero>
     );
   }
 
   if (intento) {
     const vencido = Date.now() - intento.creadoEn >= VIGENCIA_REINTENTO;
-    return <div className={ui.card} style={{ maxWidth: 430, margin: '24px auto', padding: 24 }}>
-      <h2>{pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}</h2>
-      <p style={{ marginBlock: 12 }}>Pasaje{intento.seleccion.tipoPasaje ? ' ' + intento.seleccion.tipoPasaje : ''} · {bs(intento.seleccion.montoEsperadoBs)}</p>
-      {!pagar.isPending && <p style={{ marginBottom: 12 }}>{vencido ? 'Ha pasado una semana desde este pago. Revisa los movimientos de tu saldo.' : 'La respuesta quedó pendiente. Confirma el mismo pago para recibir tu comprobante.'}</p>}
-      <button className={ui.btnPrimary} disabled={(!enLinea && !vencido) || pagar.isPending} onClick={confirmarPago}>
-        {pagar.isPending ? 'Pagando…' : vencido ? 'Ver mi saldo' : enLinea ? 'Confirmar el mismo pago' : 'Conéctate para confirmar'}
-      </button>
-    </div>;
-  }
-
-  if (isLoading) {
-    return <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando…</div>;
-  }
-  if (isError && esSinConexion(errorInfo)) {
     return (
-      <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)', lineHeight: 1.5 }}>
-        <div style={{ fontWeight: 700, fontSize: 18, color: 'var(--text)', marginBottom: 8 }}>Necesitas internet para pagar</div>
-        <p style={{ margin: '0 0 16px', fontSize: 14 }}>No pudimos abrir esta buseta porque no hay conexión. Activa tus datos o el wifi y vuelve a intentarlo.</p>
-        <button className={ui.btnPrimary} onClick={() => void reintentarInfo()}>Intentar de nuevo</button>
-      </div>
-    );
-  }
-  if (isError || !info) {
-    return (
-      <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>
-        Este código no corresponde a una buseta activa. Pide ayuda al colector.
-      </div>
+      <PaginaPasajero titulo={pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}>
+        <div className={css.panel}>
+          <strong>Pasaje{intento.seleccion.tipoPasaje ? ' ' + intento.seleccion.tipoPasaje : ''} · {bs(intento.seleccion.montoEsperadoBs)}</strong>
+          {!pagar.isPending && <p>{vencido ? 'Ha pasado una semana desde este pago. Revisa los movimientos de tu saldo.' : 'La respuesta quedó pendiente. Confirma el mismo pago para recibir tu comprobante.'}</p>}
+          <button className={ui.btnPrimary} disabled={(!enLinea && !vencido) || pagar.isPending} onClick={confirmarPago}>
+            {pagar.isPending ? 'Pagando…' : vencido ? 'Ver mi saldo' : enLinea ? 'Confirmar el mismo pago' : 'Conéctate para confirmar'}
+          </button>
+        </div>
+      </PaginaPasajero>
     );
   }
 
-  // Jornada no iniciada: el QR no cobra (estilo Uber — el conductor debe
-  // "Iniciar ruta" en su app). El refetch de 10 s lo despierta solo.
+  if (isLoading || isError || !info) {
+    const sinInternet = isError && esSinConexion(errorInfo);
+    return (
+      <PaginaPasajero titulo="Pagar pasaje">
+        <div className={css.panel} role="status">
+          {isLoading ? 'Cargando unidad…' : sinInternet ? 'Necesitas conexión a internet para consultar y pagar el pasaje.' : 'Este código no corresponde a una buseta activa. Pide ayuda al colector.'}
+          {sinInternet && <button className={ui.btnPrimary} onClick={() => void reintentarInfo()}>Intentar de nuevo</button>}
+        </div>
+      </PaginaPasajero>
+    );
+  }
+
+  const mapa = info.ruta?.documentId && info.ruta.tipoViaje !== 'extraurbano' && (
+    <Link className={ui.btnSecondary} to={`/mapa/${info.ruta.documentId}`}>Ver recorrido</Link>
+  );
+
   if (!info.enServicio || !info.ruta) {
     return (
-      <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-        <div className={ui.card} style={{ padding: 30, textAlign: 'center' }}>
-          <div style={{ fontSize: 44, marginBottom: 8 }}>🚌</div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>
-            Esta buseta no está en servicio en este momento
-          </div>
-          <div style={{ fontSize: 14, color: 'var(--text-soft)', marginTop: 8 }}>
-            {info.linea.nombre} · Unidad {info.unidad.numero}{info.ruta ? ` · ${info.ruta.nombre}` : ''}
-          </div>
-          <div style={{ fontSize: 13, color: 'var(--text-faint)', marginTop: 14, lineHeight: 1.5 }}>
-            {info.ruta
-              ? 'El cobro se activa cuando el conductor inicia su ruta. Si estás a bordo, avísale al colector. Esta pantalla se actualiza sola.'
-              : 'Esta buseta todavía no tiene una ruta de cobro configurada por su línea.'}
-          </div>
+      <PaginaPasajero titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre} acciones={mapa}>
+        <div className={css.panel}>
+          <h2>Buseta fuera de servicio</h2>
+          <p>{info.ruta
+            ? `El cobro se habilitará cuando el conductor inicie el turno de ${info.ruta.nombre}.`
+            : 'La línea todavía no ha configurado una ruta de cobro para esta unidad.'}</p>
         </div>
-        {info.ruta?.documentId && info.ruta.tipoViaje !== 'extraurbano' && (
-          <button
-            className={ui.btnSecondary}
-            style={{ width: '100%', marginTop: 12 }}
-            onClick={() => navigate(`/mapa/${info.ruta?.documentId}`)}
-          >
-            🗺 Ver la ruta en el mapa
-          </button>
-        )}
-      </div>
+      </PaginaPasajero>
     );
   }
 
   return (
-    <div style={{ maxWidth: 430, margin: '0 auto', padding: '32px 16px' }}>
-      <div className={ui.card} style={{ padding: 26, textAlign: 'center' }}>
-        <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>{info.linea.nombre}</div>
-        <div style={{ fontSize: 22, fontWeight: 700, margin: '4px 0' }}>Unidad {info.unidad.numero}</div>
-        <div style={{ fontSize: 14, color: 'var(--text-soft)', marginBottom: info.ruta.letreros?.length ? 8 : 18 }}>{info.ruta.nombre}</div>
-        {info.ruta.letreros?.length ? <div style={{ marginBottom: 18, display: 'flex', justifyContent: 'center' }}><Letrero letreros={info.ruta.letreros} /></div> : null}
-        {modo === 'corto_largo' && <fieldset style={{ border: 0, margin: '0 0 16px', padding: 0, textAlign: 'left' }}>
-          <legend style={{ marginBottom: 8, fontWeight: 700 }}>Elige tu pasaje</legend>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-            {([['corto', 'Corto', info.ruta.tarifaCortaBs], ['largo', 'Largo', info.ruta.tarifaLargaBs]] as const).map(([valor, nombre, monto]) =>
-              <button key={valor} type="button" aria-pressed={tipo === valor} disabled={monto == null || monto <= 0}
-                className={tipo === valor ? ui.btnPrimary : ui.btnSecondary} style={{ display: 'grid', gap: 4, paddingBlock: 12 }}
-                onClick={() => { setError(null); setTipo(valor); }}>
-                {nombre}<strong>{monto != null ? bs(monto) : 'Sin tarifa'}</strong>
-              </button>)}
-          </div>
-        </fieldset>}
-        {porTramos && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, textAlign: 'left', marginBottom: 14 }}>
-            <label className={ui.field}>
-              <span className={ui.fieldLabel}>Me subo en</span>
-              <select className={ui.fieldInput} value={desde ?? ''} onChange={(e) => setDesde(Number(e.target.value))}>
-                {info.ruta.paradas.map((p) => (
-                  <option key={p.orden} value={p.orden}>{p.nombre}</option>
+    <PaginaPasajero titulo="Pagar pasaje" acciones={mapa}>
+      <div className={css.columnas}>
+        <section className={css.panel}>
+          <h2>{info.ruta.nombre}</h2>
+          <p>{info.linea.nombre} · Unidad {info.unidad.numero}</p>
+          {!!info.ruta.letreros?.length && <Letrero letreros={info.ruta.letreros} />}
+          {modo === 'corto_largo' && (
+            <fieldset className={css.tarifas}>
+              <legend>Elige tu pasaje</legend>
+              <div className={css.opciones}>
+                {([['corto', 'Corto', info.ruta.tarifaCortaBs], ['largo', 'Largo', info.ruta.tarifaLargaBs]] as const).map(([valor, nombre, monto]) => (
+                  <button key={valor} type="button" aria-pressed={tipo === valor} disabled={monto == null || monto <= 0}
+                    className={tipo === valor ? ui.btnPrimary : ui.btnSecondary} onClick={() => { setError(null); setTipo(valor); }}>
+                    {nombre}<strong>{monto != null ? bs(monto) : 'Sin tarifa'}</strong>
+                  </button>
                 ))}
-              </select>
-            </label>
-            <label className={ui.field}>
-              <span className={ui.fieldLabel}>Me bajo en</span>
-              <select className={ui.fieldInput} value={hasta ?? ''} onChange={(e) => setHasta(Number(e.target.value))}>
-                {info.ruta.paradas.map((p) => (
-                  <option key={p.orden} value={p.orden}>{p.nombre}</option>
-                ))}
-              </select>
-            </label>
-            {desde !== null && hasta !== null && desde === hasta && (
-              <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--warn-text, #92400E)' }}>Elige una parada distinta para bajarte.</div>
-            )}
-            {info.ruta.circuito && desde !== null && hasta !== null && hasta < desde && (
-              <div style={{ gridColumn: '1 / -1', fontSize: 12, color: 'var(--text-soft)' }}>La buseta da la vuelta: pasa por el origen y sigue hasta {nombreParada(hasta)}.</div>
-            )}
-          </div>
-        )}
-        <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>{porTramos ? `Pasaje ${nombreParada(desde)} → ${nombreParada(hasta)}` : 'Pasaje'}</div>
-        <div style={{ fontSize: 44, fontWeight: 700, letterSpacing: '-0.02em', marginBottom: 18 }}>
-          {precioBs != null ? bs(precioBs) : '—'}
-        </div>
-
-        {!usuario ? (
-          <button
-            className={`${ui.btnPrimary} ${ui.btnPrimaryLg}`}
-            style={{ width: '100%' }}
-            onClick={() => navigate(`/ingresar?next=${encodeURIComponent(location.pathname + location.search)}`)}
-          >
-            Ingresar para pagar
-          </button>
-        ) : (
-          <>
-            <button
-              className={`${ui.btnPrimary} ${ui.btnPrimaryLg}`}
-              style={{ width: '100%' }}
-              disabled={!enLinea || pagar.isPending || precioBs == null || precioBs <= 0}
-              onClick={confirmarPago}
-            >
-              {!enLinea ? 'Sin internet: conéctate para pagar' : `Pagar con mi saldo · disponible ${bs(wallet?.saldoBs ?? 0)}`}
-            </button>
-            {error && (
-              <div style={{ fontSize: 13, color: 'var(--bad-text)', marginTop: 12 }}>
-                {error}{' '}
-                {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente' && <a href="/cuenta/saldo" style={{ fontWeight: 700 }}>Recargar</a>}
               </div>
-            )}
-          </>
-        )}
+            </fieldset>
+          )}
+          {porTramos && (
+            <div className={css.opciones}>
+              <label className={ui.field}><span className={ui.fieldLabel}>Me subo en</span>
+                <select className={ui.fieldInput} value={desde ?? ''} onChange={(e) => setDesde(Number(e.target.value))}>
+                  {info.ruta.paradas.map(p => <option key={p.orden} value={p.orden}>{p.nombre}</option>)}
+                </select>
+              </label>
+              <label className={ui.field}><span className={ui.fieldLabel}>Me bajo en</span>
+                <select className={ui.fieldInput} value={hasta ?? ''} onChange={(e) => setHasta(Number(e.target.value))}>
+                  {info.ruta.paradas.map(p => <option key={p.orden} value={p.orden}>{p.nombre}</option>)}
+                </select>
+              </label>
+              {desde !== null && hasta !== null && desde === hasta && <p>Elige una parada distinta para bajarte.</p>}
+              {info.ruta.circuito && desde !== null && hasta !== null && hasta < desde && <p>La buseta pasa por el origen antes de llegar a {nombreParada(hasta)}.</p>}
+            </div>
+          )}
+        </section>
+        <section className={css.resumen} aria-label="Resumen del pago">
+          <h2>Total a pagar</h2>
+          {porTramos && tramoListo && <p>{nombreParada(desde)} → {nombreParada(hasta)}</p>}
+          <strong className={css.importe}>{precioBs != null ? bs(precioBs) : '—'}</strong>
+          {!usuario ? (
+            <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(location.pathname + location.search)}`)}>Ingresar para pagar</button>
+          ) : (
+            <>
+              {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
+              <button className={ui.btnPrimary} disabled={!enLinea || pagar.isPending || precioBs == null || precioBs <= 0} onClick={confirmarPago}>
+                {enLinea ? 'Pagar con mi saldo' : 'Conéctate para pagar'}
+              </button>
+              {error && <div className={css.error} role="alert">{error}{' '}
+                {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente' && <Link to="/cuenta/saldo">Recargar</Link>}
+              </div>}
+            </>
+          )}
+        </section>
       </div>
-      {info.ruta?.documentId && info.ruta.tipoViaje !== 'extraurbano' && (
-        <button
-          className={ui.btnSecondary}
-          style={{ width: '100%', marginTop: 12 }}
-          onClick={() => navigate(`/mapa/${info.ruta?.documentId}`)}
-        >
-          🗺 Ver la ruta y las busetas en el mapa
-        </button>
-      )}
-      <p style={{ fontSize: 12, color: 'var(--text-faint)', textAlign: 'center', marginTop: 12, lineHeight: 1.5 }}>
-        Escaneaste el código QR de esta buseta. El pago se descuenta de tu saldo en Butaca y el
-        colector lo ve entrar en su pantalla.
-      </p>
-    </div>
+    </PaginaPasajero>
   );
 }

@@ -1,0 +1,59 @@
+.grupo, .aviso {
+  container-type: inline-size;
+  margin-bottom: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-16);
+  overflow: hidden;
+}
+.grupo h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 20px;
+  color: var(--navy);
+  font-size: 19px;
+}
+.grupo h2 span {
+  font-size: 13px;
+  padding: 1px 8px;
+  background: var(--tint-100);
+  border-radius: var(--r-pill);
+}
+.grupo table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
+.grupo th, .grupo td { padding: 13px 16px; text-align: left; overflow-wrap: anywhere; }
+.grupo thead th:first-child, .grupo .viaje { padding-left: 20px; }
+.grupo thead th { background: var(--surface-alt); color: var(--text-muted); font-size: 13px; padding-block: 9px; }
+.grupo thead th:nth-child(1) { width: 34%; }
+.grupo thead th:nth-child(2) { width: 23%; }
+.grupo thead th:nth-child(4) { width: 19%; }
+.grupo tbody tr { position: relative; border-top: 1px solid var(--border); }
+.grupo tbody tr:hover, .grupo tbody tr:focus-within { background: var(--tint-50); }
+.viaje a { font-size: 16px; color: var(--blue-700); font-weight: 700; }
+.viaje a:hover, .viaje a:focus-visible { text-decoration: underline; }
+.viaje a::after { content: ''; position: absolute; inset: 0; }
+.viaje a:focus-visible::after { outline: 2px solid var(--blue-600); outline-offset: -3px; }
+.grupo small { display: block; margin-top: 3px; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.estado > span { white-space: normal; }
+.aviso { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 20px; }
+.accion { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--blue-700); }
+.accion:hover, .accion:focus-visible { text-decoration: underline; }
+
+@container (max-width: 680px) {
+  .grupo table, .grupo tbody { display: block; }
+  .grupo thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .grupo tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'ruta ruta' 'fecha estado' 'puesto puesto';
+    gap: 10px;
+    padding: 16px;
+  }
+  .grupo tbody tr > *, .grupo tbody .viaje { padding: 0; }
+  .viaje { grid-area: ruta; }
+  .fecha { grid-area: fecha; }
+  .puesto { grid-area: puesto; }
+  .puesto small { display: inline; margin-left: 8px; }
+  .estado { grid-area: estado; }
+  .grupo .estado { text-align: end; }
+}

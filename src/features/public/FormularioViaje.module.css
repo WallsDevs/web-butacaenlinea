@@ -387,3 +387,20 @@ button.ciudad:enabled:hover, button.ciudad[aria-expanded="true"] { border-color:
   .enPanel .pasajeros { display: flex; justify-content: space-between; }
   .pagoUrbano a { width: 100%; }
 }
+
+/* En la cuenta, distribuye los filtros en función del ancho que deja el menú. */
+@container buscador (min-width: 60rem) {
+  .enPanel .formulario {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    column-gap: clamp(16px, 2cqi, 32px);
+  }
+  .enPanel .pagoUrbano, .enPanel .ciudades:only-child, .enPanel .pagoUrbano + .ciudades:last-child { grid-column: 1 / -1; }
+  .enPanel .ciudades { gap: 8px; align-items: center; }
+  .enPanel .ciudad { padding: 9px 10px; gap: 6px; }
+  .enPanel .ciudad .valorTrayecto { font-size: 1rem; line-height: 1.25; white-space: normal; overflow-wrap: anywhere; }
+  .enPanel .invertir { width: 42px; height: 42px; }
+  .enPanel .fechas { grid-template-columns: repeat(4, 44px) max-content; gap: 5px; }
+  .enPanel .dia, .enPanel .calendario { padding-inline: 8px; }
+  .enPanel .controles { column-gap: 18px; }
+}

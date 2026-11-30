@@ -241,3 +241,13 @@
   background: var(--seat-taken-bg);
   border: 1.5px solid var(--seat-taken-border);
 }
+
+/* El mapa del comprador puede quedar junto al resumen o dentro de la ficha móvil. */
+@container mapa-pasajero (max-width: 410px) {
+  .bus { padding: 12px 8px; }
+  .fila { gap: 4px; }
+  .lado { gap: 4px; }
+  .pasillo { width: 12px; }
+  .filaLabel { width: 10px; }
+  .asiento { width: 44px; height: 44px; }
+}

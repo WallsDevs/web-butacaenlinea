@@ -335,15 +335,18 @@
 .avisoSalidas button { min-height: 3rem; padding: .5rem 1.25rem; border-radius: var(--r-12); background: var(--blue-700); color: white; font-weight: 700; }
 
 /* ── Asientos (1.3) ─────────────────────────────────────────── */
-.layoutAsientos {
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: 24px 28px 72px;
-  display: grid;
-  grid-template-columns: 1fr 390px;
-  gap: 24px;
-  align-items: start;
+.paginaCompra {
+  width: min(100%, 1440px);
+  margin-inline: auto;
+  padding: clamp(18px, 3vw, 40px) clamp(14px, 3vw, 44px) 56px;
+  container: compra / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: clamp(16px, 2vw, 26px);
 }
+.layoutAsientos > :first-child { flex: 999 1 375px; }
+.layoutAsientos > aside { flex: 1 1 clamp(260px, 32%, 390px); }
 .tarjetaMapa {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -353,6 +356,7 @@
 }
 .mapaCabecera {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 14px;
   background: var(--surface-alt);
@@ -375,11 +379,12 @@
 .tabPisoNombre { display: block; font-size: 14px; font-weight: 700; }
 .tabPisoSub { display: block; font-size: 12px; font-weight: 500; opacity: 0.8; }
 .mapaCuerpo {
-  padding: 30px;
-  display: flex;
-  justify-content: center;
+  container: mapa-pasajero / inline-size;
+  overflow-x: auto;
+  padding: clamp(8px, 2cqi, 30px);
   background: #fbfcfe;
 }
+.mapaCuerpo > div { margin-inline: auto; }
 .panelViaje {
   position: sticky;
   top: 88px;
@@ -388,14 +393,6 @@
   border-radius: var(--r-20);
   overflow: hidden;
   box-shadow: var(--shadow-panel);
-}
-.panelFoto {
-  height: 150px;
-  background: var(--tint-100);
-  display: grid;
-  place-items: center;
-  color: var(--text-faint);
-  font-size: 13px;
 }
 .panelCuerpo { padding: 20px; }
 .panelKicker { font-size: 13px; font-weight: 700; color: var(--blue-600); }
@@ -447,15 +444,8 @@
 .totalGrande { font-size: 26px; font-weight: 700; }
 
 /* ── Checkout (1.4) ─────────────────────────────────────────── */
-.layoutCheckout {
-  max-width: var(--content-max);
-  margin: 0 auto;
-  padding: 24px 28px 72px;
-  display: grid;
-  grid-template-columns: 1fr 400px;
-  gap: 28px;
-  align-items: start;
-}
+.layoutCheckout > :first-child { flex: 999 1 370px; }
+.layoutCheckout > :last-child { flex: 1 1 clamp(280px, 36%, 460px); }
 .tarjetaPasajero {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -484,13 +474,13 @@
 }
 .pasajeroCampos {
   display: grid;
-  grid-template-columns: 1.4fr 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
   gap: 14px;
   padding: 18px;
 }
 .metodosPago {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
   gap: 12px;
 }
 .metodoPago {
@@ -521,13 +511,7 @@
   .tableroFila > :nth-child(3),
   .tableroFila > :nth-child(4) { display: none; }
   .tableroFila > :nth-child(5) { display: none; }
-  .layoutAsientos,
-  .layoutCheckout { grid-template-columns: 1fr; padding: 20px 16px 56px; }
-  .panelViaje { position: static; }
   .contenido { padding: 20px 16px 56px; }
-  .criterios { grid-template-columns: 1fr 1fr; }
-  .metodosPago { grid-template-columns: 1fr 1fr; }
-  .pasajeroCampos { grid-template-columns: 1fr; }
   .cierreH2 { font-size: 32px; }
   .cierreBotones { margin-left: 0; }
 }
@@ -535,7 +519,11 @@
 @media (max-width: 620px) {
   .ordenSalidas { margin-inline-start: 0; }
 }
-@media (max-width: 460px) {
+.catalogo { container: catalogo / inline-size; }
+@container catalogo (max-width: 740px) {
+  .criterios { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container catalogo (max-width: 430px) {
   .criterios { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -545,7 +533,10 @@
 .datosPagadorNota { margin: -6px 0 2px; font-size: 12.5px; line-height: 1.5; color: var(--text-soft); }
 .marcaDato { display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 6px; border-radius: 50%; background: var(--blue-600); color: #fff; font-size: 11px; font-weight: 800; vertical-align: -5px; }
 
-/* Deja espacio para los datos y el comprobante cuando se ve el menú lateral. */
-@media (min-width: 1021px) and (max-width: 1279px) {
-  :global(body.con-barra-lateral) .layoutCheckout { max-width: 800px; grid-template-columns: minmax(0, 1fr); }
+@container compra (max-width: 730px) {
+  .panelViaje { position: static; }
+}
+.layoutAsientos > *, .layoutCheckout > * { min-width: 0; }
+@container compra (max-width: 450px) {
+  .pasajeroCampos { grid-template-columns: minmax(0, 1fr); }
 }
