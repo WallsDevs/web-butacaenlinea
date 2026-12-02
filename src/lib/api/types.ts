@@ -29,6 +29,7 @@ export interface LineaDto {
 // ── Salidas (listado paginado, sintaxis REST heredada) ───────────────────────
 /** Parada intermedia del itinerario: donde el conductor puede dejar pasajeros. */
 export interface ParadaRuta {
+  lugarId?: number | null;
   nombre: string;
   ciudad?: string | null;
   orden: number;
@@ -38,17 +39,23 @@ export interface ParadaRuta {
 
 export interface LugarRuta {
   nombre: string | null;
-  lat: number;
-  lng: number;
+  lat: number | null;
+  lng: number | null;
 }
 
-export const NOMBRE_TIPO_VIAJE = { nacional: 'Nacional', extraurbano: 'Extraurbano', tours: 'Tours' } as const;
-export type TipoViaje = keyof typeof NOMBRE_TIPO_VIAJE;
+export interface PuntoEmbarqueDto extends LugarRuta {
+  tipo: 'terminal' | 'parada';
+}
+
+export const NOMBRE_TIPO_VIAJE = { urbano: 'Urbano', nacional: 'Nacional', extraurbano: 'Extraurbano', tours: 'Tours' } as const;
+export type TipoSalida = keyof typeof NOMBRE_TIPO_VIAJE;
+export type TipoViaje = Exclude<TipoSalida, 'urbano'>;
 export type NombreTipoViaje = (typeof NOMBRE_TIPO_VIAJE)[TipoViaje];
 export const MODALIDADES = ['Urbano', NOMBRE_TIPO_VIAJE.extraurbano, NOMBRE_TIPO_VIAJE.nacional, NOMBRE_TIPO_VIAJE.tours] as const;
 export type Modalidad = (typeof MODALIDADES)[number];
 
 export interface RutaDto {
+  activa?: boolean;
   /** Id numérico: sirve para enlazar la ida con su vuelta (inversaId). */
   id: number;
   documentId: string;
@@ -64,7 +71,10 @@ export interface RutaDto {
   /** Ida y vuelta: id (numérico) de la ruta de vuelta enlazada; la línea las ve como una sola. */
   inversaId?: number | null;
   idaYVuelta?: boolean;
-  /** Sitio exacto de salida y de llegada (terminal) marcado en el mapa. */
+  /** Punto de salida de este sentido, con el nombre o las coordenadas indicadas por la línea. */
+  puntoEmbarque?: PuntoEmbarqueDto | null;
+  origenLugarId?: number | null;
+  destinoLugarId?: number | null;
   origenLugar?: LugarRuta | null;
   destinoLugar?: LugarRuta | null;
   tarifas?: { claseServicio: string; precioUsd: number }[];
@@ -81,9 +91,11 @@ export interface UnidadResumenDto {
 }
 
 export interface SalidaDto {
+  rampaId?: number | null;
+  embarqueLugarId?: number | null;
   documentId: string;
   fechaHoraSalida: string;
-  fechaHoraLlegada: string;
+  fechaHoraLlegada: string | null;
   rampa: string;
   estado: 'programada' | 'abordando' | 'en_ruta' | 'finalizada' | 'cancelada';
   fechaHoraLlegadaReal?: string | null;
@@ -100,7 +112,7 @@ export interface SalidaDto {
   vendidos?: number;
   /** Compras en curso ahora mismo (puestos apartados pagándose). */
   comprando?: number;
-  ruta?: RutaDto;
+  ruta?: Omit<RutaDto, 'tipoViaje'> & { tipoViaje: TipoSalida };
   unidad?: UnidadResumenDto;
   linea?: { documentId: string; nombre: string; slug: string };
   reporteSalida?: ReporteSalida | null;
@@ -159,7 +171,7 @@ export interface MapaAsientos {
     fechaHoraSalida: string;
     fechaHoraLlegada: string;
     rampa: string;
-    ruta?: Pick<RutaDto, 'origen' | 'destino' | 'duracionMin' | 'tipoViaje'>;
+    ruta?: Pick<RutaDto, 'origen' | 'destino' | 'duracionMin' | 'tipoViaje' | 'puntoEmbarque'>;
     unidad?: { numero: string; marcaModelo: string; amenidades?: string[] };
     linea?: { nombre: string; slug: string };
   };
@@ -248,7 +260,7 @@ export interface BoletoPublico {
     fechaHoraSalida: string;
     fechaHoraLlegada: string;
     rampa: string;
-    ruta?: Pick<RutaDto, 'origen' | 'destino' | 'tipoViaje'>;
+    ruta?: Pick<RutaDto, 'origen' | 'destino' | 'tipoViaje' | 'puntoEmbarque'>;
     unidad?: { numero: string };
   };
 }
@@ -314,7 +326,7 @@ export interface BoletoMio {
   salida?: {
     fechaHoraSalida: string;
     fechaHoraLlegada: string;
-    ruta?: Pick<RutaDto, 'origen' | 'destino' | 'tipoViaje'>;
+    ruta?: Pick<RutaDto, 'origen' | 'destino' | 'tipoViaje' | 'puntoEmbarque'>;
     unidad?: { numero: string };
   };
 }

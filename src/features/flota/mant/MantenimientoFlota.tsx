@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ajusteRepuesto, crearRepuesto, entradaRepuesto, getMovimientosRepuesto, getRepuestos, getTableroMantenimiento } from '../../../lib/api/endpoints';
 import type { RepuestoDto } from '../../../lib/api/types';
@@ -7,6 +7,7 @@ import { StatusChip } from '../../../components/ui/StatusChip';
 import { Field } from '../../../components/ui/Field';
 import ui from '../../../components/ui/ui.module.css';
 import styles from '../flota.module.css';
+import ficha from '../FichaUnidad.module.css';
 import { ErrorLinea, Modal, cantidad, conMedida, cuantoFalta, diaLargo, km, mensajeError, numeroDe, usd } from './comun';
 
 type Vista = 'tablero' | 'inventario';
@@ -15,7 +16,7 @@ type Vista = 'tablero' | 'inventario';
 export default function MantenimientoFlota() {
   const [vista, setVista] = useState<Vista>('tablero');
   return (
-    <div className={styles.contenido}>
+    <div>
       <div className={ui.pillGroup} role="tablist" aria-label="Mantenimiento">
         {([['tablero', 'Tablero'], ['inventario', 'Inventario de repuestos']] as const).map(([v, t]) => (
           <button key={v} role="tab" aria-selected={vista === v} className={`${ui.pill} ${vista === v ? ui.pillActive : ''}`} onClick={() => setVista(v)}>{t}</button>
@@ -58,10 +59,15 @@ function Tablero({ onInventario }: { onInventario: () => void }) {
             </thead>
             <tbody>
               {filas.map((u) => (
-                <tr key={u.documentId} className={styles.filaClic} onClick={() => navigate(`/empresa/flota/${u.documentId}`)}>
+                <tr key={u.documentId} className={styles.filaClic} onClick={(event) => {
+                  if (!(event.target as HTMLElement).closest('a')) navigate(`/empresa/flota/${u.documentId}?tab=mantenimiento`);
+                }}>
                   <td>
-                    <div style={{ fontWeight: 700 }}>{u.numero}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{u.placa ?? ''} · {km(u.kilometraje)} km</div>
+                    <Link className={ficha.enlacePlan} to={`/empresa/flota/${u.documentId}?tab=mantenimiento`} aria-label={`Ver plan de mantenimiento de la unidad ${u.numero}`}>
+                      Unidad {u.numero}
+                      <small>Ver plan <span aria-hidden="true">→</span></small>
+                    </Link>
+                    <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{u.placa && u.placa + ' · '}{km(u.kilometraje)} km</div>
                   </td>
                   <td>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
@@ -82,7 +88,7 @@ function Tablero({ onInventario }: { onInventario: () => void }) {
                         <div style={{ color: u.proximo.tono === 'bad' ? 'var(--bad-text)' : 'var(--text-soft)' }}>{cuantoFalta(u.proximo)}</div>
                       </>
                     ) : (
-                      <span style={{ color: 'var(--text-faint)' }}>{u.sinPlan ? 'Aplica el plan base en su ficha' : '—'}</span>
+                      <span style={{ color: 'var(--text-faint)' }}>—</span>
                     )}
                   </td>
                   <td style={{ color: 'var(--text-soft)' }}>{u.promedioKmSemana ? km(u.promedioKmSemana) : '—'}</td>

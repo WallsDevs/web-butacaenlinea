@@ -30,21 +30,19 @@ export default function EmpresaFlota() {
     ...(conMant ? [{ id: 'mantenimiento' as const, label: 'Mantenimiento' }] : []),
   ];
   const descripcion = {
-    vivo: 'Dónde está cada unidad ahora mismo; la app del conductor reporta mientras tiene un turno abierto.',
-    unidades: 'Las unidades de la línea: ficha, asientos, documentos y mantenimiento.',
-    mantenimiento: 'Qué atender en toda la flota, quién está en el taller y el almacén de repuestos.',
+    vivo: 'Consulta la ubicación de las unidades y la última señal de cada conductor.',
+    unidades: 'Consulta el estado de cada unidad y abre su ficha para gestionar asientos, documentos y asignaciones.',
+    mantenimiento: 'Revisa los servicios pendientes, las unidades en taller y los repuestos disponibles.',
   }[activa];
 
   return (
-    <>
-      <div className={styles.contenido} style={{ paddingBottom: 0 }}>
-        <EncabezadoPantalla<Pestana>
-          titulo="Flota"
-          descripcion={descripcion}
-          pestanas={items.length > 1 ? { items, value: activa, onChange: (id) => setParams(id === 'vivo' ? {} : { tab: id }, { replace: true }) } : undefined}
-        />
-      </div>
+    <div className={styles.contenido}>
+      <EncabezadoPantalla<Pestana>
+        titulo="Flota"
+        descripcion={descripcion}
+        pestanas={items.length > 1 ? { items, value: activa, onChange: (id) => setParams(id === 'vivo' ? {} : { tab: id }, { replace: true }) } : undefined}
+      />
       {activa === 'vivo' ? <FlotaEnVivo /> : activa === 'mantenimiento' ? <MantenimientoFlota /> : <FlotaLista />}
-    </>
+    </div>
   );
 }

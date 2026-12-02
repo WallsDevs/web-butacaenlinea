@@ -1,0 +1,50 @@
+import { useState } from 'react';
+import { claveLugar, useLugares, type LugarEmbarque, type TipoLugar } from '../../lib/api/lugares';
+import { DialogoCatalogo } from './DialogoCatalogo';
+import { EditorLugar, type LugarInicial } from './EditorLugar';
+import s from './CatalogoEmbarque.module.css';
+import ui from './ui.module.css';
+
+export function SelectorLugar({ etiqueta, tipo, ciudad, lugarId, onCambio, nombreActual, requiereCoordenadas, inicial }: {
+  etiqueta: string; tipo: TipoLugar; ciudad?: string | null; lugarId: number | null;
+  onCambio: (lugar: LugarEmbarque | null) => void; nombreActual?: string | null;
+  requiereCoordenadas?: boolean; inicial?: LugarInicial;
+}) {
+  const lugares = useLugares();
+  const [abierto, abrir] = useState(false);
+  const [busqueda, buscar] = useState('');
+  const [editor, editar] = useState<LugarEmbarque | 'nuevo' | null>(null);
+  const actual = lugares.data?.find(l => l.id === lugarId);
+  const opciones = (lugares.data ?? []).filter(l => l.tipo === tipo && l.activo &&
+    (!ciudad || claveLugar(l.ciudad) === claveLugar(ciudad)) &&
+    claveLugar(l.nombre + ' ' + (l.ciudad ?? '')).includes(claveLugar(busqueda)));
+  function elegir(l: LugarEmbarque | null) {
+    onCambio(l); abrir(false); editar(null);
+  }
+  return <div className={ui.field}>
+    <span className={ui.fieldLabel}>{etiqueta}</span>
+    <button type="button" className={s.selector} aria-haspopup="dialog" aria-expanded={abierto}
+      aria-label={etiqueta} onClick={() => { buscar(''); abrir(true); }}>
+      <span>{actual?.nombre || nombreActual || (tipo === 'terminal' ? 'Elegir terminal' : 'Elegir parada')}{actual && !actual.activo ? ' · Archivado' : ''}</span>
+      <span aria-hidden="true">⌄</span></button>
+    {abierto && <DialogoCatalogo titulo={etiqueta} cerrar={() => abrir(false)}>
+      <div className={s.campos}>
+        <input type="search" autoFocus className={ui.fieldInput} aria-label="Buscar lugar" placeholder="Buscar por nombre o ciudad" value={busqueda} onChange={e => buscar(e.target.value)}/>
+        {lugares.isError ? <p role="alert">No se pudo cargar el catálogo. <button type="button" className={s.enlace} onClick={() => void lugares.refetch()}>Reintentar</button></p> :
+          lugares.isPending ? <p role="status">Cargando lugares…</p> :
+          <div className={s.lista}>{opciones.map(l => {
+            const faltaPin = requiereCoordenadas && (l.lat == null || l.lng == null);
+            return <button type="button" key={l.id} aria-pressed={l.id === lugarId} onClick={() => faltaPin ? editar(l) : elegir(l)}>
+              <strong>{l.nombre}</strong><small>{[l.ciudad, faltaPin ? 'Marcar ubicación para usar' : null].filter(Boolean).join(' · ')}</small></button>;
+          })}{!opciones.length && <p>{busqueda ? 'Ningún lugar coincide con la búsqueda.' : 'Todavía no hay lugares disponibles para esta selección.'}</p>}</div>}
+      </div>
+      <footer className={s.pie}>
+        {(lugarId != null || nombreActual) && <button type="button" className={s.enlace} onClick={() => elegir(null)}>Quitar selección</button>}
+        <button type="button" className={ui.btnPrimary} onClick={() => editar('nuevo')}>{tipo === 'terminal' ? 'Crear terminal' : 'Crear parada'}</button>
+      </footer>
+      {editor && <EditorLugar lugar={editor === 'nuevo' ? undefined : editor} tipoFijo={tipo} ciudadFija={ciudad}
+        requiereCoordenadas={requiereCoordenadas} inicial={{ lat: inicial?.lat ?? null, lng: inicial?.lng ?? null, nombre: busqueda.trim() || inicial?.nombre || nombreActual || null }}
+        cerrar={() => editar(null)} guardado={elegir} usar={elegir}/>}
+    </DialogoCatalogo>}
+  </div>;
+}

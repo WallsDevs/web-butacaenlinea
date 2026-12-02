@@ -6,6 +6,7 @@ import { StatusChip } from '../../../components/ui/StatusChip';
 import { Field } from '../../../components/ui/Field';
 import ui from '../../../components/ui/ui.module.css';
 import styles from '../flota.module.css';
+import css from './OrdenesCard.module.css';
 import { ErrorLinea, Modal, cantidad, conMedida, enteroDe, fechaCortaVe, hoyVe, km, mensajeError, numeroDe, usd } from './comun';
 
 /**
@@ -14,7 +15,7 @@ import { ErrorLinea, Modal, cantidad, conMedida, enteroDe, fechaCortaVe, hoyVe, 
  */
 export function OrdenesCard({ unidadId, kilometraje, esEmpresa }: { unidadId: string; kilometraje: number; esEmpresa: boolean }) {
   const queryClient = useQueryClient();
-  const { data: ordenes } = useQuery({ queryKey: ['ordenes', unidadId], queryFn: () => getOrdenes(unidadId) });
+  const { data: ordenes, isLoading, isError, refetch } = useQuery({ queryKey: ['ordenes', unidadId], queryFn: () => getOrdenes(unidadId) });
   const { data: resumen } = useQuery({ queryKey: ['resumen-mant', unidadId], queryFn: () => getResumenMantenimiento(unidadId) });
   const [modal, setModal] = useState<{ modo: 'crear' } | { modo: 'cerrar'; orden: OrdenMantenimientoDto } | null>(null);
   const lista = useMemo(() => [...(ordenes ?? [])].sort((a, b) => Number(a.estado !== 'abierta') - Number(b.estado !== 'abierta')), [ordenes]);
@@ -26,41 +27,46 @@ export function OrdenesCard({ unidadId, kilometraje, esEmpresa }: { unidadId: st
   };
 
   return (
-    <div className={styles.cardHistorial}>
-      <div className={styles.historialCabecera}>
-        <div style={{ fontSize: 20, fontWeight: 700 }}>Órdenes de trabajo</div>
+    <section id="ordenes-unidad" tabIndex={-1} aria-labelledby="titulo-ordenes-unidad" className={`${styles.cardHistorial} ${css.ordenes}`}>
+      <div className={css.cabecera}>
+        <h2 id="titulo-ordenes-unidad">Órdenes de trabajo</h2>
         {esEmpresa && (
-          <button className={ui.btnPrimary} style={{ marginLeft: 'auto', fontSize: 13, padding: '11px 18px' }} onClick={() => setModal({ modo: 'crear' })}>
+          <button className={ui.btnSecondary} onClick={() => setModal({ modo: 'crear' })}>
             Nueva orden
           </button>
         )}
       </div>
-      <div style={{ overflowX: 'auto' }}>
-        <table className={styles.tabla}>
+      {isError && <div className={css.mensaje} role="alert">
+        No se pudieron cargar las órdenes. <button type="button" className={ui.btnGhost} onClick={() => void refetch()}>Reintentar</button>
+      </div>}
+      {isLoading && <p className={css.mensaje} role="status">Cargando órdenes…</p>}
+      {ordenes?.length === 0 && !isError && <p className={css.mensaje}>Esta unidad aún no tiene órdenes de trabajo.</p>}
+      {lista.length > 0 && <div className={css.contenedorTabla}>
+        <table className={`${styles.tabla} ${css.tabla}`}>
           <thead>
             <tr>
-              <th style={{ width: 110 }}>Fecha</th>
-              <th style={{ width: 130 }}>Tipo</th>
-              <th>Trabajo</th>
-              <th style={{ width: 100 }}>Km</th>
-              <th style={{ width: 170 }}>Taller</th>
-              <th style={{ width: 130 }}>Costo</th>
+              <th scope="col">Fecha</th>
+              <th scope="col">Tipo</th>
+              <th scope="col">Trabajo</th>
+              <th scope="col">Kilometraje</th>
+              <th scope="col">Taller</th>
+              <th scope="col">Costo</th>
             </tr>
           </thead>
           <tbody>
             {lista.map((o) => (
               <tr key={o.documentId} className={o.estado === 'abierta' ? styles.filaAbierta : undefined}>
-                <td>
+                <td data-label="Fecha">
                   {fechaCortaVe(o.fecha)}
                   {o.estado === 'cerrada' && o.fechaFin && o.fechaFin !== o.fecha && <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>al {fechaCortaVe(o.fechaFin)}</div>}
                 </td>
-                <td>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                <td className={css.tipo}>
+                  <div className={css.etiquetas}>
                     <StatusChip tono={o.tipo === 'correctivo' ? 'bad' : 'info'} size="sm">{o.tipo === 'correctivo' ? 'Correctivo' : 'Preventivo'}</StatusChip>
                     {o.estado === 'abierta' && <StatusChip tono="warn" size="sm">Abierta</StatusChip>}
                   </div>
                 </td>
-                <td>
+                <td className={css.trabajo}>
                   <div style={{ fontWeight: 600 }}>{o.intervencion}</div>
                   {o.detalle && <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>{o.detalle}</div>}
                   {o.repuestos.length > 0 && (
@@ -74,34 +80,27 @@ export function OrdenesCard({ unidadId, kilometraje, esEmpresa }: { unidadId: st
                     </button>
                   )}
                 </td>
-                <td style={{ color: 'var(--text-soft)' }}>{km(o.km)}</td>
-                <td style={{ color: 'var(--text-soft)' }}>
+                <td data-label="Kilometraje">{km(o.km)} km</td>
+                <td data-label="Taller">
                   {o.taller || '—'}
                   {o.tallerTipo && <div style={{ fontSize: 11 }}>{o.tallerTipo === 'propio' ? 'Taller propio' : 'Taller externo'}</div>}
                 </td>
-                <td>
+                <td data-label="Costo">
                   <div style={{ fontWeight: 700 }}>{o.estado === 'abierta' && !o.costoUsd ? '—' : usd(o.costoUsd)}</div>
                   {o.costoRepuestosUsd > 0 && <div style={{ fontSize: 11, color: 'var(--text-faint)' }}>{usd(o.costoRepuestosUsd)} en repuestos</div>}
                 </td>
               </tr>
             ))}
-            {!lista.length && (
-              <tr>
-                <td colSpan={6} style={{ padding: 18, textAlign: 'center', color: 'var(--text-soft)', fontSize: 13 }}>
-                  Sin órdenes todavía. Registra aquí cada servicio y reparación para conocer el costo real de la unidad.
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
-      </div>
-      <div className={styles.pieHistorial}>
-        <span>Costo {resumen?.anio} <strong>{usd(resumen?.costoAnioUsd)}</strong></span>
-        <span>En repuestos <strong>{usd(resumen?.repuestosAnioUsd)}</strong></span>
-        <span>Recorrido en el año <strong>{km(resumen?.kmAnio)} km</strong></span>
-        <span>Costo por km <strong>{resumen?.costoPorKmUsd != null ? `$ ${String(resumen.costoPorKmUsd).replace('.', ',')}` : '—'}</strong></span>
-        <span className={styles.diasFuera}>Días fuera de servicio <strong>{resumen?.diasFueraServicio ?? 0}</strong></span>
-      </div>
+      </div>}
+      {resumen && <div className={styles.pieHistorial}>
+        <span>Costo {resumen.anio} <strong>{usd(resumen.costoAnioUsd)}</strong></span>
+        <span>En repuestos <strong>{usd(resumen.repuestosAnioUsd)}</strong></span>
+        <span>Recorrido en el año <strong>{km(resumen.kmAnio)} km</strong></span>
+        <span>Costo por km <strong>{resumen.costoPorKmUsd != null ? `$ ${String(resumen.costoPorKmUsd).replace('.', ',')}` : '—'}</strong></span>
+        <span className={styles.diasFuera}>Días fuera de servicio <strong>{resumen.diasFueraServicio ?? 0}</strong></span>
+      </div>}
       {modal && (
         <ModalOrden
           unidadId={unidadId}
@@ -113,7 +112,7 @@ export function OrdenesCard({ unidadId, kilometraje, esEmpresa }: { unidadId: st
           }}
         />
       )}
-    </div>
+    </section>
   );
 }
 

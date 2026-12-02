@@ -1,12 +1,19 @@
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
-import { programarSerie } from '../../lib/api/endpoints';
-import { NOMBRE_TIPO_VIAJE, type RutaDto, type UnidadDto } from '../../lib/api/types';
-import { expandirConfiguracion } from '../../lib/asientos';
+import { programarSerie, type SalidaParaSerie, type RutaUrbanaDto } from '../../lib/api/endpoints';
+import { NOMBRE_TIPO_VIAJE, type RutaDto, type TipoSalida } from '../../lib/api/types';
 import { diasSemanales, enHora, isoDia } from '../../lib/series';
 import { fechaCorta, hora as horaDe, hoyISO } from '../../lib/time';
+import { resolverPuntoEmbarque } from '../../lib/embarque';
+import { SelectorRampa } from '../../components/ui/SelectorRampa';
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
+import { IconoNav } from '../../app/iconos';
 import { Field } from '../../components/ui/Field';
 import { mensajeDeError } from './salidasErrores';
+import { DialogoGestion } from './DialogoGestion';
+import EmpresaRutas from './EmpresaRutas';
+import { nombreRecorrido, TIPOS_SALIDA, type RutaProgramable } from './tiposSalida';
+import { IconoModalidad } from '../public/FormularioViaje';
 import ui from '../../components/ui/ui.module.css';
 import styles from './EmpresaSalidas.module.css';
 
@@ -22,9 +29,6 @@ const SEMANA = [
 ] as const;
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const MAX = 200;
-
-export const puestosDe = (u?: { configuracionAsientos?: UnidadDto['configuracionAsientos'] } | null) =>
-  u?.configuracionAsientos ? expandirConfiguracion(u.configuracionAsientos).reduce((s, p) => s + p.totalAsientos, 0) : 0;
 
 /** Horas sin repetir y en orden (dos «19:08» el mismo día serían la misma salida). */
 const limpias = (h: string[]) => [...new Set(h.filter(Boolean))].sort();
@@ -54,12 +58,28 @@ function Horas({ valor, onCambio, etiqueta }: { valor: string[]; onCambio: (h: s
  * especial: son salidas desde el otro terminal (el sentido de la ruta), y al
  * asignarles bus el sistema dice cuáles estarán allí a esa hora.
  */
-export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[]; onCerrar: () => void; onListo: (creadas: number, primerDia: string) => void }) {
-  const porId = new Map(rutas.map((r) => [r.id, r]));
-  const visibles = rutas.filter((r) => !r.inversaId || !porId.has(r.inversaId) || r.id < r.inversaId);
-  const [rutaId, setRutaId] = useState(visibles[0]?.documentId ?? '');
+export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUrbanas, onCerrar, onListo }: {
+  rutas: RutaProgramable[];
+  tipos: TipoSalida[];
+  tipoInicial: TipoSalida;
+  cargaViajes: { data?: RutaDto[]; isLoading: boolean; isError: boolean; refetch: () => void };
+  cargaUrbanas: { data?: RutaUrbanaDto[]; isLoading: boolean; isError: boolean; refetch: () => void };
+  onCerrar: () => void;
+  onListo: (creadas: number, primerDia: string, tipo: TipoSalida) => void;
+}) {
+  const [tipoElegido, setTipo] = useState(tipoInicial);
+  const tipo = tipos.includes(tipoElegido) ? tipoElegido : tipos[0];
+  const carga = tipo === 'urbano' ? cargaUrbanas : cargaViajes;
+  const [editor, setEditor] = useState<'nueva' | 'editar' | null>(null);
+  const [rutaNueva, setRutaNueva] = useState<RutaProgramable | null>(null);
+  const catalogo = rutaNueva && !rutas.some(r => r.documentId === rutaNueva.documentId) ? [...rutas, rutaNueva] : rutas;
+  const rutasDelTipo = catalogo.filter(r => r.activa !== false && (r.tipoViaje ?? 'nacional') === tipo);
+  const porId = new Map(rutasDelTipo.map(r => [r.id, r]));
+  const visibles = rutasDelTipo.filter(r => !r.inversaId || !porId.has(r.inversaId) || r.id < r.inversaId);
+  const [rutaId, setRutaId] = useState('');
   const [sentido, setSentido] = useState<'ida' | 'vuelta'>('ida');
-  const [cuando, setCuando] = useState<Cuando>('semanal');
+  const [cuandoElegido, setCuando] = useState<Cuando | null>(null);
+  const cuando = cuandoElegido ?? (tipo === 'tours' ? 'una' : 'semanal');
   const [dia, setDia] = useState(hoyISO());
   const [marcados, setMarcados] = useState<string[]>([]);
   const [mes, setMes] = useState(() => ({ anio: new Date().getFullYear(), mes: new Date().getMonth() }));
@@ -73,26 +93,30 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
     d.setDate(d.getDate() + 28);
     return isoDia(d);
   });
-  const [rampa, setRampa] = useState('');
+  const [rampa, setRampa] = useState<{ terminalId: number; id: number } | null>(null);
   const [sinPasajeros, setSinPasajeros] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const base = rutas.find((r) => r.documentId === rutaId);
+  const base = visibles.find(r => r.documentId === rutaId) ?? visibles[0];
   const vuelta = base?.inversaId ? porId.get(base.inversaId) : undefined;
   const ida = sentido === 'vuelta' && vuelta ? vuelta : base;
+  const terminalId = tipo === 'nacional' ? ida?.origenLugarId : null;
+  const rampaId = terminalId && rampa?.terminalId === terminalId ? rampa.id : null;
+  const punto = ida ? resolverPuntoEmbarque(ida) : null;
+  const faltaPunto = punto && !punto.nombre && (punto.lat == null || punto.lng == null);
   const semana = Object.keys(porSemana).map(Number);
 
   // Cada día con sus horas
   const plan: { dia: string; horas: string[] }[] =
     cuando === 'una'
-      ? [{ dia, horas: limpias(generales) }]
+      ? (dia ? [{ dia, horas: limpias(generales) }] : [])
       : cuando === 'calendario'
         ? [...marcados].sort().map((d) => ({ dia: d, horas: limpias(porDia[d] ?? generales) }))
         : diasSemanales(desde, hasta, semana).map((d) => ({ dia: d, horas: limpias(porSemana[new Date(`${d}T12:00:00`).getDay()] ?? []) }));
   const clavePlan = JSON.stringify(plan);
 
   const { salidas, pasadas } = useMemo(() => {
-    const lista: { rutaId: string; fechaHoraSalida: string }[] = [];
+    const lista: SalidaParaSerie[] = [];
     let saltadas = 0;
     if (!ida) return { salidas: lista, pasadas: 0 };
     for (const { dia: d, horas } of plan) {
@@ -102,23 +126,31 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
           saltadas++;
           continue;
         }
-        lista.push({ rutaId: ida.documentId, fechaHoraSalida: sale });
+        lista.push(ida.tipoViaje === 'urbano'
+          ? { rutaUrbanaId: ida.documentId, fechaHoraSalida: sale }
+          : { rutaId: ida.documentId, fechaHoraSalida: sale });
       }
     }
     return { salidas: lista.sort((a, b) => a.fechaHoraSalida.localeCompare(b.fechaHoraSalida)), pasadas: saltadas };
   }, [ida, clavePlan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const crear = useMutation({
-    mutationFn: () => programarSerie({ salidas, rampa: rampa.trim() || undefined, sinPasajeros: sinPasajeros || undefined }),
-    onSuccess: (r) => onListo(r.creadas, plan[0]?.dia ?? hoyISO()),
+    mutationFn: () => programarSerie({
+      salidas,
+      ...(tipo === 'nacional' && { rampaId }),
+      sinPasajeros: (tipo !== 'urbano' && sinPasajeros) || undefined,
+    }),
+    onSuccess: (r) => onListo(r.creadas, isoDia(new Date(salidas[0].fechaHoraSalida)), tipo),
     onError: (e) => setError(mensajeDeError(e)),
   });
 
   const sinHoras = plan.some((p) => !p.horas.length);
   const pista = !ida
     ? 'Escoge la ruta.'
+    : faltaPunto && (tipo === 'urbano' || !sinPasajeros)
+      ? 'Completa el punto de salida en la ruta para programar viajes con pasajeros.'
     : !plan.length
-      ? cuando === 'calendario' ? 'Marca los días en el calendario.' : 'Escoge los días de la semana y hasta cuándo.'
+      ? cuando === 'una' ? 'Escoge una fecha.' : cuando === 'calendario' ? 'Marca los días en el calendario.' : 'Escoge los días de la semana y hasta cuándo.'
       : sinHoras
         ? 'Cada día necesita al menos una hora de salida.'
         : !salidas.length
@@ -146,28 +178,74 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
       return c;
     });
 
+  const viajeEditable = tipo !== 'urbano' && cargaViajes.data?.find(r => r.documentId === base?.documentId);
+  const urbanaEditable = tipo === 'urbano' && cargaUrbanas.data?.find(r => r.documentId === base?.documentId);
+  const edicion = viajeEditable ? { viaje: viajeEditable, vuelta: cargaViajes.data?.find(r => r.id === viajeEditable.inversaId) }
+    : urbanaEditable ? { urbana: urbanaEditable } : undefined;
+  if (editor) {
+    return <EmpresaRutas tipoParaSalida={tipo} edicion={editor === 'editar' ? edicion : undefined} onFinRutaParaSalida={ruta => {
+      if (ruta) {
+        setRutaNueva(ruta);
+        setRutaId(ruta.documentId);
+        if (editor === 'nueva') setSentido('ida');
+      }
+      setEditor(null);
+    }} />;
+  }
+  const textoCobro = tipo === 'urbano'
+    ? 'Cobra al abordar con NFC o QR. Si la unidad opera sin horario, el conductor puede abrir el turno con la ruta asignada en Flota.'
+    : tipo !== 'extraurbano'
+    ? 'El pasajero compra su puesto y presenta el boleto al abordar.'
+    : ida && !Number(ida.tarifaBs)
+      ? 'Configura la tarifa en bolívares de esta ruta para cobrar a bordo.'
+      : 'El pasajero paga al abordar con tarjeta NFC o código QR.';
+  const cerrar = () => { if (!crear.isPending) onCerrar(); };
   return (
-    <div className={styles.velo} onClick={onCerrar}>
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Programar salidas">
+      <DialogoGestion titulo="titulo-programar-salidas" className={styles.programador} cerrar={cerrar} cerrarAlTocarFondo>
         <div className={styles.modalCabecera}>
           <div>
-            <div className={styles.modalTitulo}>Programar salidas</div>
-            <div className={styles.nota}>Solo el calendario y las horas. El bus y el conductor se asignan después en la agenda. El regreso se programa igual: escoge el sentido desde el otro terminal.</div>
+            <h2 id="titulo-programar-salidas" className={styles.modalTitulo}>Programar salidas</h2>
+            <p className={styles.nota}>Elige la ruta y el horario. Después podrás asignar la unidad y el conductor en la agenda.</p>
           </div>
-          <button type="button" className={styles.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
+          <button type="button" className={styles.cerrar} onClick={cerrar} disabled={crear.isPending} aria-label="Cerrar">✕</button>
         </div>
 
-        <div className={styles.modalCuerpo}>
+        <div className={styles.modalCuerpo} inert={crear.isPending}>
           <section className={styles.seccion}>
-            <div className={styles.rotulo}>Ruta</div>
-            <select className={ui.fieldInput} value={rutaId} onChange={(e) => { setRutaId(e.target.value); setSentido('ida'); }} aria-label="Ruta">
-              <option value="">Escoge la ruta…</option>
-              {visibles.map((r) => (
-                <option key={r.documentId} value={r.documentId}>
-                  {r.origen} {r.inversaId && porId.has(r.inversaId) ? '⇄' : '→'} {r.destino} · {NOMBRE_TIPO_VIAJE[r.tipoViaje ?? 'nacional']}
-                </option>
+            <h3 className={styles.rotulo} id="titulo-tipo-salida">Tipo de salida</h3>
+            <div className={styles.tiposSalida} role="group" aria-labelledby="titulo-tipo-salida">
+              {tipos.map(id => (
+                <button key={id} type="button" aria-pressed={tipo === id} onClick={() => {
+                  if (id === tipo) return;
+                  setTipo(id);
+                  setRutaId('');
+                  setSentido('ida');
+                  setError(null);
+                }}>
+                  <IconoModalidad modalidad={NOMBRE_TIPO_VIAJE[id]} />{TIPOS_SALIDA[id].nombre}
+                </button>
               ))}
-            </select>
+            </div>
+            <p className={styles.nota}>{textoCobro}</p>
+          </section>
+          <section className={styles.seccion}>
+            <div className={styles.encabezadoRuta}>
+              <h3 className={styles.rotulo}>Ruta</h3>
+              <button type="button" className={styles.enlace} onClick={() => { setError(null); setEditor('nueva'); }}>
+                {TIPOS_SALIDA[tipo].crear}
+              </button>
+            </div>
+            {base ? (
+              <select className={ui.fieldInput} value={base.documentId} onChange={(e) => { setRutaId(e.target.value); setSentido('ida'); setError(null); }} aria-label="Ruta">
+                {visibles.map((r) => (
+                  <option key={r.documentId} value={r.documentId}>
+                    {nombreRecorrido(r, !!r.inversaId && porId.has(r.inversaId))}{r.codigo && ` · ${r.codigo}`}
+                  </option>
+                ))}
+              </select>
+            ) : carga.isLoading ? <p className={styles.nota} role="status">Cargando rutas…</p>
+              : carga.isError ? <p className={styles.nota} role="alert">No se pudieron cargar las rutas. <button className={styles.enlace} type="button" onClick={() => void carga.refetch()}>Reintentar</button></p>
+              : <p className={styles.sinRutas}>Aún no tienes rutas de este tipo. Crea una para elegir su horario.</p>}
             {base && vuelta && (
               <div className={styles.segmento} role="radiogroup" aria-label="Sentido">
                 {([['ida', `${base.origen} → ${base.destino}`], ['vuelta', `${vuelta.origen} → ${vuelta.destino}`]] as const).map(([id, txt]) => (
@@ -177,8 +255,15 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
                 ))}
               </div>
             )}
+            {punto && <div className={styles.puntoEmbarque} aria-live="polite">
+              <IconoNav id="busetas" size={18} />
+              <PuntoSalida punto={punto} />
+              {!faltaPunto && tipo === 'nacional' && !terminalId && edicion && <button className={styles.enlace} type="button" onClick={() => setEditor('editar')}>Vincular terminal para elegir rampa</button>}
+              {faltaPunto && edicion && <button className={styles.enlace} type="button" onClick={() => setEditor('editar')}>Definir punto de salida</button>}
+            </div>}
           </section>
 
+          {base && <>
           <section className={styles.seccion}>
             <div className={styles.rotulo}>Cuándo sale</div>
             <div className={styles.segmento} role="radiogroup" aria-label="Cuándo">
@@ -289,9 +374,10 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
 
           </section>
 
-          <section className={styles.seccion}>
+          {tipo !== 'urbano' && <section className={styles.seccion}>
             <div className={styles.dosColumnas}>
-              <Field label="Rampa (opcional)" placeholder="Rampa 03" value={rampa} onChange={(e) => setRampa(e.target.value)} />
+              {terminalId && <SelectorRampa key={terminalId} terminalId={terminalId} rampaId={rampaId}
+                onCambio={valor => setRampa(valor ? { terminalId, id: valor.id } : null)} />}
               <label className={styles.check} style={{ alignSelf: 'end', paddingBottom: 10 }}>
                 <input type="checkbox" checked={sinPasajeros} onChange={(e) => setSinPasajeros(e.target.checked)} />
                 <span>
@@ -300,7 +386,7 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
                 </span>
               </label>
             </div>
-          </section>
+          </section>}
 
           {salidas.length > 0 && (
             <section className={styles.seccion}>
@@ -313,24 +399,24 @@ export function ModalProgramar({ rutas, onCerrar, onListo }: { rutas: RutaDto[];
               </div>
             </section>
           )}
+          </>}
         </div>
 
         <div className={styles.modalPie}>
           <div className={styles.resumen}>
-            {error ? <span className={styles.error}>{error}</span> : pista ? <span>{pista}</span> : (
+            {error ? <span className={styles.error} role="alert">{error}</span> : pista ? <span>{base && pista}</span> : (
               <span>
                 <strong>{salidas.length} salida{salidas.length === 1 ? '' : 's'}</strong>
-                {ida ? ` · ${ida.origen} → ${ida.destino}` : ''}
+                {ida ? ` · ${nombreRecorrido(ida)}` : ''}
                 {pasadas > 0 ? ` · se saltan ${pasadas} que ya pasaron` : ''}
               </span>
             )}
           </div>
-          <button type="button" className={ui.btnSecondary} onClick={onCerrar}>Cancelar</button>
-          <button type="button" className={ui.btnPrimary} disabled={Boolean(pista) || crear.isPending} onClick={() => { setError(null); crear.mutate(); }}>
-            {crear.isPending ? 'Programando…' : `Programar ${salidas.length || ''} salida${salidas.length === 1 ? '' : 's'}`}
-          </button>
+          <button type="button" className={ui.btnSecondary} disabled={crear.isPending} onClick={cerrar}>Cancelar</button>
+          {base && <button type="button" className={ui.btnPrimary} disabled={Boolean(pista) || crear.isPending} onClick={() => { setError(null); crear.mutate(); }}>
+            {crear.isPending ? 'Programando…' : salidas.length ? `Programar ${salidas.length} salida${salidas.length === 1 ? '' : 's'}` : 'Programar salidas'}
+          </button>}
         </div>
-      </div>
-    </div>
+      </DialogoGestion>
   );
 }

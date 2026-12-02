@@ -4,7 +4,8 @@ import { cambiarHoraSalida, getBusesParaSalida, getBusesParaVarias, getSiguiente
 import type { SalidaDto, UnidadDto } from '../../lib/api/types';
 import { fechaCorta, hora } from '../../lib/time';
 import { explicarSalida, mensajeDeError } from './salidasErrores';
-import { puestosDe } from './ModalProgramar';
+import { nombreRecorrido } from './tiposSalida';
+import { expandirConfiguracion } from '../../lib/asientos';
 import ui from '../../components/ui/ui.module.css';
 import styles from './EmpresaSalidas.module.css';
 
@@ -52,7 +53,9 @@ export function ModalAsignacion({
   // Lo que más vendió manda: el bus tiene que alcanzar para esa
   const vendidos = Math.max(0, ...salidas.map((s) => s.vendidos ?? 0));
   const elegida = unidades.find((u) => u.documentId === unidadId);
-  const puestos = elegida ? puestosDe(elegida) : 0;
+  const puestos = elegida?.configuracionAsientos
+    ? expandirConfiguracion(elegida.configuracionAsientos).reduce((total, piso) => total + piso.totalAsientos, 0)
+    : 0;
   const noAlcanza = Boolean(elegida) && puestos < vendidos;
   const quitaBusConVentas = unidadId === '' && vendidos > 0;
   const cambios = una
@@ -108,8 +111,9 @@ export function ModalAsignacion({
     onError: (e) => setAvisoHora(mensajeDeError(e)),
   });
   const porId = new Map(salidas.map((s) => [s.documentId, s]));
+  const soloUrbanas = salidas.every(s => s.ruta?.tipoViaje === 'urbano');
   const titulo = una
-    ? `${una.ruta?.origen} → ${una.ruta?.destino} · ${fechaCorta(una.fechaHoraSalida)} a las ${hora(una.fechaHoraSalida)}`
+    ? `${una.ruta ? nombreRecorrido(una.ruta) + ' · ' : ''}${fechaCorta(una.fechaHoraSalida)} a las ${hora(una.fechaHoraSalida)}`
     : `${salidas.length} salidas marcadas`;
 
   return (
@@ -120,7 +124,7 @@ export function ModalAsignacion({
             <div className={styles.modalTitulo}>{una ? 'Bus y conductor' : 'Asignar a varias salidas'}</div>
             <div className={styles.nota}>
               {titulo}
-              {vendidos ? ` · ${una ? '' : 'la que más lleva: '}${vendidos} puesto${vendidos === 1 ? '' : 's'} vendido${vendidos === 1 ? '' : 's'}` : ' · sin puestos vendidos'}
+              {!soloUrbanas && (vendidos ? ` · ${una ? '' : 'la que más lleva: '}${vendidos} puesto${vendidos === 1 ? '' : 's'} vendido${vendidos === 1 ? '' : 's'}` : ' · sin puestos vendidos')}
             </div>
           </div>
           <button type="button" className={styles.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
@@ -160,7 +164,7 @@ export function ModalAsignacion({
                     onClick={() => setUnidadId('')}
                   >
                     <span className={styles.busNumero}>Por asignar</span>
-                    <span className={styles.busDonde}>{vendidos > 0 ? 'No: ya hay puestos vendidos' : 'Sin bus la salida no se vende'}</span>
+                    <span className={styles.busDonde}>{vendidos > 0 ? 'Ya hay puestos vendidos' : 'Puedes asignar el bus después'}</span>
                   </button>
                   {cargandoBuses && <div className={styles.nota}>Revisando dónde está cada bus…</div>}
                   {(opciones?.buses ?? []).map((b) => {
@@ -198,7 +202,7 @@ export function ModalAsignacion({
                   </button>
                   <button type="button" role="radio" aria-checked={unidadId === ''} disabled={vendidos > 0} className={`${styles.bus} ${unidadId === '' ? styles.busElegido : ''}`} onClick={() => setUnidadId('')}>
                     <span className={styles.busNumero}>Por asignar</span>
-                    <span className={styles.busDonde}>{vendidos > 0 ? 'No: ya hay puestos vendidos' : 'Sin bus las salidas no se venden'}</span>
+                    <span className={styles.busDonde}>{vendidos > 0 ? 'Ya hay puestos vendidos' : 'Puedes asignar el bus después'}</span>
                   </button>
                   {cargandoVarias && <div className={styles.nota}>Revisando dónde está cada bus…</div>}
                   {(opcionesVarias?.buses ?? []).map((b) => (
@@ -226,7 +230,7 @@ export function ModalAsignacion({
             {noAlcanza && <div className={styles.aviso}>El bus {elegida!.numero} tiene {puestos} puestos y ya hay {vendidos} vendidos. Escoge un bus de {vendidos} puestos o más.</div>}
             {elegida && !noAlcanza && vendidos > 0 && <div className={styles.nota}>Alcanza: {puestos} puestos para {vendidos} vendidos. Los pasajeros conservan su puesto.</div>}
             {!una && elegida && <div className={styles.nota}>Se asigna en orden de fecha: si el bus no puede hacer alguna (está en otra ciudad u ocupado), te digo cuál y las demás quedan.</div>}
-            {unidadId === '' && !vendidos && <div className={styles.nota}>Sin bus la salida no se vende hasta que le pongas uno.</div>}
+            {unidadId === '' && !vendidos && <div className={styles.nota}>{soloUrbanas ? 'Asigna la buseta para que la salida aparezca en la app de su conductor.' : 'Sin bus la salida no se vende hasta que le pongas uno.'}</div>}
 
             {una && masDeUna && (
               <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 14 }}>
@@ -245,7 +249,7 @@ export function ModalAsignacion({
                 ))}
               </select>
             </label>
-            <div className={styles.nota}>Se puede dejar sin conductor y asignarlo hasta el momento de salir.</div>
+            <div className={styles.nota}>{soloUrbanas ? 'Para abrir el turno, el conductor debe tener asignada la buseta en Flota.' : 'Se puede dejar sin conductor y asignarlo hasta el momento de salir.'}</div>
             {error && <div className={styles.aviso}>{error}</div>}
 
             {una && (

@@ -6,7 +6,8 @@ import { SeatMap } from '../../components/seat-map/SeatMap';
 import { Field } from '../../components/ui/Field';
 import { PillTabs } from '../../components/ui/PillTabs';
 import ui from '../../components/ui/ui.module.css';
-import styles from './flota.module.css';
+import css from '../empresa/GestionLinea.module.css';
+import { DialogoGestion } from '../empresa/DialogoGestion';
 
 const CLASES = [
   { valor: 'estandar', nombre: 'Estándar' },
@@ -81,33 +82,29 @@ export function NuevaUnidad({ onCerrar }: { onCerrar: (creada: boolean) => void 
     setPisos((ps) => ps.map((p, j) => (j === i ? { ...p, ...cambios } : p)));
 
   return (
-    <div className={styles.velo}>
-      <div
-        className={styles.modal}
-        style={{ width: 'min(1160px, calc(100vw - 32px))', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 460px', gap: 28 }}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <DialogoGestion titulo="nueva-unidad-titulo" cerrar={() => onCerrar(false)} className={css.dialogoUnidad}>
+      <div className={css.editorUnidad}>
         <div>
-          <h3 style={{ fontSize: 20, fontWeight: 700 }}>Nueva unidad</h3>
+          <h2 id="nueva-unidad-titulo">Nueva unidad</h2>
           <p style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4, marginBottom: 16 }}>
-            El mapa de asientos de la venta se genera solo desde esta configuración.
+            Define la distribución de los puestos que verán los pasajeros al comprar.
           </p>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '90px 1fr 1fr', gap: 12 }}>
+          <div className={css.camposUnidad}>
             <Field label="Número" value={datos.numero} onChange={(e) => setDatos({ ...datos, numero: e.target.value })} autoFocus />
             <Field label="Placa" value={datos.placa} onChange={(e) => setDatos({ ...datos, placa: e.target.value })} />
             <Field label="Marca y modelo" value={datos.marcaModelo} onChange={(e) => setDatos({ ...datos, marcaModelo: e.target.value })} />
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, marginTop: 12 }}>
+          <div className={css.camposDialogo} style={{ marginTop: 12 }}>
             <Field label="Año" type="number" value={datos.anio} onChange={(e) => setDatos({ ...datos, anio: e.target.value })} />
             <Field label="Kilometraje actual" type="number" value={datos.kilometraje} onChange={(e) => setDatos({ ...datos, kilometraje: e.target.value })} />
           </div>
 
           {/* Armador de pisos */}
           <div style={{ marginTop: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <div className={css.opciones}>
               <span style={{ fontSize: 13, fontWeight: 700 }}>Asientos · {totalPuestos} puestos</span>
-              <div style={{ marginLeft: 'auto' }}>
+              <div className={css.tiposUnidad}>
                 <PillTabs<TipoBus>
                   items={[
                     { id: 'buseta', label: 'Buseta' },
@@ -133,16 +130,7 @@ export function NuevaUnidad({ onCerrar }: { onCerrar: (creada: boolean) => void 
             {pisos.map((p, i) => (
               <div
                 key={i}
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'minmax(150px, 1fr) 110px 80px 140px',
-                  gap: 10,
-                  marginTop: 10,
-                  background: 'var(--surface-alt)',
-                  border: '1px solid var(--border)',
-                  borderRadius: 'var(--r-12)',
-                  padding: 12,
-                }}
+                className={css.configPiso}
               >
                 <label className={ui.field}>
                   <span className={ui.fieldLabel}>Piso {i + 1} · clase de servicio</span>
@@ -193,7 +181,7 @@ export function NuevaUnidad({ onCerrar }: { onCerrar: (creada: boolean) => void 
               </div>
             ))}
             <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 8 }}>
-              Las clases de servicio deben coincidir con las tarifas de tus rutas (estandar, semicama, vip, cama_ejecutivo). La buseta trae puestos estándar sin amenidades; puedes cambiar lo que quieras.
+              Elige las clases de servicio que tienen tarifa en tus rutas.
             </div>
           </div>
 
@@ -202,6 +190,7 @@ export function NuevaUnidad({ onCerrar }: { onCerrar: (creada: boolean) => void 
             {AMENIDADES.map((a) => (
               <button
                 key={a}
+                aria-pressed={amenidades.includes(a)}
                 className={ui.pill}
                 style={{
                   border: '1px solid var(--border-input)',
@@ -233,7 +222,7 @@ export function NuevaUnidad({ onCerrar }: { onCerrar: (creada: boolean) => void 
         </div>
 
         {/* Vista previa en vivo */}
-        <div style={{ background: 'var(--surface-alt)', borderRadius: 'var(--r-16)', padding: 16, overflow: 'auto', maxHeight: 'calc(100dvh - 120px)' }}>
+        <div className={css.previaUnidad} role="region" aria-label="Vista previa de los puestos" tabIndex={0}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-faint)' }}>VISTA PREVIA</span>
             {preview.length > 1 && (
@@ -251,6 +240,6 @@ export function NuevaUnidad({ onCerrar }: { onCerrar: (creada: boolean) => void 
           )}
         </div>
       </div>
-    </div>
+    </DialogoGestion>
   );
 }

@@ -1,8 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Ciudad } from '../../lib/api/endpoints';
-import { NOMBRE_TIPO_VIAJE, type LugarRuta, type TipoViaje } from '../../lib/api/types';
+import type { LugarRuta, ParadaRuta, TipoViaje } from '../../lib/api/types';
 import { MapaTrayecto, type Punta, type TrazadoTrayecto } from './MapaTrayecto';
+import { SelectorLugar } from '../../components/ui/SelectorLugar';
 import { SelectorCiudad } from '../../components/ui/SelectorCiudad';
+import { etiquetaPuntoEmbarque } from '../../lib/embarque';
 import { Field } from '../../components/ui/Field';
 import ui from '../../components/ui/ui.module.css';
 import styles from './ModalRutaViaje.module.css';
@@ -12,7 +14,9 @@ export interface FormRuta {
   tipoViaje: TipoViaje;
   tarifaBs: string;
   tarifaLargaBs: string;
+  modoTarifa: 'unica' | 'corto_largo';
   preventaExtraurbana: boolean;
+  paradas: ParadaRuta[];
   codigo: string;
   origen: string;
   destino: string;
@@ -22,7 +26,9 @@ export interface FormRuta {
   tarifas: { claseServicio: string; precioUsd: string; precioVuelta?: string }[];
   /** Ida y vuelta: una sola ruta; el sistema mantiene la vuelta y el sentido se elige al programar. */
   idaYVuelta: boolean;
-  /** Sitio exacto de salida y de llegada marcado en el mapa (null = la ciudad, sin sitio). */
+  /** Sitios de embarque de ida y vuelta, con nombre y ubicación opcional. */
+  origenLugarId: number | null;
+  destinoLugarId: number | null;
   origenLugar: LugarRuta | null;
   destinoLugar: LugarRuta | null;
 }
@@ -89,9 +95,23 @@ export function ModalRutaViaje({
   const escritoSinLista = !avisoCiudades && [form.origen, form.destino].some((c) => c.trim() && !ciudadOficial(c));
   const extraurbana = form.tipoViaje === 'extraurbano';
   const conPreventa = !extraurbana || form.preventaExtraurbana;
-  const montoValido = (valor: string) => /^\d+(?:\.\d{1,2})?$/.test(valor) && Number(valor) > 0;
+  const cortoLargo = form.modoTarifa === 'corto_largo';
+  const montoValido = (valor: string) => /^\d{1,8}(?:\.\d{1,2})?$/.test(valor) && Number(valor) > 0;
+  const etiquetaSalida = etiquetaPuntoEmbarque(form.tipoViaje);
+  const lugarSalida = form.tipoViaje === 'nacional' ? 'el terminal de salida' : 'la parada de salida';
+  const [inicial] = useState(form);
+  const puntoValido = (punta: Punta) => {
+    const lugar = form[`${punta}Lugar`];
+    if (form[`${punta}LugarId`]) return true;
+    // Una edición de tarifa puede conservar un punto histórico todavía sin catalogar.
+    return Boolean(form.documentId && inicial[punta] === form[punta] && lugar && lugar === inicial[`${punta}Lugar`] &&
+      (lugar.nombre?.trim() || (lugar.lat != null && lugar.lng != null)));
+  };
   const pista = !origen || !destino ? 'Elige el origen y el destino.'
-    : extraurbana && (!montoValido(form.tarifaBs) || (form.tarifaLargaBs !== '' && !montoValido(form.tarifaLargaBs))) ? 'Indica una tarifa de abordaje positiva con hasta dos decimales.'
+    : !puntoValido('origen') ? `Elige o crea ${lugarSalida} en ${origen}.`
+    : (form.idaYVuelta || form.destinoLugar) && !puntoValido('destino') ? `Elige o crea el lugar en ${destino}.`
+    : extraurbana && form.paradas.some(p => !p.nombre.trim()) ? 'Elige cada parada intermedia o quita la fila vacía.'
+    : extraurbana && (!montoValido(form.tarifaBs) || (cortoLargo && !montoValido(form.tarifaLargaBs))) ? 'Indica el precio de cada pasaje a bordo en bolívares.'
     : conPreventa && !(Number(precioIda) > 0) ? 'Indica el precio del puesto.' : null;
   const listo = !pista;
 
@@ -101,13 +121,15 @@ export function ModalRutaViaje({
   const base = tarifas.find((t) => t.claseServicio === 'estandar');
   const vuelta = Number(base?.precioVuelta) > 0 ? base!.precioVuelta! : precioIda;
   const usadas = new Set(tarifas.map((t) => t.claseServicio));
+  const nombreTipo = { nacional: 'ruta nacional', extraurbano: 'ruta extraurbana', tours: 'tour' }[form.tipoViaje];
+  const titulo = (form.documentId ? 'Editar ' : form.tipoViaje === 'tours' ? 'Nuevo ' : 'Nueva ') + nombreTipo;
 
   return (
-    <div className={styles.panel} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={form.documentId ? 'Editar ruta de viaje' : 'Nueva ruta'}>
+    <div className={styles.panel} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo}>
       <div className={styles.cabecera}>
-        <div className={styles.titulo}>{form.documentId ? 'Editar ruta de viaje' : 'Nueva ruta'}</div>
-        <div style={{ minWidth: 0, flex: 1 }}>{selectorTipo}</div>
-        <button type="button" className={styles.cerrar} onClick={onCancelar} aria-label="Cerrar">
+        <h2 className={styles.titulo}>{titulo}</h2>
+        {selectorTipo}
+        <button type="button" className={styles.cerrar} disabled={guardando} onClick={onCancelar} aria-label="Cerrar">
           ✕
         </button>
       </div>
@@ -116,13 +138,14 @@ export function ModalRutaViaje({
         <div className={styles.columnaMapa}>
           <MapaTrayecto
             ciudades={ciudades}
+            tipoViaje={form.tipoViaje}
             origen={origen}
             destino={destino}
             origenLugar={form.origenLugar}
             destinoLugar={form.destinoLugar}
             marcando={marcando}
             onMarcando={setMarcando}
-            onElegir={(punta, e) => (punta === 'origen' ? cambiar({ origen: e.ciudad, origenLugar: e.lugar }) : cambiar({ destino: e.ciudad, destinoLugar: e.lugar }))}
+            onElegir={(punta, e) => cambiar({ [punta]: e.ciudad, [`${punta}Lugar`]: e.lugar, [`${punta}LugarId`]: null })}
             onTrazado={setTrazado}
           />
         </div>
@@ -131,12 +154,6 @@ export function ModalRutaViaje({
         {/* El trayecto de arriba abajo, A → B como en el mapa; el sentido va sobre la línea que las une */}
         <section className={styles.seccion}>
           <div className={styles.rotulo}>Trayecto</div>
-          <label className={ui.field}>
-            <span className={ui.fieldLabel}>Tipo de viaje</span>
-            <select className={ui.fieldInput} value={form.tipoViaje} onChange={(e) => cambiar({ tipoViaje: e.target.value as TipoViaje })}>
-              {Object.entries(NOMBRE_TIPO_VIAJE).map(([tipo, nombre]) => <option key={tipo} value={tipo}>{nombre}</option>)}
-            </select>
-          </label>
           <div className={styles.trayecto}>
             {(['origen', 'destino'] as const).map((p) => {
               const esOrigen = p === 'origen';
@@ -152,15 +169,20 @@ export function ModalRutaViaje({
                     <span>{esOrigen ? 'A' : 'B'}</span>
                   </button>
                   <div className={styles.puntaCampo}>
-                    {esOrigen ? (
-                      <SelectorCiudad label="Sale de" valor={form.origen} ciudades={ciudades} excluir={destino ?? undefined} onCambio={(v) => cambiar({ origen: v, origenLugar: v === form.origen ? form.origenLugar : null })} />
-                    ) : (
-                      <SelectorCiudad label="Llega a" valor={form.destino} ciudades={ciudades} excluir={origen ?? undefined} onCambio={(v) => cambiar({ destino: v, destinoLugar: v === form.destino ? form.destinoLugar : null })} />
-                    )}
-                    <SitioExacto
-                      lugar={esOrigen ? form.origenLugar : form.destinoLugar}
-                      onQuitar={() => cambiar(esOrigen ? { origenLugar: null } : { destinoLugar: null })}
-                    />
+                    <SelectorCiudad label={esOrigen ? 'Ciudad de origen' : 'Ciudad de destino'} valor={form[p]} ciudades={ciudades}
+                      excluir={(esOrigen ? destino : origen) ?? undefined}
+                      onCambio={v => { if (v !== form[p]) cambiar({ [p]: v, [`${p}Lugar`]: null, [`${p}LugarId`]: null }); }} />
+                    {(esOrigen ? origen : destino) && <SelectorLugar
+                      key={`${p}-${form[p]}-${form.tipoViaje === 'nacional'}`}
+                      etiqueta={esOrigen ? etiquetaSalida : form.idaYVuelta ? `${etiquetaSalida} de la vuelta` : 'Lugar de llegada (opcional)'}
+                      tipo={form.tipoViaje === 'nacional' ? 'terminal' : 'parada'} ciudad={esOrigen ? origen : destino}
+                      lugarId={form[`${p}LugarId`]} nombreActual={form[`${p}Lugar`]?.nombre} inicial={form[`${p}Lugar`] ?? undefined}
+                      onCambio={lugar => cambiar({
+                        [`${p}LugarId`]: lugar?.id ?? null,
+                        [`${p}Lugar`]: lugar ? { nombre: lugar.nombre, lat: lugar.lat, lng: lugar.lng } : null,
+                      })} />}
+                    {form.documentId && !form[`${p}LugarId`] && form[`${p}Lugar`] && puntoValido(p) &&
+                      <small className={styles.aviso}>Lugar anterior pendiente de vincular. Elígelo en el catálogo o créalo con estos datos.</small>}
                   </div>
                 </div>
               );
@@ -195,6 +217,20 @@ export function ModalRutaViaje({
           </div>
         </section>
 
+        {extraurbana && <section className={styles.seccion} aria-label="Paradas intermedias">
+          <div className={styles.rotulo}>Paradas intermedias</div>
+          {form.paradas.map((p, i) => <div className={styles.parada} key={i}>
+            <SelectorLugar etiqueta={`Parada ${i + 1}`} tipo="parada" lugarId={p.lugarId ?? null} nombreActual={p.nombre}
+              onCambio={lugar => cambiar({ paradas: form.paradas.map((actual, j) => j === i ? {
+                ...actual, lugarId: lugar?.id ?? null, nombre: lugar?.nombre ?? '', ciudad: lugar?.ciudad ?? null,
+              } : actual) })} />
+            <button type="button" aria-label={`Quitar parada ${i + 1}`} className={styles.quitar}
+              onClick={() => cambiar({ paradas: form.paradas.filter((_, j) => j !== i) })}>✕</button>
+          </div>)}
+          <button type="button" className={styles.agregar}
+            onClick={() => cambiar({ paradas: [...form.paradas, { nombre: '', orden: form.paradas.length + 1 }] })}>+ Agregar parada</button>
+        </section>}
+
         {/* Cuánto tarda: en horas y minutos, como se piensa un viaje */}
         <section className={styles.seccion}>
           <div className={styles.rotulo}>Viaje</div>
@@ -222,12 +258,16 @@ export function ModalRutaViaje({
 
         {extraurbana && <section className={styles.seccion}>
           <div className={styles.rotulo}>Pago a bordo · Bs</div>
-          <div className={styles.datos}>
-            <Field label={form.tarifaLargaBs ? 'Pasaje corto (Bs)' : 'Pasaje (Bs)'} type="number" min="0.01" step="0.01" value={form.tarifaBs} onChange={e => cambiar({ tarifaBs: e.target.value })}/>
-            <Field label="Pasaje largo (Bs, opcional)" type="number" min="0.01" step="0.01" value={form.tarifaLargaBs} onChange={e => cambiar({ tarifaLargaBs: e.target.value })}/>
+          <div className={styles.modalidades} role="group" aria-label="Tarifa a bordo">
+            <button type="button" aria-pressed={!cortoLargo} onClick={() => cambiar({ modoTarifa: 'unica' })}>Tarifa única</button>
+            <button type="button" aria-pressed={cortoLargo} onClick={() => cambiar({ modoTarifa: 'corto_largo' })}>Corto y largo</button>
           </div>
-          <p className={styles.nota}>Deja el pasaje largo vacío para cobrar una tarifa única. El pasajero paga al subir con tarjeta NFC o QR.</p>
-          <label><input type="checkbox" checked={form.preventaExtraurbana} onChange={e => cambiar({ preventaExtraurbana: e.target.checked })}/> Ofrecer también puestos en preventa</label>
+          <div className={styles.datos}>
+            <Field label={cortoLargo ? 'Pasaje corto (Bs)' : 'Pasaje (Bs)'} type="number" min="0.01" step="0.01" value={form.tarifaBs} onChange={e => cambiar({ tarifaBs: e.target.value })}/>
+            {cortoLargo && <Field label="Pasaje largo (Bs)" type="number" min="0.01" step="0.01" value={form.tarifaLargaBs} onChange={e => cambiar({ tarifaLargaBs: e.target.value })}/>}
+          </div>
+          <p className={styles.nota}>El pasajero paga al subir con tarjeta NFC o QR.</p>
+          <label className={styles.preventa}><input type="checkbox" checked={form.preventaExtraurbana} onChange={e => cambiar({ preventaExtraurbana: e.target.checked })}/> Ofrecer también puestos en preventa</label>
         </section>}
         {/* El precio: una fila por clase de asiento y una columna por sentido.
             La vuelta repite el de la ida mientras no se escriba otro. */}
@@ -309,7 +349,7 @@ export function ModalRutaViaje({
                 {origen} {form.idaYVuelta ? '⇄' : '→'} {destino}
               </strong>
               {duration(duracion)}
-              {extraurbana && Number(form.tarifaBs) > 0 && ` · A bordo Bs ${form.tarifaBs}${form.tarifaLargaBs ? ' / Bs ' + form.tarifaLargaBs : ''}`}
+              {extraurbana && Number(form.tarifaBs) > 0 && ` · A bordo Bs ${form.tarifaBs}${cortoLargo && form.tarifaLargaBs ? ' / Bs ' + form.tarifaLargaBs : ''}`}
               {conPreventa && Number(precioIda) > 0 ? ` · $${precioIda}${form.idaYVuelta && vuelta !== precioIda ? ` / $${vuelta}` : ''}` : ''}
             </>
           ) : (
@@ -318,27 +358,13 @@ export function ModalRutaViaje({
           {error && <div className={styles.error}>{error}</div>}
           {!error && origen && destino && pista && <div className={styles.aviso}>{pista}</div>}
         </div>
-        <button type="button" className={ui.btnSecondary} onClick={onCancelar}>
+        <button type="button" className={ui.btnSecondary} disabled={guardando} onClick={onCancelar}>
           Cancelar
         </button>
         <button type="button" className={ui.btnPrimary} disabled={!listo || guardando} onClick={onGuardar}>
           {guardando ? 'Guardando…' : form.documentId ? 'Guardar cambios' : 'Guardar ruta'}
         </button>
       </div>
-    </div>
-  );
-}
-
-/** El sitio exacto marcado en el mapa, bajo la ciudad; se puede quitar para usar solo la ciudad. */
-function SitioExacto({ lugar, onQuitar }: { lugar: LugarRuta | null; onQuitar: () => void }) {
-  if (!lugar) return null;
-  return (
-    <div className={styles.sitio}>
-      <span className={styles.sitioPin} aria-hidden>●</span>
-      <span className={styles.sitioNombre} title={lugar.nombre ?? undefined}>{lugar.nombre ?? 'Punto marcado en el mapa'}</span>
-      <button type="button" className={styles.sitioQuitar} aria-label="Quitar el sitio exacto" onClick={onQuitar}>
-        ✕
-      </button>
     </div>
   );
 }

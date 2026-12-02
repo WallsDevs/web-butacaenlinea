@@ -1,206 +1,168 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { actualizarAceite, actualizarItem, aplicarPlanBase, borrarItem, crearItem, getAlertas, getPlan, type DatosItem } from '../../../lib/api/endpoints';
-import type { ServicioPlan } from '../../../lib/api/types';
+import { IconoNav } from '../../../app/iconos';
 import { StatusChip } from '../../../components/ui/StatusChip';
-import { Field } from '../../../components/ui/Field';
+import { aplicarPlanBase, getAlertas, getPlan } from '../../../lib/api/endpoints';
+import type { ServicioPlan } from '../../../lib/api/types';
+import { EditorServicioPlan, RegistroServicioPlan } from './EditorServicioPlan';
+import { fechaCortaVe, km, mensajeError } from './comun';
 import ui from '../../../components/ui/ui.module.css';
-import styles from '../flota.module.css';
-import { ErrorLinea, Modal, cuantoFalta, enteroDe, fechaCortaVe, km, mensajeError } from './comun';
+import css from './PlanUnidad.module.css';
 
-const TONO_TEXTO = { bad: 'Vencido', warn: 'Pronto', ok: 'Al día' } as const;
+type Dialogo = { tipo: 'editar'; servicio: ServicioPlan | null } | { tipo: 'registrar'; servicio: ServicioPlan };
+type Aviso = { texto: string; conOrden?: boolean };
+const estados = { bad: 'Vencido', warn: 'Por vencer', ok: 'Al día' } as const;
 
-/**
- * Plan de mantenimiento de la unidad: cada servicio (aceite, filtros,
- * frenos…) con cuánto falta en km y en días. Los días salen del promedio
- * real de km que mide el GPS. Al cerrar una orden marcando el servicio, su
- * contador vuelve a cero solo.
- */
-export function PlanCard({ unidadId, esEmpresa }: { unidadId: string; esEmpresa: boolean }) {
-  const queryClient = useQueryClient();
-  const { data: plan, isLoading } = useQuery({ queryKey: ['plan', unidadId], queryFn: () => getPlan(unidadId) });
-  const { data: alertas } = useQuery({ queryKey: ['alertas', unidadId], queryFn: () => getAlertas(unidadId) });
-  const [editando, setEditando] = useState<ServicioPlan | 'nuevo' | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const base = useMutation({
-    mutationFn: () => aplicarPlanBase(unidadId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['plan', unidadId] });
-      void queryClient.invalidateQueries({ queryKey: ['alertas', unidadId] });
-      void queryClient.invalidateQueries({ queryKey: ['unidad', unidadId] });
-    },
-    onError: (e) => setError(mensajeError(e)),
-  });
+function sinReferencia(s: ServicioPlan) {
+  return s.faltanKm == null && s.faltanDias == null;
+}
 
-  const servicios = plan?.servicios ?? [];
-  // Solo el aceite (vive en la unidad) no es un plan: se ofrece el plan base
-  const sinPlan = !servicios.some((s) => s.clave !== 'aceite');
-  const nombres = new Set(servicios.map((s) => s.nombre));
-  // Lo que no es del plan: documentos por vencer y cauchos
-  const otras = (alertas ?? []).filter((a) => a.tono !== 'ok' && !nombres.has(a.titulo) && !/aceite/i.test(a.titulo));
+function requiereAtencion(s: ServicioPlan) {
+  return s.activo && (s.tono !== 'ok' || sinReferencia(s));
+}
 
+function frecuencia(s: ServicioPlan) {
+  return [
+    s.controlPor !== 'fecha' && s.intervaloKm ? `${km(s.intervaloKm)} km` : '',
+    s.controlPor !== 'kilometraje' && s.intervaloDias ? `${s.intervaloDias} ${s.intervaloDias === 1 ? 'día' : 'días'}` : '',
+  ].filter(Boolean).join(' o ') || 'Por definir';
+}
+
+/** El límite de calendario es fijo. La estimación por GPS puede adelantarse a él. */
+function ProximaRevision({ servicio: s, odometro }: { servicio: ServicioPlan; odometro: number }) {
+  if (!s.activo) return <span aria-label="Seguimiento en pausa">—</span>;
+  const limiteKm = s.faltanKm != null ? odometro + s.faltanKm : null;
+  let fechaLimite = '';
+  if (s.controlPor !== 'kilometraje' && s.ultimaFecha && s.intervaloDias) {
+    const fecha = new Date(s.ultimaFecha.slice(0, 10) + 'T00:00:00Z');
+    fecha.setUTCDate(fecha.getUTCDate() + s.intervaloDias);
+    if (Number.isFinite(fecha.getTime())) fechaLimite = fechaCortaVe(fecha.toISOString());
+  }
+  const limites = [limiteKm != null ? `${km(limiteKm)} km` : '', fechaLimite].filter(Boolean);
   return (
-    <div className={styles.cardPlan}>
-      <div className={styles.historialCabecera} style={{ padding: 0 }}>
-        <div>
-          <div style={{ fontSize: 20, fontWeight: 700 }}>Plan de mantenimiento</div>
-          <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-            {plan?.promedioKmSemana
-              ? `Las fechas se estiman con ${km(plan.promedioKmSemana)} km por semana, el promedio real de esta unidad.`
-              : 'Cuando haya una semana de recorridos del GPS, también verás la fecha estimada de cada servicio.'}
-          </div>
-        </div>
-        {esEmpresa && !sinPlan && (
-          <button className={ui.btnSecondary} style={{ marginLeft: 'auto', fontSize: 13, padding: '10px 16px' }} onClick={() => setEditando('nuevo')}>
-            Agregar servicio
-          </button>
-        )}
-      </div>
-
-      <div className={styles.planLayout}>
-        <div>
-          {!isLoading && sinPlan && (
-            <div className={styles.vacio} style={servicios.length ? { marginBottom: 16 } : undefined}>
-              <div style={{ fontWeight: 700 }}>Esta unidad todavía no tiene plan</div>
-              <p>
-                El plan base trae {servicios.length ? 'filtros,' : 'aceite cada 10.000 km, filtros,'} frenos, alineación, correas, refrigerante, engrase y extintor. Cuenta desde hoy y el km actual; después ajustas los intervalos a tu flota.
-              </p>
-              {esEmpresa ? (
-                <button className={ui.btnPrimary} disabled={base.isPending} onClick={() => base.mutate()}>
-                  {base.isPending ? 'Aplicando…' : 'Aplicar plan base'}
-                </button>
-              ) : (
-                <p>La empresa lo configura desde su cuenta.</p>
-              )}
-              <ErrorLinea texto={error} />
-            </div>
-          )}
-          <ul className={styles.listaPlan}>
-            {servicios.map((s) => (
-              <li key={s.clave} className={`${styles.filaPlan} ${!s.activo ? styles.filaPlanPausada : ''}`}>
-                <div className={styles.filaPlanTexto}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 700 }}>{s.nombre}</span>
-                    {s.activo ? <StatusChip tono={s.tono} size="sm">{TONO_TEXTO[s.tono]}</StatusChip> : <StatusChip tono="neutral" size="sm">En pausa</StatusChip>}
-                  </div>
-                  <div className={styles.filaPlanNota}>
-                    {cuantoFalta(s)}
-                    <span className={styles.filaPlanCada}>
-                      {' · cada '}
-                      {[s.intervaloKm ? `${km(s.intervaloKm)} km` : null, s.intervaloDias ? `${s.intervaloDias} días` : null].filter(Boolean).join(' o ')}
-                      {s.ultimoKm != null || s.ultimaFecha ? ` · último ${[s.ultimoKm != null ? `${km(s.ultimoKm)} km` : null, s.ultimaFecha ? fechaCortaVe(s.ultimaFecha) : null].filter(Boolean).join(', ')}` : ''}
-                    </span>
-                  </div>
-                  <div className={styles.barraPlan} aria-hidden>
-                    <div className={`${styles.barraPlanRelleno} ${s.tono === 'bad' ? styles.barraBad : s.tono === 'warn' ? styles.barraWarn : ''}`} style={{ width: `${Math.round(s.progreso * 100)}%` }} />
-                  </div>
-                </div>
-                {esEmpresa && (
-                  <button className={ui.btnGhost} style={{ fontSize: 12, padding: '6px 10px' }} onClick={() => setEditando(s)} aria-label={`Editar ${s.nombre}`}>
-                    Editar
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        <aside className={styles.otrasAlertas}>
-          <div className={styles.kicker}>Documentos y cauchos</div>
-          {otras.length ? (
-            otras.map((a, i) => (
-              <div key={i} className={`${styles.alerta} ${a.tono === 'bad' ? styles.alertaBad : styles.alertaWarn}`}>
-                <div className={styles.alertaTitulo}>{a.titulo}</div>
-                <div className={styles.alertaNota}>{a.nota}</div>
-              </div>
-            ))
-          ) : (
-            <div className={`${styles.alerta} ${styles.alertaOk}`} style={{ fontSize: 13 }}>Documentos y cauchos al día.</div>
-          )}
-        </aside>
-      </div>
-
-      {editando && <ModalServicio unidadId={unidadId} servicio={editando === 'nuevo' ? null : editando} onCerrar={() => setEditando(null)} />}
-    </div>
+    <>
+      <strong>{limites.join(' o ') || 'Pendiente de referencia'}</strong>
+      {s.faltanKm != null && <small>{s.faltanKm < 0 ? `${km(-s.faltanKm)} km de atraso` : s.faltanKm === 0 ? 'Kilometraje alcanzado' : `Faltan ${km(s.faltanKm)} km`}</small>}
+      {s.controlPor === 'kilometraje' && s.faltanKm != null && s.faltanKm > 0 && s.fechaEstimada && <small>Fecha estimada por GPS · {fechaCortaVe(s.fechaEstimada)}</small>}
+      {s.controlPor !== 'kilometraje' && !fechaLimite && <small>Falta la fecha del último servicio.</small>}
+    </>
   );
 }
 
-function ModalServicio({ unidadId, servicio, onCerrar }: { unidadId: string; servicio: ServicioPlan | null; onCerrar: () => void }) {
+export function PlanCard({ unidadId, esEmpresa }: { unidadId: string; esEmpresa: boolean }) {
   const queryClient = useQueryClient();
-  const esAceite = servicio?.clave === 'aceite';
-  const [nombre, setNombre] = useState(servicio?.nombre ?? '');
-  const [control, setControl] = useState<'kilometraje' | 'fecha' | 'ambos'>(servicio?.controlPor ?? 'kilometraje');
-  const [intervaloKm, setIntervaloKm] = useState(servicio?.intervaloKm ? String(servicio.intervaloKm) : '');
-  const [intervaloDias, setIntervaloDias] = useState(servicio?.intervaloDias ? String(servicio.intervaloDias) : '');
-  const [ultimoKm, setUltimoKm] = useState(servicio?.ultimoKm != null ? String(servicio.ultimoKm) : '');
-  const [ultimaFecha, setUltimaFecha] = useState(servicio?.ultimaFecha ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const porKm = control !== 'fecha';
-  const porFecha = control !== 'kilometraje';
-
-  const listo = () => {
-    for (const k of ['plan', 'alertas', 'unidad']) void queryClient.invalidateQueries({ queryKey: [k, unidadId] });
-    onCerrar();
-  };
-  const guardar = useMutation({
-    mutationFn: async () => {
-      if (esAceite) return actualizarAceite(unidadId, { intervaloAceiteKm: enteroDe(intervaloKm) ?? undefined, kmUltimoCambioAceite: enteroDe(ultimoKm) ?? undefined });
-      const datos: DatosItem = {
-        nombre: nombre.trim(),
-        controlPor: control,
-        intervaloKm: porKm ? enteroDe(intervaloKm) : null,
-        intervaloDias: porFecha ? enteroDe(intervaloDias) : null,
-        ultimoKm: enteroDe(ultimoKm),
-        ultimaFecha: ultimaFecha || null,
-      };
-      return servicio ? actualizarItem(servicio.clave, datos) : crearItem({ ...datos, unidad: unidadId, activo: true });
+  const consulta = useQuery({ queryKey: ['plan', unidadId], queryFn: () => getPlan(unidadId) });
+  const alertas = useQuery({ queryKey: ['alertas', unidadId], queryFn: () => getAlertas(unidadId) });
+  const [soloPendientes, setSoloPendientes] = useState(false);
+  const [dialogo, setDialogo] = useState<Dialogo | null>(null);
+  const [aviso, setAviso] = useState<Aviso | null>(null);
+  const base = useMutation({
+    mutationFn: () => aplicarPlanBase(unidadId),
+    onSuccess: async () => {
+      await Promise.all([
+        ...['plan', 'alertas', 'unidad'].map(k => queryClient.invalidateQueries({ queryKey: [k, unidadId] })),
+        queryClient.invalidateQueries({ queryKey: ['tablero-mant'] }),
+      ]);
+      setAviso({ texto: 'Plan base aplicado.' });
     },
-    onSuccess: listo,
-    onError: (e) => setError(mensajeError(e)),
   });
-  const pausar = useMutation({ mutationFn: () => actualizarItem(servicio!.clave, { activo: !servicio!.activo }), onSuccess: listo, onError: (e) => setError(mensajeError(e)) });
-  const borrar = useMutation({ mutationFn: () => borrarItem(servicio!.clave), onSuccess: listo, onError: (e) => setError(mensajeError(e)) });
 
-  const falta = (!esAceite && !nombre.trim()) || (porKm && !enteroDe(intervaloKm)) || (!esAceite && porFecha && !enteroDe(intervaloDias));
+  const plan = consulta.data;
+  const servicios = plan?.servicios ?? [];
+  const pendientes = servicios.filter(requiereAtencion);
+  const visibles = soloPendientes ? pendientes : servicios;
+  const puedeAplicarBase = plan && !servicios.some(s => s.clave !== 'aceite');
+  const nombres = new Set(servicios.map(s => s.nombre));
+  const otrasAlertas = (alertas.data ?? []).filter(a =>
+    a.tono !== 'ok' && !nombres.has(a.titulo) && a.titulo !== 'Cambio de aceite vencido' && a.titulo !== 'Cambio de aceite y filtros'
+  );
+
+  function cerrar(guardado: boolean) {
+    if (guardado && dialogo) {
+      if (dialogo.tipo === 'registrar') {
+        setAviso({ texto: `Se registró el servicio «${dialogo.servicio.nombre}».`, conOrden: true });
+      } else {
+        setAviso({ texto: 'Plan actualizado.' });
+        if (!dialogo.servicio) setSoloPendientes(false);
+      }
+    }
+    setDialogo(null);
+  }
 
   return (
-    <Modal
-      titulo={servicio ? servicio.nombre : 'Nuevo servicio'}
-      nota={esAceite ? 'El cambio de aceite se controla por km. Al cerrar una orden marcando «Aceite», el último cambio se actualiza solo.' : 'Cada cuánto se hace y cuándo fue la última vez. Al cerrar una orden marcando este servicio, el contador se reinicia solo.'}
-      onCerrar={onCerrar}
-    >
-      {!esAceite && <Field label="Nombre" value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus={!servicio} placeholder="Ej.: Cambio de embrague" />}
-      {!esAceite && (
-        <div className={ui.pillGroup} style={{ alignSelf: 'flex-start' }} role="group" aria-label="Se controla por">
-          {([['kilometraje', 'Por km'], ['fecha', 'Por fecha'], ['ambos', 'Lo que llegue primero']] as const).map(([v, t]) => (
-            <button key={v} type="button" className={`${ui.pill} ${control === v ? ui.pillActive : ''}`} onClick={() => setControl(v)}>{t}</button>
-          ))}
+    <section className={css.plan} aria-labelledby="titulo-plan-unidad">
+      <header className={css.cabecera}>
+        <span className={css.icono}><IconoNav id="reportes" size={23} /></span>
+        <div>
+          <h2 id="titulo-plan-unidad">Plan de mantenimiento</h2>
+          {plan && <p>Odómetro de la unidad <strong>{km(plan.kilometraje)} km</strong></p>}
         </div>
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-        {porKm && <Field label="Cada (km)" inputMode="numeric" value={intervaloKm} onChange={(e) => setIntervaloKm(e.target.value)} />}
-        {porKm && <Field label="Último a los (km)" inputMode="numeric" value={ultimoKm} onChange={(e) => setUltimoKm(e.target.value)} />}
-        {!esAceite && porFecha && <Field label="Cada (días)" inputMode="numeric" value={intervaloDias} onChange={(e) => setIntervaloDias(e.target.value)} />}
-        {!esAceite && porFecha && <Field label="Última vez" type="date" value={ultimaFecha} onChange={(e) => setUltimaFecha(e.target.value)} />}
-      </div>
-      <ErrorLinea texto={error} />
-      <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        {servicio && !esAceite && (
-          <>
-            <button className={ui.btnGhost} style={{ fontSize: 13 }} onClick={() => pausar.mutate()} disabled={pausar.isPending}>
-              {servicio.activo ? 'Pausar' : 'Reanudar'}
-            </button>
-            <button className={ui.btnGhost} style={{ fontSize: 13, color: 'var(--bad-text)' }} onClick={() => window.confirm(`¿Quitar «${servicio.nombre}» del plan de esta unidad?`) && borrar.mutate()} disabled={borrar.isPending}>
-              Quitar del plan
-            </button>
-          </>
-        )}
-        <span style={{ flex: 1 }} />
-        <button className={ui.btnSecondary} onClick={onCerrar}>Cancelar</button>
-        <button className={ui.btnPrimary} disabled={falta || guardar.isPending} onClick={() => guardar.mutate()}>
-          {guardar.isPending ? 'Guardando…' : servicio ? 'Guardar cambios' : 'Agregar al plan'}
-        </button>
-      </div>
-    </Modal>
+        {esEmpresa && plan && <button type="button" className={ui.btnSecondary} disabled={base.isPending}
+          onClick={() => setDialogo({ tipo: 'editar', servicio: null })}>Agregar servicio</button>}
+      </header>
+
+      {aviso && <p className={css.aviso} role="status">{aviso.texto} {aviso.conOrden && <a href="#ordenes-unidad">Ver órdenes de trabajo</a>}</p>}
+      {consulta.isError && <div className={css.problema} role="alert">
+        {plan ? 'No se pudo actualizar el plan. Se muestra la última consulta.' : 'No se pudo cargar el plan de esta unidad.'}
+        <button type="button" onClick={() => void consulta.refetch()}>Reintentar</button>
+      </div>}
+      {consulta.isLoading && <p className={css.mensaje} role="status">Cargando los servicios de la unidad…</p>}
+
+      {plan && <>
+        {servicios.length > 0 && <>
+          <div className={css.filtros} role="group" aria-label="Filtrar servicios">
+            <button type="button" aria-pressed={!soloPendientes} onClick={() => setSoloPendientes(false)}>Todos <b>{servicios.length}</b></button>
+            <button type="button" aria-pressed={soloPendientes} onClick={() => setSoloPendientes(true)}>Por atender <b>{pendientes.length}</b></button>
+          </div>
+          {visibles.length > 0 ? <table className={css.tabla} aria-label="Servicios del plan">
+            <thead><tr><th scope="col">Servicio</th><th scope="col">Próxima revisión</th><th scope="col">Frecuencia</th>{esEmpresa && <th scope="col">Acciones</th>}</tr></thead>
+            <tbody>{visibles.map(s => {
+              const sinDatos = sinReferencia(s);
+              const ultimo = [s.ultimoKm != null ? `${km(s.ultimoKm)} km` : '', s.ultimaFecha ? fechaCortaVe(s.ultimaFecha) : ''].filter(Boolean).join(' · ');
+              return (
+                <tr key={s.clave}>
+                  <th scope="row" className={css.servicio}>
+                    <span>{s.nombre}</span>
+                    <StatusChip tono={!s.activo || sinDatos ? 'neutral' : s.tono} size="sm">
+                      {!s.activo ? 'En pausa' : sinDatos ? 'Sin referencia' : estados[s.tono]}
+                    </StatusChip>
+                  </th>
+                  <td data-label="Próxima revisión" className={css.revision}><ProximaRevision servicio={s} odometro={plan.kilometraje} /></td>
+                  <td data-label="Frecuencia" className={css.frecuencia}>
+                    {frecuencia(s)}
+                    {ultimo && <details><summary>Ver referencia</summary><small>{ultimo}</small></details>}
+                  </td>
+                  {esEmpresa && <td className={css.acciones}><div>
+                    {s.activo && <button type="button" className={css.registrar} aria-label={`Registrar ${s.nombre}`} onClick={() => setDialogo({ tipo: 'registrar', servicio: s })}>Registrar</button>}
+                    <button type="button" aria-label={`Editar ${s.nombre}`} onClick={() => setDialogo({ tipo: 'editar', servicio: s })}>Editar</button>
+                  </div></td>}
+                </tr>
+              );
+            })}</tbody>
+          </table> : <p className={css.mensaje} role="status">Ningún servicio requiere atención ahora.</p>}
+        </>}
+
+        {puedeAplicarBase && <div className={css.inicial}>
+          <div><h3>{servicios.length ? 'Completar con el plan base' : 'Crea el plan de esta unidad'}</h3>
+            <p>{esEmpresa
+              ? 'El plan base programa revisiones de filtros, frenos, correas y otros servicios desde hoy y el kilometraje actual. Puedes ajustar cada intervalo.'
+              : 'El administrador de la línea puede configurar los servicios y su frecuencia.'}</p></div>
+          {esEmpresa && <button type="button" className={ui.btnPrimary} disabled={base.isPending} onClick={() => base.mutate()}>
+            {base.isPending ? 'Aplicando…' : 'Aplicar plan base'}
+          </button>}
+        </div>}
+        {base.isError && <p className={css.problema} role="alert">{mensajeError(base.error)}</p>}
+
+        {alertas.isError ? <div className={css.problema} role="alert">No se pudieron consultar los avisos de documentos y cauchos.
+          <button type="button" onClick={() => void alertas.refetch()}>Reintentar</button></div>
+          : alertas.data && (otrasAlertas.length > 0 ? <details className={css.alertas}>
+            <summary>Documentos y cauchos <span>{otrasAlertas.length} {otrasAlertas.length === 1 ? 'aviso' : 'avisos'}</span></summary>
+            <ul>{otrasAlertas.map((a, i) => <li key={i} data-tono={a.tono}><strong>{a.titulo}</strong><small>{a.nota}</small></li>)}</ul>
+          </details> : <p className={css.sinAlertas}>Documentos y cauchos <span>Sin avisos</span></p>)}
+
+        {esEmpresa && dialogo?.tipo === 'editar' && <EditorServicioPlan unidadId={unidadId} kilometraje={plan.kilometraje} servicio={dialogo.servicio} onCerrar={cerrar} />}
+        {esEmpresa && dialogo?.tipo === 'registrar' && <RegistroServicioPlan unidadId={unidadId} kilometraje={plan.kilometraje} servicio={dialogo.servicio} onCerrar={cerrar} />}
+      </>}
+    </section>
   );
 }

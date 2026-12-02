@@ -1,0 +1,78 @@
+.inicio { container: inicio-linea / inline-size; }
+.indicadores, .panel, .estado {
+  margin: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-18);
+  box-shadow: var(--shadow-card);
+}
+.indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.indicador {
+  min-width: 0;
+  padding: clamp(16px, 2.2cqi, 26px);
+  color: var(--navy);
+}
+.indicador + .indicador { border-inline-start: 1px solid var(--border); }
+.indicador dt { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; color: var(--text-muted); }
+.indicador dt svg { flex: none; color: var(--blue-700); }
+.indicador dd { margin: 8px 0 0; font-size: clamp(1.4rem, 2.6cqi, 2.1rem); line-height: 1.15; font-weight: 700; letter-spacing: -.04em; overflow-wrap: anywhere; }
+.indicador dd a { color: inherit; display: inline-flex; gap: 12px; align-items: baseline; }
+.indicador dd a span { font-size: 1.1rem; color: var(--blue-700); }
+.indicador dd a:hover { text-decoration: underline; }
+.indicador[data-pendiente] dd, .indicador[data-pendiente] dt svg { color: var(--warn-text); }
+.paneles { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(14rem, .85fr); align-items: start; gap: 18px; margin-top: 18px; }
+.panel { min-width: 0; }
+.panel:only-child { grid-column: 1 / -1; }
+.cabeceraPanel { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; border-bottom: 1px solid var(--border); padding: 14px clamp(14px, 2cqi, 24px); min-height: 63px; }
+.cabeceraPanel h2 { font-size: 1.15rem; color: var(--navy); letter-spacing: -.025em; }
+.cabeceraPanel a { display: inline-flex; align-items: center; gap: 6px; color: var(--blue-700); font-weight: 600; font-size: .9rem; min-height: 32px; }
+.cabeceraPanel a:hover { text-decoration: underline; }
+.tabla { width: 100%; text-align: left; border-spacing: 0; font-size: .9rem; }
+.tabla th, .tabla td { padding: 12px clamp(7px, 1cqi, 16px); }
+.tabla th { background: var(--surface-alt); font-size: .8rem; font-weight: 600; color: var(--text-muted); }
+.tabla tr > :first-child { padding-inline-start: clamp(14px, 2cqi, 24px); }
+.tabla tr > :last-child { padding-inline-end: clamp(14px, 2cqi, 24px); }
+.tabla tbody tr + tr td { border-top: 1px solid var(--divider); }
+.fecha time, .destino { font-weight: 700; color: var(--navy); }
+.fecha small, .liquidaciones small, .destino small { display: block; color: var(--text-muted); font-weight: 400; }
+.ocupacion { color: var(--text-muted); }
+.ocupacion progress { display: block; width: 66px; max-width: 100%; height: 5px; margin-top: 5px; appearance: none; background: var(--divider); border: none; border-radius: var(--r-pill); overflow: hidden; }
+.ocupacion progress::-webkit-progress-bar { background: var(--divider); }
+.ocupacion progress::-webkit-progress-value { background: var(--blue-600); }
+.ocupacion progress::-moz-progress-bar { background: var(--blue-600); }
+.liquidaciones { list-style: none; margin: 0; padding: 0 20px; }
+.liquidaciones li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 12px; }
+.liquidaciones li + li { border-top: 1px solid var(--divider); }
+.liquidaciones b { color: var(--navy); }
+.vacio { display: flex; align-items: center; gap: 12px; padding: 24px clamp(14px, 2cqi, 24px); color: var(--text-muted); }
+.vacio svg { flex: none; }
+.alDia { display: grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: var(--r-10); color: var(--ok-text); background: var(--ok-bg); }
+.estado { padding: 24px; }
+.estado p { margin-block: 6px 14px; }
+.actualizacion { padding: 12px 0; color: var(--warn-text); }
+.actualizacion button { font-weight: 600; text-decoration: underline; }
+@container inicio-linea (max-width: 59rem) {
+  .paneles { grid-template-columns: minmax(0, 1fr); }
+}
+@container inicio-linea (max-width: 44rem) {
+  .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .indicador:nth-child(odd) { border-inline-start: 0; }
+  .indicador:nth-child(n+3) { border-top: 1px solid var(--border); }
+}
+@container inicio-linea (max-width: 37rem) {
+  .tabla, .tabla tbody { display: block; }
+  .tabla thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tabla tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'destino hora' 'estado hora' 'unidad ocupacion'; gap: 4px 12px; padding: 14px; }
+  .tabla tbody tr + tr { border-top: 1px solid var(--divider); }
+  .tabla tbody tr td { padding: 0; border: none; overflow-wrap: anywhere; }
+  .tabla [data-etiqueta]::before { content: attr(data-etiqueta); display: block; font-size: .75rem; color: var(--text-muted); }
+  .tabla tbody .unidad, .tabla tbody .ocupacion { margin-top: .5rem; }
+  .fecha { grid-area: hora; text-align: end; }
+  .destino { grid-area: destino; }
+  .estadoSalida { grid-area: estado; }
+  .unidad { grid-area: unidad; }
+  .ocupacion { grid-area: ocupacion; }
+  .indicador dt { font-size: .82rem; }
+  .indicador { padding: 14px; }
+  .cabeceraPanel { min-height: 54px; }
+}

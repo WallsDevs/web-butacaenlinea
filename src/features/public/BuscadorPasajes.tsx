@@ -1,3 +1,4 @@
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { textoTarifa } from '../../lib/urbano';
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
@@ -58,7 +59,6 @@ function EstadoBusqueda({ modalidad, titulo, detalle, acciones, error, sinPasaje
 
 function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
   const activas = ruta.busetasEnCamino;
-  const extremos = [ruta.origen, ruta.destino].filter(Boolean).join(' → ');
   return (
     <li className={formulario.rutaUrbana}>
       <div className={formulario.identidadRuta}>
@@ -68,12 +68,11 @@ function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
           {ruta.linea && <p>{ruta.linea}</p>}
         </div>
       </div>
-      {(extremos || ruta.paradas > 0) && (
-        <div className={formulario.trayectoRuta}>
-          {extremos && <span>{extremos}</span>}
-          {ruta.paradas > 0 && <small>{ruta.paradas} {ruta.paradas === 1 ? 'parada' : 'paradas'}</small>}
-        </div>
-      )}
+      <div className={formulario.trayectoRuta}>
+        <PuntoSalida punto={ruta.puntoEmbarque ?? { tipo: 'parada', nombre: ruta.origen, lat: null, lng: null }} />
+        {ruta.destino && <span>Hasta {ruta.destino}</span>}
+        {ruta.paradas > 0 && <small>{ruta.paradas} {ruta.paradas === 1 ? 'parada' : 'paradas'}</small>}
+      </div>
       <div className={formulario.servicioRuta}>
         <span className={formulario.busetasActivas} data-activa={activas > 0}>
           {activas > 0 ? `${activas} ${activas === 1 ? 'buseta' : 'busetas'} en servicio` : 'Sin busetas en servicio'}

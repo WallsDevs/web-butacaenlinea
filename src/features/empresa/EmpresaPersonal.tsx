@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { DialogoGestion } from './DialogoGestion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useQuery as useQueryHistorial } from '@tanstack/react-query';
+import { IconoNav } from '../../app/iconos';
+import css from './GestionLinea.module.css';
 import {
   actualizarUsuarioEmpresa,
   getHistorialConductor,
@@ -37,7 +39,7 @@ export default function EmpresaPersonal() {
   });
   const [error, setError] = useState<string | null>(null);
 
-  const { data: usuarios, isLoading } = useQuery({ queryKey: ['empresa-usuarios'], queryFn: getUsuariosEmpresa });
+  const { data: usuarios, isLoading, isError, refetch } = useQuery({ queryKey: ['empresa-usuarios'], queryFn: getUsuariosEmpresa });
   const { data: taquillas } = useQuery({ queryKey: ['taquillas'], queryFn: getTaquillas });
 
   const abrirEdicion = (u: UsuarioEmpresa) => {
@@ -54,6 +56,8 @@ export default function EmpresaPersonal() {
   };
 
   const cerrarModal = () => {
+    setNuevaTaquilla(null);
+    setErrorTaquilla(null);
     setCreando(false);
     setEditando(null);
     setForm({ nombreCorto: '', username: '', password: '', rol: 'cajero', taquillaId: '', cedula: '' });
@@ -83,7 +87,7 @@ export default function EmpresaPersonal() {
             ? 'La clave del personal a bordo son exactamente 6 dígitos.'
             : code === 'password_corta'
               ? 'La contraseña debe tener al menos 6 caracteres.'
-              : 'No se pudo guardar los cambios.'
+              : 'No se pudieron guardar los cambios.'
       );
     },
   });
@@ -164,7 +168,7 @@ export default function EmpresaPersonal() {
     <div className={styles.contenido}>
       <EncabezadoPantalla
         titulo="Personal"
-        descripcion={isLoading ? 'Cargando…' : `${usuarios?.length ?? 0} personas con acceso: administradores, taquilla, conductores y colectores.`}
+        descripcion="Administra los accesos de tu equipo y consulta los viajes de cada conductor."
         acciones={
           <button className={ui.btnPrimary} style={{ fontSize: 14, padding: '12px 20px' }} onClick={() => setCreando(true)}>
             Agregar persona
@@ -172,77 +176,62 @@ export default function EmpresaPersonal() {
         }
       />
 
-      <div className={ui.card} style={{ overflow: 'hidden' }}>
-        <table className={styles.tabla}>
-          <thead>
-            <tr>
-              <th>Nombre</th>
-              <th>Usuario</th>
-              <th>Rol</th>
-              <th>Taquilla</th>
-              <th>Estado</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {(usuarios ?? []).map((u) => (
-              <tr key={u.id}>
-                <td style={{ fontWeight: 600 }}>{u.nombreCorto ?? '—'}</td>
-                <td style={{ color: 'var(--text-soft)' }}>{u.username}</td>
-                <td>{NOMBRE_ROL[u.rol ?? ''] ?? u.rolNombre ?? '—'}</td>
-                <td style={{ color: 'var(--text-soft)' }}>{u.taquilla ?? '—'}</td>
-                <td>
-                  {u.bloqueado ? (
-                    <StatusChip tono="bad" size="sm">Bloqueado</StatusChip>
-                  ) : (
-                    <StatusChip tono="ok" size="sm">Activo</StatusChip>
-                  )}
-                </td>
-                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  {u.rol === 'chofer' && (
-                    <button className={ui.btnGhost} style={{ fontSize: 13, marginRight: 12 }} onClick={() => setHistorialDe(u)}>
-                      Historial
-                    </button>
-                  )}
-                  <button className={ui.btnGhost} style={{ fontSize: 13, marginRight: 12 }} onClick={() => abrirEdicion(u)}>
-                    Editar
-                  </button>
-                  <button
-                    style={{ fontSize: 13, fontWeight: 600, color: u.bloqueado ? 'var(--ok-text)' : 'var(--bad-text)' }}
-                    onClick={() => bloquear.mutate({ id: u.id, bloqueado: !u.bloqueado })}
-                  >
-                    {u.bloqueado ? 'Reactivar' : 'Bloquear'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <section className={css.directorio} aria-labelledby="equipo-linea">
+        <div className={css.cabecera}>
+          <div className={css.grupoTitulo}>
+            <IconoNav id="clientes" size={21} /><h2 id="equipo-linea">Equipo de la línea</h2>
+            {usuarios && <span className={css.cantidad}>{usuarios.length}</span>}
+          </div>
+        </div>
+        {isLoading ? <p className={css.estado} role="status">Cargando personal…</p>
+          : isError ? <p className={css.estado} role="alert">No se pudo cargar el personal.<button onClick={() => void refetch()}>Reintentar</button></p>
+          : !usuarios?.length ? <p className={css.estado}>Aún no hay personal registrado en esta línea.</p>
+          : <table aria-labelledby="equipo-linea">
+              <thead><tr><th>Persona y usuario</th><th>Rol</th><th>Taquilla</th><th>Acceso</th><th>Acciones</th></tr></thead>
+              <tbody>
+                {usuarios.map(u => (
+                  <tr key={u.id}>
+                    <td><div className={css.persona}><strong>{u.nombreCorto || u.username}</strong>{u.nombreCorto && u.nombreCorto !== u.username && <small>{u.username}</small>}</div></td>
+                    <td data-label="Rol">{NOMBRE_ROL[u.rol ?? ''] ?? u.rolNombre ?? '—'}</td>
+                    <td data-label="Taquilla">{u.taquilla || '—'}</td>
+                    <td data-label="Acceso"><StatusChip tono={u.bloqueado ? 'bad' : 'ok'} size="sm">{u.bloqueado ? 'Bloqueado' : 'Activo'}</StatusChip></td>
+                    <td><div className={css.accionesFila}>
+                      {u.rol === 'chofer' && <button className={ui.btnGhost} onClick={() => setHistorialDe(u)}>Historial</button>}
+                      <button className={ui.btnGhost} onClick={() => abrirEdicion(u)}>Editar</button>
+                      <button className={u.bloqueado ? css.reactivar : css.bloquear} disabled={bloquear.isPending}
+                        onClick={() => bloquear.mutate({ id: u.id, bloqueado: !u.bloqueado })}>
+                        {u.bloqueado ? 'Reactivar' : 'Bloquear'}
+                      </button>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>}
+        {bloquear.isError && <p role="alert" className={css.aviso}>No se pudo cambiar el acceso de esta persona.</p>}
+      </section>
 
       {(creando || editando) && (
-        <div className={styles.velo}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 20, fontWeight: 700, marginBottom: 4 }}>
+        <DialogoGestion titulo="titulo-editor-personal" cerrar={cerrarModal}>
+            <h2 id="titulo-editor-personal">
               {editando ? `Editar a ${editando.nombreCorto ?? editando.username}` : 'Agregar persona'}
-            </h3>
+            </h2>
             <p style={{ fontSize: 13, color: 'var(--text-soft)', marginBottom: 16 }}>
               {editando
-                ? 'Cambia el rol, la taquilla o el nombre. Deja la clave en blanco para no cambiarla.'
+                ? 'Puedes actualizar el nombre, el rol o la taquilla. Completa la clave solo si quieres reemplazarla.'
                 : usaPin
-                  ? 'Conductor y colector trabajan en la app del teléfono: entran con su usuario y una clave de 6 dígitos que tú le asignas aquí.'
-                  : 'El usuario queda vinculado a tu empresa y entra con su clave en butacaenlinea.com. El rol Administrador tiene acceso completo al panel de tu empresa (igual que tú).'}
+                  ? 'El personal a bordo ingresa a la app con su usuario y una clave de 6 dígitos.'
+                  : 'El cajero vende en taquilla. El administrador tiene acceso a todo el panel de la línea.'}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className={ui.pillGroup} style={{ alignSelf: 'flex-start' }}>
+              <div className={css.opciones} role="group" aria-label="Rol del usuario">
                 {(['cajero', 'chofer', 'colector', 'empresa'] as const).map((r) => (
-                  <button key={r} className={`${ui.pill} ${form.rol === r ? ui.pillActive : ''}`} onClick={() => cambiarRol(r)}>
+                  <button key={r} aria-pressed={form.rol === r} className={`${ui.pill} ${form.rol === r ? ui.pillActive : ''}`} onClick={() => cambiarRol(r)}>
                     {NOMBRE_ROL[r]}
                   </button>
                 ))}
               </div>
               <Field label="Nombre (ej. M. Contreras)" value={form.nombreCorto} onChange={(e) => setForm({ ...form, nombreCorto: e.target.value })} />
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+              <div className={css.camposDialogo}>
                 <Field label="Usuario" value={form.username} disabled={Boolean(editando)} onChange={(e) => setForm({ ...form, username: e.target.value })} />
                 <Field
                   label={
@@ -269,15 +258,10 @@ export default function EmpresaPersonal() {
                   }
                 />
               </div>
-              {usaPin && (
-                <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: -4 }}>
-                  Con estos 6 dígitos entra a la app en su teléfono. Solo números.
-                </div>
-              )}
               {form.rol === 'cajero' && (
-                <label className={ui.field}>
-                  <span className={ui.fieldLabel}>Taquilla</span>
-                  <select
+                <div className={ui.field}>
+                  <label htmlFor="personal-taquilla" className={ui.fieldLabel}>Taquilla</label>
+                  <select id="personal-taquilla"
                     className={ui.fieldInput}
                     value={nuevaTaquilla ? '__nueva__' : form.taquillaId}
                     onChange={(e) => {
@@ -299,7 +283,7 @@ export default function EmpresaPersonal() {
                     <option value="__nueva__">+ Nueva taquilla…</option>
                   </select>
                   {nuevaTaquilla && (
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px auto', gap: 8, marginTop: 10, alignItems: 'end' }}>
+                    <div className={css.nuevaTaquilla}>
                       <Field
                         label="Nombre (ej. Taquilla Terminal Mérida)"
                         value={nuevaTaquilla.nombre}
@@ -325,7 +309,7 @@ export default function EmpresaPersonal() {
                       </span>
                     </div>
                   )}
-                </label>
+                </div>
               )}
               {form.rol === 'chofer' && (
                 <Field label="Cédula del conductor" value={form.cedula} onChange={(e) => setForm({ ...form, cedula: e.target.value })} />
@@ -351,8 +335,7 @@ export default function EmpresaPersonal() {
                 </button>
               </div>
             </div>
-          </div>
-        </div>
+        </DialogoGestion>
       )}
       {historialDe && <ModalHistorial usuario={historialDe} onCerrar={() => setHistorialDe(null)} />}
     </div>
@@ -369,7 +352,7 @@ const ESTADO_VIAJE: Record<string, { label: string; tono: 'ok' | 'warn' | 'bad' 
 
 /** Asignaciones del conductor: unidad fija + historial de viajes con su unidad. */
 function ModalHistorial({ usuario, onCerrar }: { usuario: UsuarioEmpresa; onCerrar: () => void }) {
-  const { data, isLoading } = useQueryHistorial({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['historial-conductor', usuario.id],
     queryFn: () => getHistorialConductor(usuario.id),
   });
@@ -379,10 +362,9 @@ function ModalHistorial({ usuario, onCerrar }: { usuario: UsuarioEmpresa; onCerr
     new Date(iso).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit', hour12: false });
 
   return (
-    <div className={styles.velo}>
-      <div className={styles.modal} style={{ maxWidth: 640 }} onClick={(e) => e.stopPropagation()}>
-        <h3 style={{ fontSize: 20, fontWeight: 700 }}>Asignaciones de {usuario.nombreCorto ?? usuario.username}</h3>
-        {isLoading || !data ? (
+    <DialogoGestion titulo="titulo-historial-personal" cerrar={onCerrar} className={css.historial}>
+        <h2 id="titulo-historial-personal">Asignaciones de {usuario.nombreCorto ?? usuario.username}</h2>
+        {isError ? <p role="alert" className={css.aviso}>No se pudieron cargar las asignaciones.</p> : isLoading || !data ? (
           <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando…</div>
         ) : (
           <>
@@ -418,7 +400,7 @@ function ModalHistorial({ usuario, onCerrar }: { usuario: UsuarioEmpresa; onCerr
             <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-faint)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
               Viajes ({data.viajes.length})
             </div>
-            <div style={{ maxHeight: 340, overflowY: 'auto' }}>
+            <div className={css.regionHistorial} tabIndex={0} role="region" aria-label="Historial de viajes">
               <table className={styles.tabla}>
                 <thead>
                   <tr>
@@ -464,7 +446,6 @@ function ModalHistorial({ usuario, onCerrar }: { usuario: UsuarioEmpresa; onCerr
             Cerrar
           </button>
         </div>
-      </div>
-    </div>
+    </DialogoGestion>
   );
 }

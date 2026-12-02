@@ -8,6 +8,9 @@ import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { StatusChip } from '../../components/ui/StatusChip';
 import ui from '../../components/ui/ui.module.css';
 import styles from '../flota/flota.module.css';
+import css from './FinanzasLinea.module.css';
+import { EstadoFinanzas } from './EstadoFinanzas';
+import { DialogoGestion } from './DialogoGestion';
 
 const fmt = (monto: number, moneda: string) =>
   moneda === 'USD'
@@ -28,7 +31,7 @@ export default function EmpresaBoletos() {
   const [motivo, setMotivo] = useState('');
   const [aviso, setAviso] = useState<string | null>(null);
 
-  const { data: boletos, isLoading } = useQuery({
+  const { data: boletos, isLoading, isError, refetch } = useQuery({
     queryKey: ['empresa-boletos', folio, fecha],
     queryFn: () => buscarBoletos({ folio: folio || undefined, fecha: folio ? undefined : fecha }),
   });
@@ -51,24 +54,22 @@ export default function EmpresaBoletos() {
   });
 
   return (
-    <div className={styles.contenido}>
+    <div className={`${styles.contenido} ${css.superficie}`}>
       <EncabezadoPantalla
         titulo="Boletos"
-        descripcion="Busca un boleto por folio o revisa los de un día. Anular libera el puesto; el registro queda auditado."
-        acciones={
-          <>
-            <div style={{ width: 200 }}>
-              <Field label="Buscar por folio" value={folio} onChange={(e) => setFolio(e.target.value)} placeholder="C02-000410" />
-            </div>
-            <div style={{ width: 170 }}>
-              <Field label="O por día" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} disabled={Boolean(folio)} />
-            </div>
-          </>
-        }
+        descripcion="Consulta los boletos por folio o fecha y gestiona las anulaciones."
       />
 
-      <div className={ui.card} style={{ overflow: 'hidden' }}>
-        <table className={styles.tabla}>
+      <section className={css.panel} aria-label="Consulta de boletos">
+        <div className={css.filtros}>
+          <Field label="Buscar por folio" value={folio} onChange={(e) => setFolio(e.target.value)} placeholder="Ej. C02-000410" />
+          <Field label="Fecha de venta" type="date" value={fecha} onChange={(e) => setFecha(e.target.value)} disabled={Boolean(folio)} />
+          {folio && <button className={css.enlace} onClick={() => setFolio('')}>Limpiar búsqueda</button>}
+        </div>
+        {isError ? <EstadoFinanzas icono="boletos" mensaje="No se pudieron cargar los boletos." reintentar={() => void refetch()} /> :
+          isLoading ? <EstadoFinanzas icono="boletos" mensaje="Buscando boletos…" /> :
+          !boletos?.length ? <EstadoFinanzas icono="boletos" mensaje={folio ? 'Sin coincidencias para ese folio' : 'Sin boletos para esta fecha'} detalle="Prueba con otro folio o cambia la fecha." /> :
+        <table className={`${css.tabla} ${css.fichas}`} aria-label="Boletos encontrados">
           <thead>
             <tr>
               <th>Folio</th>
@@ -77,38 +78,41 @@ export default function EmpresaBoletos() {
               <th>Canal</th>
               <th style={{ textAlign: 'right' }}>Cobrado</th>
               <th>Estado</th>
-              <th></th>
+              <th aria-label="Acciones"></th>
             </tr>
           </thead>
           <tbody>
             {(boletos ?? []).map((b) => (
               <tr key={b.documentId}>
-                <td style={{ fontWeight: 700 }}>{b.folio}</td>
-                <td>
+                <td data-label="Folio">{b.folio}</td>
+                <td data-label="Pasajero">
                   {b.pasajeroNombre}
-                  <span style={{ color: 'var(--text-faint)' }}> · {b.asientoId}</span>
+                  <small>Puesto {b.asientoId}</small>
                 </td>
-                <td style={{ color: 'var(--text-soft)', fontSize: 13 }}>
+                <td data-label="Salida">
                   {b.salida ? `${fechaCorta(b.salida.fechaHoraSalida)} ${hora(b.salida.fechaHoraSalida)} · ${b.salida.ruta?.destino ?? ''}` : '—'}
                 </td>
-                <td style={{ color: 'var(--text-soft)' }}>{b.canal === 'web' ? 'Web' : 'Taquilla'}</td>
-                <td style={{ textAlign: 'right', fontWeight: 700 }}>{fmt(b.montoCobrado, b.monedaPago)}</td>
-                <td>
+                <td data-label="Canal">{b.canal === 'web' ? 'Web' : 'Taquilla'}</td>
+                <td data-label="Cobrado" className={css.importe}><strong>{fmt(b.montoCobrado, b.monedaPago)}</strong></td>
+                <td data-label="Estado">
                   {b.estado === 'anulado' ? (
                     <StatusChip tono="bad" size="sm">Anulado</StatusChip>
                   ) : b.estado === 'abordado' ? (
                     <StatusChip tono="ok" size="sm">Abordado</StatusChip>
+                  ) : b.estado === 'no_show' ? (
+                    <StatusChip tono="neutral" size="sm">No se presentó</StatusChip>
                   ) : b.estadoPago === 'por_verificar' ? (
                     <StatusChip tono="warn" size="sm">Pago por verificar</StatusChip>
                   ) : (
                     <StatusChip tono="neutral" size="sm">Emitido</StatusChip>
                   )}
                 </td>
-                <td style={{ textAlign: 'right' }}>
+                <td>
                   {b.estado === 'emitido' && (
                     <button
-                      style={{ fontSize: 13, fontWeight: 600, color: 'var(--bad-text)' }}
-                      onClick={() => setAnulando(b.documentId)}
+                      className={css.anular}
+                      aria-label={`Anular boleto ${b.folio}`}
+                      onClick={() => { setMotivo(''); anular.reset(); setAnulando(b.documentId); }}
                     >
                       Anular
                     </button>
@@ -116,16 +120,9 @@ export default function EmpresaBoletos() {
                 </td>
               </tr>
             ))}
-            {!isLoading && !boletos?.length && (
-              <tr>
-                <td colSpan={7} style={{ textAlign: 'center', color: 'var(--text-soft)', padding: 28 }}>
-                  Sin boletos con ese criterio.
-                </td>
-              </tr>
-            )}
           </tbody>
-        </table>
-      </div>
+        </table>}
+      </section>
 
       {aviso && (
         <div role="status" className={ui.card} style={{ marginTop: 14, padding: '12px 16px', fontSize: 14, display: 'flex', gap: 12, alignItems: 'center' }}>
@@ -135,31 +132,29 @@ export default function EmpresaBoletos() {
       )}
 
       {anulando && (
-        <div className={styles.velo}>
-          <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: 20, fontWeight: 700 }}>Anular boleto</h3>
-            <p style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4 }}>
-              El puesto vuelve a estar disponible y la anulación queda auditada con tu usuario y la
-              hora. El registro original no se borra. Si el pasajero pagó con su saldo, recibe allí la devolución de inmediato.
-            </p>
-            <div style={{ marginTop: 14 }}>
-              <Field label="Motivo de la anulación" value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
-            </div>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
-              <button className={ui.btnSecondary} onClick={() => setAnulando(null)}>
-                Cancelar
-              </button>
-              <button
-                className={ui.btnPrimary}
-                style={{ background: 'var(--bad-border)' }}
-                disabled={motivo.trim().length < 4 || anular.isPending}
-                onClick={() => anular.mutate(anulando)}
-              >
-                {anular.isPending ? 'Anulando…' : 'Anular boleto'}
-              </button>
-            </div>
+        <DialogoGestion titulo="anular-titulo" cerrar={() => { if (!anular.isPending) setAnulando(null); }}>
+          <h2 id="anular-titulo">Anular boleto {boletos?.find((b) => b.documentId === anulando)?.folio}</h2>
+          <p style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4 }}>
+            Se liberará el puesto y se registrará la anulación con tu usuario. Si el pasajero pagó con su saldo, recibirá allí la devolución.
+          </p>
+          <div style={{ marginTop: 14 }}>
+            <Field label="Motivo de la anulación" value={motivo} onChange={(e) => setMotivo(e.target.value)} autoFocus />
           </div>
-        </div>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
+            <button className={ui.btnSecondary} disabled={anular.isPending} onClick={() => setAnulando(null)}>
+              Cancelar
+            </button>
+            <button
+              className={ui.btnPrimary}
+              style={{ background: 'var(--bad-text)' }}
+              disabled={motivo.trim().length < 4 || anular.isPending}
+              onClick={() => anular.mutate(anulando)}
+            >
+              {anular.isPending ? 'Anulando…' : 'Anular boleto'}
+            </button>
+          </div>
+          {anular.isError && <p role="alert" style={{ color: 'var(--bad-text)', marginTop: 12 }}>No se pudo anular el boleto. Revisa su estado e intenta de nuevo.</p>}
+        </DialogoGestion>
       )}
     </div>
   );

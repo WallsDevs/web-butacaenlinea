@@ -11,7 +11,8 @@ export const MESES_LARGO = [
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** "20:30" */
-export function hora(isoDate: string): string {
+export function hora(isoDate: string | null): string {
+  if (isoDate === null) return '—';
   const d = new Date(isoDate);
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }

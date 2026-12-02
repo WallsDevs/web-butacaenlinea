@@ -18,12 +18,14 @@ import type {
   MetodoPago,
   OrdenMantenimientoDto,
   PasajeroEmision,
+  PuntoEmbarqueDto,
   RespuestaValidacion,
   ReservaCreada,
   ResultadoEmision,
   ResumenMantenimiento,
   SalidaDto,
   TasasVigentes,
+  TipoSalida,
   TipoViaje,
   TurnoDto,
   UnidadDto,
@@ -41,7 +43,7 @@ export const getLineas = () =>
 export const getSalidas = (params?: {
   origen?: string;
   destino?: string;
-  tipoViaje?: TipoViaje;
+  tipoViaje?: TipoSalida;
   desde?: string;
   hasta?: string;
   lineaSlug?: string;
@@ -112,7 +114,11 @@ export interface BoletoRecuperado {
   estado: string;
   estadoPago: string;
   pasajeroNombre: string;
-  salida?: { fechaHoraSalida?: string; ruta?: { origen?: string; destino?: string; tipoViaje: TipoViaje }; linea?: { nombre?: string } } | null;
+  salida?: {
+    fechaHoraSalida?: string;
+    ruta?: { origen?: string; destino?: string; tipoViaje: TipoViaje; puntoEmbarque?: PuntoEmbarqueDto } | null;
+    linea?: { nombre?: string };
+  } | null;
 }
 export const recuperarBoletos = (datos: { referencia: string; banco: string; telefono: string; documento: string }) =>
   api<BoletoRecuperado[]>('/api/boletos/recuperar', { method: 'POST', body: datos, auth: false });
@@ -312,6 +318,10 @@ export interface DashboardEmpresa {
   proximasSalidas: {
     documentId: string;
     fechaHoraSalida: string;
+    tipoViaje?: TipoSalida;
+    nombreRuta?: string | null;
+    sinPasajeros?: boolean;
+    cobroABordo?: boolean;
     destino?: string;
     unidad?: string;
     rampa?: string;
@@ -384,18 +394,26 @@ export const programarSalida = (datos: {
   choferId?: string;
   fechaHoraSalida: string;
   rampa?: string;
+  rampaId?: number | null;
   /** Regreso vacío u otro viaje sin pasajeros: no sale a la venta. */
   sinPasajeros?: boolean;
 }) => api<{ documentId: string }>('/api/empresa/salidas', { method: 'POST', body: datos });
 
+export type SalidaParaSerie = ({ rutaId: string; rutaUrbanaId?: never } | { rutaUrbanaId: string; rutaId?: never }) &
+  { fechaHoraSalida: string; sinPasajeros?: boolean; rampaId?: number | null };
+
 /** Varias salidas de una vez (todo o nada); el bus y el conductor valen para todas. */
 export const programarSerie = (datos: {
-  salidas: { rutaId: string; fechaHoraSalida: string; sinPasajeros?: boolean }[];
+  salidas: SalidaParaSerie[];
   unidadId?: string;
   choferId?: string;
   rampa?: string;
+  rampaId?: number | null;
   sinPasajeros?: boolean;
 }) => api<{ serieId: string; creadas: number; documentIds: string[] }>('/api/empresa/salidas/serie', { method: 'POST', body: datos });
+
+export const actualizarRampaSalida = (documentId: string, rampaId: number | null) =>
+  api<SalidaDto>(`/api/salidas/${documentId}`, { method: 'PUT', body: { data: { rampaId } } });
 
 /** El mismo bus o conductor a varias salidas: las que no se pueden vuelven con el motivo, las demás quedan. */
 export const reasignarVarias = (documentIds: string[], cambios: { unidadId?: string | null; choferId?: string | null }) =>
@@ -542,17 +560,27 @@ export const getTrayectosPasajes = (tipoViaje?: TipoViaje) => {
   return api<{ origen: string | null; destino: string | null }[]>(`/api/rutas?${q}`);
 };
 
-export const getRutas = (lineaSlug?: string, tipoViaje?: TipoViaje) => {
+export const getRutas = (lineaSlug?: string, tipoViaje?: TipoViaje, pagina = 1) => {
   const q = new URLSearchParams({
     'populate[tarifas]': 'true',
     'populate[paradas]': 'true',
     sort: 'codigo',
     'pagination[pageSize]': '100',
   });
+  if (pagina > 1) q.set('pagination[page]', String(pagina));
   if (lineaSlug) q.set('filters[linea][slug][$eq]', lineaSlug);
   if (tipoViaje) q.set('filters[tipoViaje][$eq]', tipoViaje);
   return api<import('./types').RutaDto[]>(`/api/rutas?${q}`);
 };
+async function catalogoDeRutas<T>(leerPagina: (pagina: number) => Promise<T[]>): Promise<T[]> {
+  const rutas: T[] = [];
+  for (let pagina = 1; ; pagina++) {
+    const filas = await leerPagina(pagina);
+    rutas.push(...filas);
+    if (filas.length < 100) return rutas;
+  }
+}
+export const getRutasDeLinea = (slug?: string) => catalogoDeRutas(pagina => getRutas(slug, undefined, pagina));
 export const guardarRuta = (documentId: string | null, data: Record<string, unknown>) =>
   documentId
     ? api<import('./types').RutaDto>(`/api/rutas/${documentId}`, { method: 'PUT', body: { data } })
@@ -1044,6 +1072,7 @@ export async function getUnidadesColector(lineaSlug: string, signal?: AbortSigna
 export const getCobrosUrbanos = (unidad: string) =>
   api<CobrosUrbanos>(`/api/urbano/cobros?unidad=${unidad}`);
 export interface MapaRutaUrbana extends TarifaUrbana {
+  puntoEmbarque?: PuntoEmbarqueDto;
   nombre: string;
   linea: string;
   tarifaBs: number;
@@ -1056,6 +1085,7 @@ export interface MapaRutaUrbana extends TarifaUrbana {
 }
 /** Ruta urbana en el listado público: lo que ve quien espera en la parada. */
 export interface RutaUrbanaPublica extends TarifaUrbana {
+  puntoEmbarque?: PuntoEmbarqueDto;
   documentId: string;
   nombre: string;
   linea: string | null;
@@ -1103,6 +1133,7 @@ export const getMapaRutaUrbana = (rutaId: string) =>
 // Rutas urbanas (empresa)
 /** Parada de una ruta urbana: la primera es el origen y la última el destino. */
 export interface ParadaUrbana {
+  lugarId?: number | null;
   nombre: string;
   orden: number;
   lat: number;
@@ -1130,6 +1161,8 @@ export interface TramoTrazado {
   puntos: [number, number][];
 }
 export interface RutaUrbanaDto extends TarifaUrbana {
+  puntoEmbarque?: PuntoEmbarqueDto;
+  id: number;
   documentId: string;
   nombre: string;
   tarifaBs: number;
@@ -1150,10 +1183,9 @@ export interface RutaUrbanaDto extends TarifaUrbana {
 export const getEtiquetasRutas = () => api<string[]>('/api/empresa/etiquetas-rutas');
 export const guardarEtiquetaRuta = (texto: string) => api<string[]>('/api/empresa/etiquetas-rutas', { method: 'POST', body: { texto } });
 export const borrarEtiquetaRuta = (texto: string) => api<string[]>(`/api/empresa/etiquetas-rutas/${encodeURIComponent(texto)}`, { method: 'DELETE' });
-export const getRutasUrbanas = () =>
-  api<RutaUrbanaDto[]>(
-    '/api/rutas-urbanas?populate[paradas]=true&sort=nombre&pagination[pageSize]=100'
-  );
+export const getRutasUrbanas = () => catalogoDeRutas(pagina =>
+  api<RutaUrbanaDto[]>(`/api/rutas-urbanas?populate[paradas]=true&sort=nombre&pagination[pageSize]=100&pagination[page]=${pagina}`)
+);
 export const guardarRutaUrbana = (documentId: string | null, data: Record<string, unknown>) =>
   documentId
     ? api<RutaUrbanaDto>(`/api/rutas-urbanas/${documentId}`, { method: 'PUT', body: { data } })

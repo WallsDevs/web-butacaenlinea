@@ -5,6 +5,7 @@ import { getMisBoletos } from '../../lib/api/endpoints';
 import { NOMBRE_TIPO_VIAJE, type BoletoMio } from '../../lib/api/types';
 import { hora, fechaConAnio } from '../../lib/time';
 import { StatusChip } from '../../components/ui/StatusChip';
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import { PaginaPasajero } from './CuentaLayout';
 import styles from './MisBoletos.module.css';
 
@@ -30,6 +31,7 @@ function Boleto({ b }: { b: BoletoMio }) {
           {recorrido || b.folio}
         </Link>
         <small>{[b.linea?.nombre, ruta && NOMBRE_TIPO_VIAJE[ruta.tipoViaje]].filter(Boolean).join(' · ')}</small>
+        {ruta?.puntoEmbarque && <small><PuntoSalida punto={ruta.puntoEmbarque} /></small>}
       </th>
       <td className={styles.fecha}>
         {salida ? <><time dateTime={salida.fechaHoraSalida}>{fechaConAnio(salida.fechaHoraSalida)}</time>

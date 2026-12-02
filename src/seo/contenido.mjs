@@ -84,6 +84,30 @@ const precioMinimo = (s) => {
 /** Una salida extraurbana puede ofrecer puestos prepagados si la línea publicó sus precios. */
 export const soloPagoABordo = (s) => s.ruta?.tipoViaje === 'extraurbano' && precioMinimo(s) == null;
 
+/** En un mismo trayecto, distintas líneas pueden salir de puntos diferentes. */
+export function agruparRutasPorTrayecto(rutas) {
+  const pares = new Map();
+  for (const r of rutas ?? []) {
+    if (!r.origen || !r.destino) continue;
+    const k = `${r.origen}→${r.destino}`;
+    const precios = (r.tarifas ?? []).map(t => Number(t.precioUsd)).filter(n => n > 0);
+    const precio = precios.length ? Math.min(...precios) : null;
+    const desde = r.puntoEmbarque ? r.puntoEmbarque.nombre : r.origenLugar?.nombre ?? null;
+    const hasta = r.destinoLugar?.nombre ?? null;
+    const par = pares.get(k);
+    if (!par) {
+      pares.set(k, { origen: r.origen, destino: r.destino, precio, duracionMin: r.duracionMin || null,
+        distanciaKm: r.distanciaKm || null, terminalSalida: desde, terminalLlegada: hasta, cambio: r.updatedAt ?? null });
+      continue;
+    }
+    if (precio != null && (par.precio == null || precio < par.precio)) par.precio = precio;
+    if (desde !== par.terminalSalida) par.terminalSalida = null;
+    if (hasta !== par.terminalLlegada) par.terminalLlegada = null;
+    if (r.updatedAt && (!par.cambio || r.updatedAt > par.cambio)) par.cambio = r.updatedAt;
+  }
+  return [...pares.values()];
+}
+
 /**
  * Las próximas salidas de un par, como filas de la tabla de horarios. Recibe
  * salidas del API público (fechaHoraSalida, fechaHoraLlegada, preciosUsd, linea).
@@ -96,6 +120,7 @@ export function filasSalidas(salidas, tasaBcv) {
       const desde = precioMinimo(s);
       return {
         id: s.documentId,
+        ruta: s.ruta ?? null,
         pagoABordo: soloPagoABordo(s),
         salida: s.fechaHoraSalida,
         llegada: s.fechaHoraLlegada ?? null,
@@ -188,7 +213,7 @@ export function textosPar(origen, destino, { precioDesde, duracionMin, distancia
     ),
     h1: `Pasajes en bus de ${origen} a ${destino}`,
     respuesta: respuesta || null,
-    intro: `Compra tu pasaje de bus (autobús) de ${origen} a ${destino} en línea.${horario ? ` ${cerrar(`Hay salidas ${horario}${terminalSalida ? ` desde ${terminalSalida}` : ''}`)}` : ''}${resumen?.lineaBarata ? ` La opción más económica hoy es ${resumen.lineaBarata.nombre}, desde ${dolares(resumen.lineaBarata.desdeUsd)}.` : ''} Compara las salidas de todas las líneas, escoge tu puesto en el mapa del bus y paga desde el teléfono, sin hacer cola en el terminal.`,
+    intro: `Compra tu pasaje de bus (autobús) de ${origen} a ${destino} en línea.${horario ? ` ${cerrar(`Hay salidas ${horario}${terminalSalida ? ` desde ${terminalSalida}` : ''}`)}` : ''}${resumen?.lineaBarata ? ` La opción más económica hoy es ${resumen.lineaBarata.nombre}, desde ${dolares(resumen.lineaBarata.desdeUsd)}.` : ''} Consulta el punto de embarque y compara los horarios y las tarifas de las líneas.`,
     datos: [
       precio && { k: 'Precio desde', v: precioBs ? `${precio} · ${precioBs}` : precio },
       frecuencia && { k: 'Próximos 7 días', v: frecuencia.replace(' en los próximos 7 días', '') },
@@ -203,7 +228,7 @@ export function textosPar(origen, destino, { precioDesde, duracionMin, distancia
       { p: `¿Cuánto cuesta el pasaje de bus de ${origen} a ${destino}?`, r: precio ? `El pasaje de ${origen} a ${destino} cuesta desde ${precio}${precioBs ? ` (${precioBs} a la tasa BCV de hoy)` : ''}. El precio de cada salida depende de la línea y del tipo de puesto (normal, semicama o VIP).` : `El precio depende de la línea y del tipo de puesto. Lo ves en cada salida antes de pagar.` },
       { p: `¿A qué hora sale el autobús de ${origen} a ${destino}?`, r: horario ? `Las próximas salidas son ${horario}${frecuencia ? `, con ${frecuencia}` : ''}. Los horarios exactos de cada día están en la tabla de salidas.` : `Las líneas publican sus salidas con anticipación; apenas haya una la verás aquí con su hora.` },
       { p: `¿Cuánto dura el viaje de ${origen} a ${destino}?`, r: dur ? `El viaje dura unas ${dur}${distanciaKm ? `, son ${distanciaKm} km` : ''}. La hora de llegada de cada salida aparece al abrirla.` : 'La hora de llegada de cada salida aparece al abrirla.' },
-      ...(terminalSalida ? [{ p: `¿Desde dónde sale el autobús de ${origen} a ${destino}?`, r: `Sale desde ${terminalSalida}${terminalLlegada ? ` y llega a ${terminalLlegada}` : ''}. Llega 30 minutos antes con tu boleto en el teléfono.` }] : []),
+      ...(terminalSalida ? [{ p: `¿Desde dónde sale el autobús de ${origen} a ${destino}?`, r: `Sale desde ${terminalSalida}${terminalLlegada ? ` y llega a ${terminalLlegada}` : ''}.` }] : []),
       { p: `¿Qué líneas viajan de ${origen} a ${destino}?`, r: todas.length ? `${todas.join(', ')}.` : 'Las líneas afiliadas publican sus salidas con anticipación; las verás aquí apenas estén.' },
       ...PREGUNTAS_COMPRA,
     ],
@@ -396,6 +421,23 @@ export const textosIndice = () => ({
   intro: `Escoge tu ciudad para ver las salidas de autobús, horarios y precios de todas las líneas afiliadas a ${MARCA}. Compras en línea, escoges tu puesto y abordas con el boleto en el teléfono.`,
 });
 
+function lugaresDelViaje(ruta) {
+  if (!ruta) return {};
+  const salida = ruta.puntoEmbarque ?? ruta.origenLugar;
+  const llegada = ruta.destinoLugar;
+  const tipo = ruta.tipoViaje && ruta.tipoViaje !== 'nacional' ? 'BusStop' : 'BusStation';
+  const lugar = (punto) => {
+    if (!punto) return null;
+    const geo = Number.isFinite(punto.lat) && Number.isFinite(punto.lng)
+      ? { '@type': 'GeoCoordinates', latitude: punto.lat, longitude: punto.lng } : null;
+    if (!punto.nombre && !geo) return null;
+    return { '@type': tipo, ...(punto.nombre && { name: punto.nombre }), ...(geo && { geo }) };
+  };
+  const partida = lugar(salida);
+  const destino = lugar(llegada);
+  return { ...(partida && { departureBusStop: partida }), ...(destino && { arrivalBusStop: destino }) };
+}
+
 /** Datos estructurados: migas de pan y preguntas frecuentes (Google las muestra en los resultados). */
 export function datosEstructurados(ruta, migas, preguntas, viajes = []) {
   const url = `${DOMINIO}${ruta}`;
@@ -422,8 +464,7 @@ export function datosEstructurados(ruta, migas, preguntas, viajes = []) {
       name: `${v.origen} a ${v.destino}`,
       departureTime: v.salida,
       ...(v.llegada ? { arrivalTime: v.llegada } : {}),
-      departureBusStop: { '@type': 'BusStation', name: v.terminalSalida ?? v.origen },
-      arrivalBusStop: { '@type': 'BusStation', name: v.terminalLlegada ?? v.destino },
+      ...lugaresDelViaje(v.ruta),
       ...(v.linea ? { provider: { '@type': 'Organization', name: v.linea } } : {}),
       ...(v.desdeUsd != null ? { offers: { '@type': 'Offer', price: v.desdeUsd, priceCurrency: 'USD', url, availability: 'https://schema.org/InStock' } } : {}),
     })),

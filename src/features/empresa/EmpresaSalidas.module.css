@@ -1,12 +1,5 @@
 /* Agenda de salidas: un día tras otro; lo que falta (bus, conductor) resalta */
 
-.barra {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 18px;
-}
 .segmento {
   display: inline-flex;
   padding: 3px;
@@ -27,31 +20,6 @@
 .segmento .segActivo { background: var(--surface); color: var(--blue-700); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border); }
 .segmento button:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 1px; }
 
-.pendientes { display: inline-flex; gap: 6px; }
-.pendientes button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-soft);
-  cursor: pointer;
-}
-.pendientes b {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--warn-bg, #FEF3C7);
-  color: var(--warn-text, #92400E);
-  font-size: 12px;
-  text-align: center;
-}
-.pendientes .pendActivo { border-color: var(--warn-text, #92400E); color: var(--warn-text, #92400E); background: var(--warn-bg, #FEF3C7); }
-
 .check { display: inline-flex; align-items: flex-start; gap: 8px; font-size: 13px; color: var(--text-soft); cursor: pointer; }
 .check input { margin-top: 2px; }
 .check small { display: block; font-size: 12px; color: var(--text-faint); }
@@ -70,55 +38,43 @@
   line-height: 1.45;
 }
 .mensaje button { margin-left: auto; color: inherit; cursor: pointer; }
-.vacio {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-  padding: 48px 20px;
-  border: 1px dashed var(--border);
-  border-radius: 18px;
-  color: var(--text-soft);
-  font-size: 14px;
-}
 .nota { font-size: 12px; color: var(--text-soft); line-height: 1.45; }
 
 /* ── Un día ──────────────────────────────────────────────────────── */
-.dia { margin-bottom: 22px; }
+.dia { margin: 0; }
 .diaCabecera {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  padding: 8px 2px;
-  background: var(--bg, #F5F7FB);
+  display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .65rem;
+  padding: .7rem var(--margen-panel); background: var(--tint-50);
+  border-block: 1px solid var(--border);
 }
-.diaNombre { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
-.diaFecha { font-size: 13px; color: var(--text-faint); }
-.diaCuenta { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.08em; }
-.filas { display: flex; flex-direction: column; gap: 8px; }
-
-/* ── Una salida ──────────────────────────────────────────────────── */
+.diaNombre { color: var(--navy); font-size: 1rem; font-weight: 750; letter-spacing: -.02em; }
+.diaFecha, .diaCuenta { color: var(--text-soft); font-size: .82rem; }
+.diaCuenta { font-variant-numeric: tabular-nums; }
+.filas { display: flex; flex-direction: column; }
 .salida {
   display: grid;
-  grid-template-columns: 22px 78px minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 110px 104px 196px;
+  grid-template-columns: 1.25rem 4rem minmax(7rem, 1.4fr) minmax(5rem, .95fr) minmax(6rem, 1fr) minmax(4.5rem, .7fr) auto 4.5rem;
+  grid-template-areas: 'marca hora ruta bus chofer ocup estado acciones';
   align-items: center;
-  gap: 14px;
-  padding: 12px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  gap: clamp(.375rem, 1.05cqi, 1rem);
+  padding: .85rem var(--margen-panel);
 }
-.salidaApagada { opacity: 0.62; }
-.salidaMarcada { border-color: var(--blue-600, #2563EB); box-shadow: 0 0 0 1px var(--blue-600, #2563EB); background: color-mix(in srgb, var(--tint-50) 60%, var(--surface)); }
+.salida + .salida { border-top: 1px solid var(--border); }
+.salidaMarcada { background: var(--tint-50); box-shadow: inset 3px 0 var(--blue-600); }
+.marca { grid-area: marca; }
+.horaCol { grid-area: hora; }
+.rutaCol { grid-area: ruta; }
+.salida > .asig:nth-of-type(1) { grid-area: bus; }
+.salida > .asig:nth-of-type(2) { grid-area: chofer; }
+.ocupacion { grid-area: ocup; }
+.estadoCol { grid-area: estado; }
+.acciones { grid-area: acciones; }
 .marca { display: grid; place-items: center; cursor: pointer; }
 .marca input { width: 17px; height: 17px; cursor: pointer; accent-color: var(--blue-600, #2563EB); }
 .marca input:disabled { cursor: default; opacity: 0.3; }
 
-.diaAcciones { display: inline-flex; gap: 12px; margin-left: 14px; }
-.diaAcciones button { font-size: 12px; font-weight: 700; color: var(--blue-600); cursor: pointer; background: none; border: 0; padding: 0; }
+.diaAcciones { display: inline-flex; flex-wrap: wrap; gap: .25rem .75rem; margin-inline-start: auto; }
+.diaAcciones button { font-size: 12px; font-weight: 700; color: var(--blue-600); cursor: pointer; background: none; border: 0; padding: .4rem 0; }
 
 /* La barra de las marcadas: abajo, siempre a mano */
 .barraMarcadas {
@@ -158,10 +114,13 @@
 .horaSale { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .horaLlega { font-size: 11px; color: var(--text-faint); }
 .rutaCol { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.rutaNombre { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rutaNombre { font-size: .95rem; line-height: 1.35; font-weight: 700; color: var(--navy); overflow-wrap: anywhere; }
+.chips:empty { display: none; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .chipSerie, .chipSuave { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
 .chipSerie { background: var(--tint-50); color: var(--blue-700); }
+.rampa { min-height: 30px; padding: 3px 9px; border: 1px solid var(--border-input); border-radius: 8px; color: var(--blue-700); background: var(--surface); font-size: 12px; font-weight: 650; cursor: pointer; }
+.rampa:hover { background: var(--tint-50); }
 .chipSuave { background: var(--pill-bg, #EEF2F9); color: var(--text-soft); }
 
 /* Bus y conductor: botones que se ven como dato; si falta, resaltan */
@@ -180,14 +139,14 @@
 }
 .asig:hover:not(:disabled) { border-color: var(--border); background: var(--tint-50); }
 .asig:disabled { cursor: default; }
-.asigRotulo { font-size: 10px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-faint); }
-.asigValor { font-size: 13px; font-weight: 600; color: var(--text); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.asigRotulo { font-size: .75rem; font-weight: 650; color: var(--text-soft); }
+.asigValor { font-size: 13px; font-weight: 600; color: var(--text); max-width: 100%; overflow-wrap: anywhere; }
 .falta { border-style: dashed; border-color: var(--warn-text, #B45309); background: var(--warn-bg, #FFFBEB); }
 .falta .asigValor { color: var(--warn-text, #92400E); }
 .faltaUrgente { border: 1.5px solid var(--bad-text, #B91C1C); background: var(--bad-bg, #FEF2F2); }
 .faltaUrgente .asigValor { color: var(--bad-text, #B91C1C); font-weight: 700; }
 
-.ocupacion { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; margin: -6px -8px; border-radius: 10px; background: transparent; border: 1px solid transparent; text-align: left; cursor: pointer; }
+.ocupacion { display: flex; min-width: 0; flex-direction: column; gap: 3px; padding: 6px 8px; border-radius: 10px; background: transparent; border: 1px solid transparent; text-align: left; cursor: pointer; }
 .ocupacion:hover { border-color: var(--border); background: var(--tint-50); }
 .comprando { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; color: var(--ok-text, #047857); }
 .comprando i, .pulso, .enVivo i { width: 7px; height: 7px; border-radius: 50%; background: #10B981; box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); animation: latido 1.6s infinite; flex: none; }
@@ -198,7 +157,8 @@
 .ocupBarra { height: 5px; border-radius: 999px; background: var(--pill-bg, #EEF2F9); overflow: hidden; }
 .ocupBarra i { display: block; height: 100%; border-radius: 999px; background: var(--blue-600, #2563EB); }
 .estadoCol { display: flex; }
-.acciones { display: flex; gap: 12px; justify-content: flex-end; white-space: nowrap; }
+.acciones { display: flex; gap: 12px; justify-content: flex-end; }
+.acciones button { min-height: 2.5rem; }
 .enlace, .enlacePeligro { font-size: 13px; font-weight: 700; cursor: pointer; background: none; border: 0; padding: 0; }
 .enlace { color: var(--blue-600); }
 .enlacePeligro { color: var(--bad-text); }
@@ -225,6 +185,39 @@
   overflow: hidden;
 }
 .modalChico { width: min(520px, 100%); }
+.programador[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(45rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 0;
+  overflow: hidden;
+}
+.programador .modalCuerpo { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.programador :is(.modalCabecera, .modalPie) { flex: none; }
+.programador .segmento { flex-wrap: wrap; }
+.programador .segmento button { flex: 1 1 auto; white-space: normal; overflow-wrap: anywhere; }
+.programador select { max-width: 100%; min-width: 0; }
+.programador :is(button, select, input):focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+.tiposSalida { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 100%), 1fr)); gap: .375rem; }
+.tiposSalida button {
+  display: flex; justify-content: center; align-items: center; gap: .45rem;
+  min-height: 2.8rem; padding: .45rem; border: 1px solid var(--border-input);
+  border-radius: .7rem; background: var(--surface); color: var(--text-soft); font-weight: 650;
+}
+.tiposSalida button[aria-pressed="true"] { color: var(--blue-700); border-color: var(--blue-600); background: var(--tint-50); }
+.tiposSalida svg { width: 1.2rem; height: 1.2rem; flex: none; }
+.encabezadoRuta { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.encabezadoRuta button { min-height: 2.5rem; }
+.sinRutas { padding: .875rem 1rem; border: 1px dashed var(--border-input); border-radius: .7rem; color: var(--text-soft); }
+.cobroABordo { grid-area: ocup; display: grid; align-content: center; gap: 2px; padding: 6px 8px; }
+@media (max-width: 32rem) {
+  .tiposSalida { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiposSalida button { gap: .35rem; font-size: .85rem; }
+  .programador :is(.modalCabecera, .modalCuerpo, .modalPie) { padding-inline: 1rem; }
+  .programador .semana { gap: .2rem; }
+  .programador .semana button { flex: 1; min-width: 0; width: auto; }
+}
 .modalCabecera { display: flex; align-items: flex-start; gap: 12px; padding: 18px 22px 12px; }
 .modalTitulo { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; }
 .cerrar {
@@ -297,28 +290,31 @@
 .vista .vistaRegreso { background: var(--tint-50); color: var(--blue-700); }
 .vista .vistaMas { background: transparent; color: var(--text-faint); }
 
-@media (max-width: 1100px) {
+@container programacion (max-width: 54rem) {
   .salida {
-    grid-template-columns: 22px 70px minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-areas: 'marca hora ruta ruta' 'marca bus bus chofer' 'marca ocup estado acciones';
+    grid-template-columns: 1.25rem 4rem minmax(0, 1fr) minmax(0, 1fr) minmax(5rem, auto);
+    grid-template-areas: 'marca hora ruta ruta estado' '. . bus chofer ocup' '. . . . acciones';
+    gap: .4rem .65rem;
   }
-  .marca { grid-area: marca; }
-  .horaCol { grid-area: hora; }
-  .rutaCol { grid-area: ruta; }
-  .salida > .asig:nth-of-type(1) { grid-area: bus; }
-  .salida > .asig:nth-of-type(2) { grid-area: chofer; }
-  .ocupacion { grid-area: ocup; }
-  .estadoCol { grid-area: estado; }
-  .acciones { grid-area: acciones; }
+  .acciones:empty { display: none; }
+}
+@container programacion (max-width: 36rem) {
+  .salida {
+    grid-template-columns: 1.25rem minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'marca hora estado' '. ruta ruta' '. bus chofer' '. ocup acciones';
+    gap: .55rem .45rem;
+  }
+  .estadoCol { justify-self: end; }
+  .diaAcciones { flex-basis: 100%; }
+  .asig { padding: .375rem .5rem; }
 }
 @media (max-width: 640px) {
   .dosColumnas { grid-template-columns: 1fr; }
-  .modalPie { flex-wrap: wrap; }
+  .modalPie, .barraMarcadas { flex-wrap: wrap; }
   .resumen { flex-basis: 100%; }
   .modalPie > button { flex: 1; }
-  .salida { grid-template-columns: 22px 1fr 1fr; grid-template-areas: 'marca hora estado' 'marca ruta ruta' 'marca bus chofer' 'marca ocup acciones'; }
-  .diaAcciones { margin-left: 0; }
-  .diaCabecera { flex-wrap: wrap; }
+  .barraMarcadas { width: 100%; gap: 6px 10px; }
+  .barraMarcadas > span { flex-basis: 100%; }
 }
 
 /* Buses para una salida: dónde estará cada uno; los que pueden, primero */
@@ -394,3 +390,19 @@
 .lVendido { background: var(--navy, #0B2A6B); }
 .lApartado { background: #10B981; }
 .lLibre { background: var(--seat-free-bg, #E7F7EE); border: 1px solid var(--seat-free-border, #A6DCBE); }
+
+.puntoEmbarque {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .65rem;
+  padding: .7rem .85rem;
+  border-radius: var(--r-11);
+  color: var(--navy);
+  background: var(--tint-50);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.puntoEmbarque > svg { color: var(--blue-600); flex: none; }
+.puntoEmbarque > span { flex: 1 1 12rem; }
+.origenSalida { color: var(--text-soft); font-size: .79rem; overflow-wrap: anywhere; }

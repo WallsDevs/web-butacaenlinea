@@ -151,7 +151,7 @@ export default function MapaRuta() {
                     <li key={p.orden}>
                       <span aria-hidden="true" className={css.numero}>{salida ? 'A' : llegada ? 'B' : i + 1}</span>
                       <div>
-                        {(salida || llegada) && paradas.length > 1 && <small>{salida ? 'Salida' : 'Llegada'}</small>}
+                        {(salida || llegada) && <small>{salida ? 'Parada de salida' : 'Llegada'}</small>}
                         <span>{p.nombre}</span>
                       </div>
                     </li>

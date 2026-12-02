@@ -1,3 +1,5 @@
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
+import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { Money } from '../../components/ui/Money';
 import type { SalidaDto } from '../../lib/api/types';
 import { duracion, fechaCorta, hora } from '../../lib/time';
@@ -34,11 +36,12 @@ export function TarjetaSalida({ salida, libres, abierta, mostrarFecha, alElegir 
       <span className={css.horario}>
         <span>Salida{mostrarFecha && ` · ${fechaCorta(salida.fechaHoraSalida)}`}</span>
         <strong>{hora(salida.fechaHoraSalida)}</strong>
-        <span>Llega {hora(salida.fechaHoraLlegada)}</span>
+        {salida.fechaHoraLlegada && <span>Llega {hora(salida.fechaHoraLlegada)}</span>}
       </span>
       <span className={css.viaje}>
         <strong className={css.destino}>{ruta?.destino || 'Destino por confirmar'}</strong>
         {ruta && <span>Desde {ruta.origen}{ruta.duracionMin > 0 && ` · ${duracion(ruta.duracionMin)}`}</span>}
+        {ruta && <PuntoSalida punto={resolverPuntoEmbarque(ruta)} />}
         {linea?.nombre && <b className={css.linea}>{linea.nombre}</b>}
         {servicio && <span>{servicio}</span>}
         {catalogo && !!unidad?.amenidades?.length && <span>{unidad.amenidades.join(' · ')}</span>}

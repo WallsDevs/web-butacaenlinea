@@ -71,6 +71,7 @@ export function SelectorCiudad({
         <input
           className={ui.fieldInput}
           role="combobox"
+          aria-label={label}
           aria-expanded={abierto}
           aria-autocomplete="list"
           placeholder="Escoge la ciudad"

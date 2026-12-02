@@ -13,6 +13,7 @@ const horaSalida = '2030-04-02T16:00:00-04:00';
 const jwt = 'prueba.' + Buffer.from('{"exp":4102444800}').toString('base64url') + '.prueba';
 const pasajero = { id: 81, documentId: 'cliente-prueba', username: 'viajera', nombreCorto: 'Ana Prueba', role: { type: 'cliente' } };
 const empresas = { nacional: 'Línea Nacional de Prueba', extraurbano: 'Línea Regional de Prueba', tours: 'Excursiones de Prueba' };
+const embarques = { nacional: 'Terminal de Genaro Méndez', extraurbano: 'Parada del Hospital Central', tours: 'Entrada al Parque Metropolitano' };
 const piso = { numero: 1, nombre: 'Ejecutivo', claseServicio: 'ejecutivo', layout: { izquierda: 1, derecha: 1 }, filas: ['A'], asientoInicial: 1 };
 const tasas = { bcv: 100, cop: 4000, vigenteDesde: reloj, serverTime: reloj };
 
@@ -21,12 +22,13 @@ const salidas = Object.entries(empresas).map(([tipoViaje, nombre], i) => ({
   documentId: 'salida-' + tipoViaje, fechaHoraSalida: horaSalida, fechaHoraLlegada: '2030-04-02T19:00:00-04:00',
   rampa: 'Rampa 2', estado: 'programada', preciosUsd: { ejecutivo: 10 },
   ruta: { id: i + 1, documentId: 'ruta-' + tipoViaje, codigo: 'R-' + i, nombre: 'Ruta ' + tipoViaje, tipoViaje,
+    puntoEmbarque: { tipo: tipoViaje === 'nacional' ? 'terminal' : 'parada', nombre: embarques[tipoViaje], lat: 7.76, lng: -72.22 },
     origen: 'San Cristóbal', destino: 'Mérida', duracionMin: 180, distanciaKm: 200 },
   linea: { documentId: 'linea-' + tipoViaje, slug: tipoViaje, nombre },
   unidad: { documentId: 'unidad-' + tipoViaje, numero: 'U-' + i, marcaModelo: 'Autobús', configuracionAsientos: { pisos: [piso] } },
 }));
 const tour = salidas.find(s => s.ruta.tipoViaje === 'tours');
-const tourPosterior = { ...tour, documentId: 'excursion-del-ocho', fechaHoraSalida: '2030-04-08T16:00:00-04:00',
+const tourPosterior = { ...tour, ruta: { ...tour.ruta, puntoEmbarque: undefined }, documentId: 'excursion-del-ocho', fechaHoraSalida: '2030-04-08T16:00:00-04:00',
   fechaHoraLlegada: '2030-04-08T19:00:00-04:00', linea: { ...tour.linea, nombre: 'Excursiones de la Sierra' } };
 const otroDestino = { ...tour, documentId: 'excursion-a-valencia', fechaHoraSalida: '2030-04-04T16:00:00-04:00',
   fechaHoraLlegada: '2030-04-04T19:00:00-04:00', ruta: { ...tour.ruta, documentId: 'otra-ruta', destino: 'Valencia' } };
@@ -162,7 +164,9 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     assert.equal(await modalidad(pagina, 'Nacional').getAttribute('aria-pressed'), 'true');
     for (const [nombre, tipo] of [['Nacional', 'nacional'], ['Extraurbano', 'extraurbano'], ['Tours', 'tours']]) {
       await modalidad(pagina, nombre).click();
-      await resultado(pagina, empresas[tipo]).waitFor();
+      const tarjeta = resultado(pagina, empresas[tipo]);
+      await tarjeta.getByText(embarques[tipo], { exact: true }).waitFor();
+      assert.match(await tarjeta.innerText(), tipo === 'nacional' ? /Terminal de salida/ : /Parada de salida/);
       assert.equal(await modalidad(pagina, nombre).getAttribute('aria-pressed'), 'true');
       for (const [otro, empresa] of Object.entries(empresas)) {
         if (otro !== tipo) assert.equal(await resultado(pagina, empresa).count(), 0);
@@ -181,7 +185,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     await fechas.waitFor({ state: 'hidden' });
     await sinSalidas.waitFor();
     await verPosterior.click();
-    await resultado(pagina, tourPosterior.linea.nombre).waitFor();
+    await resultado(pagina, tourPosterior.linea.nombre).getByText('Por confirmar', { exact: true }).waitFor();
     assert.match(await otraFecha(pagina).innerText(), /8.*abr/i);
     assert.equal(await modalidad(pagina, 'Tours').getAttribute('aria-pressed'), 'true');
     await otraFecha(pagina).click();
@@ -201,6 +205,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     await elegirCiudad(pagina, 'Desde', segundaUrbana.origen);
     await elegirCiudad(pagina, 'Hasta', segundaUrbana.destino);
     await pagina.getByRole('heading', { name: segundaUrbana.nombre }).waitFor();
+    assert.match(await pagina.getByRole('listitem').filter({ hasText: segundaUrbana.nombre }).innerText(), /Parada de salida · El Valle/);
     assert.equal(await pagina.getByRole('heading', { name: rutaUrbana.nombre }).count(), 0);
     assert.equal(await pagina.getByRole('button', { name: /Ver puestos/i }).count(), 0);
     const escanear = pagina.getByRole('link', { name: 'Escanear QR para pagar', exact: true });
@@ -348,6 +353,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       await pagina.waitForURL(origen + '/checkout');
       await pagina.getByRole('heading', { name: 'Datos de los pasajeros' }).waitFor();
       await pagina.getByText(etiqueta, { exact: true }).waitFor();
+      await pagina.getByRole('article', { name: 'Boleto electrónico' }).getByText(embarques[tipo], { exact: true }).waitFor();
       assert.deepEqual(reservas, [{ salidaId: 'salida-' + tipo, asientos: ['02'] }]);
       const nombre = pagina.getByLabel('Nombre y apellido', { exact: true });
       assert.equal(await nombre.inputValue(), pasajero.nombreCorto);
@@ -361,6 +367,9 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       await pagina.waitForURL(origen + '/boleto/qr-prueba');
       await pagina.getByText('Pagado', { exact: true }).waitFor();
       await pagina.getByText(etiqueta, { exact: true }).waitFor();
+      await pagina.getByRole('article', { name: 'Boleto electrónico' }).getByText(embarques[tipo], { exact: true }).waitFor();
+      assert.equal(await pagina.getByRole('article').getByText(/^Rampa 2$/).count(), tipo === 'nacional' ? 1 : 0);
+      assert.equal(await pagina.getByRole('link', { name: 'Ver en el mapa' }).getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=7.76,-72.22');
       await pagina.getByText('QA-00021', { exact: true }).waitFor();
       await pagina.getByText('Presenta este código al abordar', { exact: true }).waitFor();
       assert.equal(emisiones.length, 1);
@@ -372,6 +381,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       const boleto = pagina.getByRole('link', { name: /Ver boleto QA-00021/ });
       await boleto.waitFor();
       const fila = pagina.getByRole('table', { name: 'Próximos viajes' }).locator('tbody tr').first();
+      await fila.getByText(embarques[tipo], { exact: true }).waitFor();
       assert.equal(await fila.evaluate(el => getComputedStyle(el).display), 'table-row');
       await pagina.setViewportSize({ width: 360, height: 780 });
       assert.equal(await fila.evaluate(el => getComputedStyle(el).display), 'grid');

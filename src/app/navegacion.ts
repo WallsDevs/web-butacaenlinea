@@ -51,7 +51,7 @@ export const MENU_ADMIN: EntradaNav[] = [
  * ellas se escondía en el menú del avatar.
  */
 export const MENU_EMPRESA: EntradaNav[] = [
-  sec('Dashboard', '/empresa'),
+  sec('Inicio', '/empresa'),
   // Una sola pantalla: unidades y mapa en vivo como pestañas (cualquiera de esos módulos la abre)
   sec('Flota', '/empresa/flota', ['flota', 'mantenimiento', 'urbano']),
   {

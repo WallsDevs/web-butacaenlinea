@@ -168,3 +168,15 @@
 @media (prefers-reduced-motion: reduce) {
   .punto::after { animation: none; }
 }
+.escenario { border: 1px solid var(--border); border-radius: var(--r-18); isolation: isolate; }
+.escenario:fullscreen { border: 0; border-radius: 0; }
+.titulo { color: var(--navy); font-size: 1rem; }
+.fila { padding: .875rem; }
+.cabecera { background: var(--surface-alt); }
+.error { padding: .875rem; font-size: .875rem; color: var(--bad-text); }
+.error button { color: var(--blue-700); font-weight: 600; }
+@media (max-width: 640px) {
+  .tablero { left: 6px !important; right: 6px; bottom: 6px; max-height: 52%; }
+  .cabecera { flex-wrap: wrap; gap: 4px 6px; touch-action: auto; }
+  .resumen { white-space: normal; }
+}

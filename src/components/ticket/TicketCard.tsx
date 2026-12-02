@@ -1,6 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import type { NombreTipoViaje } from '../../lib/api/types';
+import { PuntoSalida } from '../ui/PuntoSalida';
+import type { NombreTipoViaje, PuntoEmbarqueDto } from '../../lib/api/types';
 import { Isotipo } from '../brand/LogoMark';
 import { Money, MoneyAlt } from '../ui/Money';
 import { StatusChip, type TonoChip } from '../ui/StatusChip';
@@ -22,6 +23,7 @@ export interface TicketData {
   fecha?: string;
   puestos?: string;
   piso?: string;
+  puntoEmbarque?: PuntoEmbarqueDto | null;
   rampa?: string;
   aborda?: string;
   pasajeroNombre?: string;
@@ -61,7 +63,8 @@ export function TicketCard({ data, variant = 'emitido', footer }: {
   const resumen = variant === 'compact';
   const qr = muestra ? 'BUTACA-BOLETO-DE-MUESTRA' : data.qrValue;
   const porEmitir = variant === 'checkout';
-  const tieneDetalles = data.pasajeroNombre || data.estadoChip || data.totalUsd != null || data.rampa || data.aborda;
+  const rampa = data.puntoEmbarque?.tipo === 'parada' ? undefined : data.rampa;
+  const tieneDetalles = data.pasajeroNombre || data.estadoChip || data.totalUsd != null || rampa || data.aborda || data.puntoEmbarque;
 
   return (
     <article aria-label={muestra ? 'Boleto electrónico de muestra' : 'Boleto electrónico'} className={muestra ? `${styles.ticket} ${styles.ticketMuestra}` : styles.ticket}>
@@ -107,7 +110,7 @@ export function TicketCard({ data, variant = 'emitido', footer }: {
                     title={muestra ? 'QR de muestra' : 'Código QR de abordaje'}
                     imageSettings={{ src: marcaQr, width: muestra ? 44 : 32, height: muestra ? 44 : 32, excavate: true }}/>
               : <strong>{porEmitir ? 'Por emitir' : 'QR no disponible'}</strong>}
-            {!resumen && <p>{muestra ? 'Boleto de muestra' : data.anulado ? 'No sirve para abordar' : qr ? 'Presenta este código al abordar' : porEmitir ? 'El QR aparece al emitir el boleto' : 'En el terminal te ubican por el folio'}</p>}
+            {!resumen && <p>{muestra ? 'Boleto de muestra' : data.anulado ? 'No sirve para abordar' : qr ? 'Presenta este código al abordar' : porEmitir ? 'El QR aparece al emitir el boleto' : 'La línea puede ubicar tu boleto por el folio'}</p>}
             {!resumen && !muestra && !porEmitir && data.codigo && <small>{data.codigo}</small>}
           </div>
         </div>
@@ -115,7 +118,8 @@ export function TicketCard({ data, variant = 'emitido', footer }: {
       {(tieneDetalles || footer) && <div className={styles.anexo}>
         {tieneDetalles && <div className={styles.detalles}>
           {data.pasajeroNombre && <span><b>{data.pasajeroNombre}</b>{data.pasajeroDoc && <small>{data.pasajeroDoc}</small>}</span>}
-          {data.rampa && <span>Rampa <b>{data.rampa}</b></span>}
+          {data.puntoEmbarque && <PuntoSalida punto={data.puntoEmbarque} conMapa={!resumen} />}
+          {rampa && <span>Rampa <b>{rampa}</b></span>}
           {data.aborda && <span>Aborda <b>{data.aborda}</b></span>}
           {data.estadoChip && <StatusChip tono={data.estadoChip.tono} size="sm">{data.estadoChip.label}</StatusChip>}
           {data.totalUsd != null && <span className={styles.total}>Total <b><Money usd={data.totalUsd}/></b><MoneyAlt usd={data.totalUsd}/></span>}

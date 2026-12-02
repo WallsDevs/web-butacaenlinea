@@ -1,3 +1,5 @@
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
+import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
@@ -77,6 +79,7 @@ export default function Asientos() {
   if (mapa && soloPagoABordo({ ruta: mapa.salida.ruta, preciosUsd: mapa.preciosUsd })) return (
     <div className={styles.contenido}>
       <h2>Este pasaje se paga al subir</h2>
+      {mapa.salida.ruta && <p><PuntoSalida punto={resolverPuntoEmbarque(mapa.salida.ruta)} conMapa /></p>}
       <p>Acerca tu tarjeta NFC a la tablet o escanea el QR de la unidad.</p>
       <button className={ui.btnSecondary} onClick={() => navigate('/salidas')}>Ver otras salidas</button>
     </div>
@@ -158,6 +161,7 @@ export default function Asientos() {
             {fechaCorta(s.fechaHoraSalida)} · {hora(s.fechaHoraSalida)} — {hora(s.fechaHoraLlegada)} ·{' '}
             {s.unidad?.marcaModelo?.split(' ')[0]}
           </div>
+          {s.ruta && <div className={styles.panelMeta}><PuntoSalida punto={resolverPuntoEmbarque(s.ruta)} conMapa /></div>}
           <div className={styles.divisor} />
           <div style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 8 }}>Puestos escogidos</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>

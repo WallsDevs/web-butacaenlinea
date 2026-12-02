@@ -17,7 +17,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DOMINIO, RUTA_PRECIOS, TEMPORADAS, datosEstructurados, filasSalidas, resumenPar, rutaCiudad, rutaLinea, rutaPar, rutaTemporada, textosCiudad, textosIndice, textosLinea, textosPar, textosGuia, textosInicio, textosPrecios, textosTemporada, textosTerminal } from '../src/seo/contenido.mjs';
+import { DOMINIO, RUTA_PRECIOS, TEMPORADAS, agruparRutasPorTrayecto, datosEstructurados, filasSalidas, resumenPar, rutaCiudad, rutaLinea, rutaPar, rutaTemporada, textosCiudad, textosIndice, textosLinea, textosPar, textosGuia, textosInicio, textosPrecios, textosTemporada, textosTerminal } from '../src/seo/contenido.mjs';
 import { CIUDADES_INICIO, RUTAS_INICIO, TERMINALES, nombreVisible, rutaTerminal, todasLasGuias } from '../src/seo/guias.mjs';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,20 +46,7 @@ const rutas = (await pedir('/api/rutas?populate[tarifas]=true&pagination[pageSiz
 const tasaBcv = Number((await pedir('/api/tasas/vigentes'))?.bcv) || null;
 
 // Un registro por par origen → destino, con el precio más bajo
-const pares = new Map();
-for (const r of Array.isArray(rutas) ? rutas : []) {
-  if (!r.origen || !r.destino) continue;
-  const k = `${r.origen}→${r.destino}`;
-  const precios = (r.tarifas ?? []).map((t) => Number(t.precioUsd)).filter((n) => n > 0);
-  const min = precios.length ? Math.min(...precios) : null;
-  const a = pares.get(k);
-  const lugar = (l) => (l && typeof l === 'object' ? l.nombre ?? null : null);
-  if (!a) pares.set(k, { origen: r.origen, destino: r.destino, precio: min, duracionMin: r.duracionMin || null, distanciaKm: r.distanciaKm || null, terminalSalida: lugar(r.origenLugar), terminalLlegada: lugar(r.destinoLugar), cambio: r.updatedAt ?? null });
-  else {
-    if (min != null && (a.precio == null || min < a.precio)) a.precio = min;
-    if (r.updatedAt && (!a.cambio || r.updatedAt > a.cambio)) a.cambio = r.updatedAt;
-  }
-}
+const pares = new Map(agruparRutasPorTrayecto(Array.isArray(rutas) ? rutas : []).map(p => [`${p.origen}→${p.destino}`, p]));
 
 // Las próximas salidas de cada par (14 días): son la tabla de horarios y los datos que solo esa ruta tiene
 const ahora = new Date();
@@ -128,11 +115,18 @@ ${preguntas ? `<section><h2>Preguntas frecuentes</h2>${preguntas}</section>` : '
   return html;
 }
 
+function embarqueDe(salida) {
+  const punto = salida.ruta?.puntoEmbarque;
+  if (!punto) return '';
+  const ubicacion = Number.isFinite(punto.lat) && Number.isFinite(punto.lng) ? `${punto.lat.toFixed(5)}, ${punto.lng.toFixed(5)}` : null;
+  return `<br><small>${punto.tipo === 'terminal' ? 'Terminal de salida' : 'Parada de salida'} · ${esc(punto.nombre || ubicacion || 'Por confirmar')}</small>`;
+}
+
 const tablaSalidas = (titulo, filas) =>
   filas.length
     ? `<section><h2>${esc(titulo)}</h2><table><thead><tr><th>Día</th><th>Sale</th><th>Llega</th><th>Línea</th><th>Desde</th></tr></thead><tbody>${filas
         .slice(0, 20)
-        .map((f) => `<tr><td>${esc(f.fecha)}</td><td>${esc(f.hora)}</td><td>${esc(f.horaLlegada ?? '—')}</td><td>${esc(f.linea ?? '')}</td><td>${f.pagoABordo && f.desdeBs != null ? `Bs ${f.desdeBs.toLocaleString('es-VE')} · Pago a bordo` : f.desdeUsd != null ? `$${f.desdeUsd}${f.desdeBs ? ` · Bs ${f.desdeBs.toLocaleString('es-VE')}` : ''}` : '—'}</td></tr>`)
+        .map((f) => `<tr><td>${esc(f.fecha)}</td><td>${esc(f.hora)}</td><td>${esc(f.horaLlegada ?? '—')}</td><td>${esc(f.linea ?? '')}${embarqueDe(f)}</td><td>${f.pagoABordo && f.desdeBs != null ? `Bs ${f.desdeBs.toLocaleString('es-VE')} · Pago a bordo` : f.desdeUsd != null ? `$${f.desdeUsd}${f.desdeBs ? ` · Bs ${f.desdeBs.toLocaleString('es-VE')}` : ''}` : '—'}</td></tr>`)
         .join('')}</tbody></table></section>`
     : '';
 const lista = (titulo, items) => (items.length ? `<section><h2>${esc(titulo)}</h2><ul>${items.map(([href, texto]) => `<li><a href="${href}">${esc(texto)}</a></li>`).join('')}</ul></section>` : '');
@@ -201,7 +195,7 @@ for (const p of pares.values()) {
     lista('Líneas que viajan esta ruta', lineasRuta.map(([sl, nombre]) => [rutaLinea(sl), `Pasajes de ${nombre}`])) +
     lista('Viaje de vuelta', [[rutaPar(p.destino, p.origen), `Pasajes de ${p.destino} a ${p.origen}`]]) +
     lista(`Más viajes desde ${p.origen}`, [...pares.values()].filter((x) => x.origen === p.origen && x.destino !== p.destino).map((x) => [rutaPar(x.origen, x.destino), `Pasajes de ${x.origen} a ${x.destino}`]));
-  const viajes = filas.map((f) => ({ ...f, origen: p.origen, destino: p.destino, terminalSalida: p.terminalSalida, terminalLlegada: p.terminalLlegada }));
+  const viajes = filas.map((f) => ({ ...f, origen: p.origen, destino: p.destino }));
   await escribir(ruta, pagina(ruta, t, cuerpo, [...migasBase, { nombre: p.origen, ruta: rutaCiudad(p.origen) }, { nombre: `${p.origen} a ${p.destino}`, ruta }], { viajes }));
   urls.push({ u: ruta, cambio: p.cambio });
 }
@@ -245,7 +239,7 @@ for (const l of lineas) {
     (await pedir(
       `/api/salidas?populate[ruta]=true&populate[linea]=true&sort=fechaHoraSalida&pagination[pageSize]=30&filters[linea][slug][$eq]=${encodeURIComponent(l.slug)}&filters[fechaHoraSalida][$gte]=${encodeURIComponent(ahora.toISOString())}&filters[fechaHoraSalida][$lte]=${encodeURIComponent(hasta.toISOString())}&filters[estado][$in][0]=programada&filters[estado][$in][1]=abordando`
     )) ?? [];
-  const filasL = filasSalidas(Array.isArray(salidasL) ? salidasL : [], tasaBcv).map((f, i) => ({ ...f, ruta: salidasL[i]?.ruta ?? null }));
+  const filasL = filasSalidas(Array.isArray(salidasL) ? salidasL : [], tasaBcv);
   const paresL = new Map();
   for (const r of rutasL) {
     if (!r.origen || !r.destino) continue;
@@ -293,7 +287,7 @@ for (const temp of TEMPORADAS) {
       `/api/salidas?populate[ruta]=true&populate[linea]=true&sort=fechaHoraSalida&pagination[pageSize]=100&filters[fechaHoraSalida][$gte]=${encodeURIComponent(new Date(`${temp.desde}T00:00:00-04:00`).toISOString())}&filters[fechaHoraSalida][$lte]=${encodeURIComponent(fin.toISOString())}&filters[estado][$in][0]=programada&filters[estado][$in][1]=abordando`
     )) ?? [];
   const listaT = Array.isArray(salidasT) ? salidasT : [];
-  const filasT = filasSalidas(listaT, tasaBcv).map((f, i) => ({ ...f, ruta: listaT[i]?.ruta ?? null }));
+  const filasT = filasSalidas(listaT, tasaBcv);
   const t = textosTemporada(temp, { salidas: filasT.length, rutas: listaPares });
   const ruta = rutaTemporada(temp.slug);
   const tablaT = filasT.length
