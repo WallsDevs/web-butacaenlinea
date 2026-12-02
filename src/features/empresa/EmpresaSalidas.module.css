@@ -64,8 +64,8 @@
 .marca { grid-area: marca; }
 .horaCol { grid-area: hora; }
 .rutaCol { grid-area: ruta; }
-.salida > .asig:nth-of-type(1) { grid-area: bus; }
-.salida > .asig:nth-of-type(2) { grid-area: chofer; }
+.asigBus { grid-area: bus; }
+.asigConductor { grid-area: chofer; }
 .ocupacion { grid-area: ocup; }
 .estadoCol { grid-area: estado; }
 .acciones { grid-area: acciones; }
@@ -137,8 +137,8 @@
   text-align: left;
   cursor: pointer;
 }
-.asig:hover:not(:disabled) { border-color: var(--border); background: var(--tint-50); }
-.asig:disabled { cursor: default; }
+button.asig:hover:not(:disabled) { border-color: var(--border); background: var(--tint-50); }
+.asig:disabled, .asigConductor { cursor: default; }
 .asigRotulo { font-size: .75rem; font-weight: 650; color: var(--text-soft); }
 .asigValor { font-size: 13px; font-weight: 600; color: var(--text); max-width: 100%; overflow-wrap: anywhere; }
 .falta { border-style: dashed; border-color: var(--warn-text, #B45309); background: var(--warn-bg, #FFFBEB); }

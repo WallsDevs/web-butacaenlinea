@@ -387,13 +387,13 @@ function ModalHistorial({ usuario, onCerrar }: { usuario: UsuarioEmpresa; onCerr
                   ))}
                   {data.unidadesACargo.length > 1 && (
                     <div style={{ color: 'var(--text-soft)', marginTop: 4 }}>
-                      Escoge cuál maneja al abrir su turno en la app.
+                      En la app puede elegir una salida programada de cualquiera de estas unidades.
                     </div>
                   )}
                 </>
               ) : (
                 <span style={{ color: 'var(--text-soft)' }}>
-                  Sin unidad a su cargo (opera la unidad de cada viaje) — asígnala en Unidades → ficha
+                  Para iniciar un turno necesita una buseta con salida programada. Asígnale una unidad desde su ficha en Flota.
                 </span>
               )}
             </div>

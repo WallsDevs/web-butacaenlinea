@@ -294,9 +294,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
       <PaginaPasajero titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre} acciones={mapa}>
         <div className={css.panel}>
           <h2>Buseta fuera de servicio</h2>
-          <p>{info.ruta
-            ? `El cobro se habilitará cuando el conductor inicie el turno de ${info.ruta.nombre}.`
-            : 'La línea todavía no ha configurado una ruta de cobro para esta unidad.'}</p>
+          <p>Podrás pagar cuando el conductor inicie el turno de su salida programada.</p>
         </div>
       </PaginaPasajero>
     );

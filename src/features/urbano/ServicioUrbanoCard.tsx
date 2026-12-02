@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cerrarTurnoDeUnidad,
@@ -19,8 +20,7 @@ import styles from '../flota/flota.module.css';
  * debe sumar 100). El pago nunca
  * pregunta de quién es el bus: esta configuración lo resuelve por adelantado.
  *
- * Aquí se define el CATÁLOGO. Cuál de esas rutas se está haciendo en este
- * momento lo decide el conductor al abrir su turno desde la app.
+ * La agenda determina qué salida puede iniciar el conductor de la unidad.
  */
 export function ServicioUrbanoCard({
   unidadId,
@@ -110,14 +110,14 @@ export function ServicioUrbanoCard({
         <div>
           <div className={styles.kicker}>Servicio urbano</div>
           <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4 }}>
-            {conductor ? `Conductor asignado · ${conductor}` : 'Asigna un conductor a esta unidad para que pueda abrir turno y cobrar pasajes.'}
+            {conductor ? `Conductor asignado · ${conductor}` : 'Sin conductor asignado'}
           </div>
         </div>
         <div style={{ marginLeft: 'auto' }}>
           {config?.turnoEnCurso ? (
             <StatusChip tono="ok">En turno</StatusChip>
           ) : tieneRutas ? (
-            <StatusChip tono="neutral">Configurada</StatusChip>
+            <StatusChip tono="neutral">Con rutas asignadas</StatusChip>
           ) : (
             <StatusChip tono="neutral">Sin ruta</StatusChip>
           )}
@@ -145,16 +145,14 @@ export function ServicioUrbanoCard({
             </button>
           </div>
           <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 6 }}>
-            Abierto {desde(config.turnoEnCurso.abiertoEn)}. El turno es del conductor: la ruta es
-            lo que hace mientras dura.
+            Abierto {desde(config.turnoEnCurso.abiertoEn)}.
           </div>
         </div>
       )}
 
       {config?.desincronizada && (
         <div style={s2.trabado}>
-          <strong>Esta unidad quedó marcada en servicio sin turno.</strong> Pasa si la app del
-          conductor se cerró durante el recorrido. Cierra el turno para que el conductor pueda iniciar uno nuevo.
+          <strong>La unidad figura en servicio sin un turno abierto.</strong> Libérala para que el conductor pueda iniciar su próxima salida programada.
           <div style={{ marginTop: 10 }}>
             <button
               className={ui.btnPrimary}
@@ -171,7 +169,8 @@ export function ServicioUrbanoCard({
       <div style={{ marginTop: 16 }}>
         <span className={ui.fieldLabel}>Rutas asignadas a la unidad</span>
         <div style={{ fontSize: 13, color: 'var(--text-soft)', margin: '4px 0 10px' }}>
-          El conductor elige una de las rutas guardadas al abrir su turno. La tarifa se toma de esa ruta.
+          Guarda las rutas de esta unidad y programa su salida en <Link to="/empresa/salidas">Salidas y rutas</Link>.
+          El conductor abre el turno de esa salida y cobra la tarifa de su ruta.
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {(rutas ?? []).length === 0 && (

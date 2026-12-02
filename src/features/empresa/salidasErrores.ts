@@ -50,6 +50,12 @@ export function explicarSalida(codigo: string, d: Detalles = {}): string {
       return `A esa hora el bus estará en ${d.ubicacion}${d.llegaAlli ? ` (llega ${cuando(d.llegaAlli)})` : ''}, así que no puede salir desde ${d.origenRuta}.`;
     case 'descuadra_itinerario':
       return `Ese viaje deja el bus en ${d.destinoRuta}, pero tiene una salida desde ${d.proximoOrigen} ${cuando(d.proximaSalida)}.`;
+    case 'conductor_se_asigna_en_unidad':
+      return 'El conductor se asigna en la ficha de la unidad, en Flota.';
+    case 'salida_con_turno_abierto':
+      return 'Esta salida tiene un turno abierto. El conductor debe cerrarlo antes de cambiar la unidad.';
+    case 'salida_de_otra_unidad':
+      return 'La unidad de esta salida cambió. Actualiza la agenda para ver la asignación vigente.';
     case 'conductor_ocupado':
       return `Ese conductor ya tiene un viaje ${cuando(d.conflicto?.fechaHoraSalida)}.`;
     case 'unidad_fuera_de_servicio':
@@ -62,8 +68,6 @@ export function explicarSalida(codigo: string, d: Detalles = {}): string {
       return `No se le puede quitar el bus: ya hay ${d.vendidos} puestos vendidos.`;
     case 'serie_muy_larga':
       return `Son demasiadas salidas de una vez (máximo ${d.maximo}). Divide la programación en partes.`;
-    case 'estado_invalido':
-      return 'Esa salida ya salió o terminó: no se puede cambiar.';
     default:
       return `No se pudo (${codigo}).`;
   }
