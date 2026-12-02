@@ -16,6 +16,11 @@ const rutaNacional = {
   // Las rutas antiguas sin tipo explícito también se pueden programar como nacionales.
 };
 
+const buses = [
+  { documentId: 'bus-con-conductor', numero: 'U-01', estado: 'disponible', choferAsignado: { documentId: 'chofer-1', nombre: 'Ana Torres' } },
+  { documentId: 'bus-sin-conductor', numero: 'U-02', estado: 'disponible', choferAsignado: null },
+];
+
 const urbana = {
   id: 1, documentId: 'urbana-centro', nombre: 'La Concordia – Sambil', activa: true, tarifaBs: 15,
   paradas: [{ nombre: 'La Concordia', orden: 1 }, { nombre: 'Sambil', orden: 2 }],
@@ -28,7 +33,7 @@ async function elegirLugar(pagina, editor, etiqueta, nombre) {
   await lista.getByRole('button', { name: new RegExp('^' + nombre) }).click();
 }
 
-async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'boleteria', 'flota'], integracionActiva = false) {
+async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'boleteria', 'flota'], integracionActiva = false, salidas = []) {
   const pagina = await navegador.newPage({ viewport: { width: ancho, height: 850 }, timezoneId: 'America/Caracas', serviceWorkers: 'block' });
   t.after(() => pagina.close());
   pagina.setDefaultTimeout(6000);
@@ -39,7 +44,7 @@ async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'b
     localStorage.setItem('bel-auth', JSON.stringify({ state: { usuario, jwt }, version: 0 }));
   }, linea);
 
-  const rutas = [{ ...rutaNacional }], altas = [], series = [], salidas = [], cambiosRampa = [], rutasUrbanas = [urbana], altasUrbanas = [];
+  const rutas = [{ ...rutaNacional }], altas = [], series = [], cambiosRampa = [], rutasUrbanas = [urbana], altasUrbanas = [];
   const lugares = [
     [1, 'terminal', 'Terminal de Mérida', 'Mérida'], [2, 'terminal', 'Terminal Central de Maracay', 'Maracay'],
     [3, 'parada', 'Parque Bolívar', 'Mérida'], [4, 'parada', 'Plaza del Sol', 'Maracay'],
@@ -114,7 +119,8 @@ async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'b
           ? { ...rutasUrbanas.find(r => r.documentId === s.rutaUrbanaId), tipoViaje: 'urbano' }
           : rutas.find(ruta => ruta.documentId === s.rutaId);
         const rampa = lugares.find(l => l.id === ruta.origenLugarId)?.rampas.find(r => r.id === datos.rampaId);
-        salidas.push({ embarqueLugarId: ruta.origenLugarId, rampaId: rampa?.id, rampa: rampa?.nombre, vendidos: ruta.documentId === 'ruta-regreso' ? 3 : 0, documentId: 'salida-' + (salidas.length + 1), ruta:structuredClone(ruta), estado: 'programada',
+        const unidad = buses.find(b => b.documentId === datos.unidadId);
+        salidas.push({ unidad, chofer: unidad?.choferAsignado, embarqueLugarId: ruta.origenLugarId, rampaId: rampa?.id, rampa: rampa?.nombre, vendidos: ruta.documentId === 'ruta-regreso' ? 3 : 0, documentId: 'salida-' + (salidas.length + 1), ruta:structuredClone(ruta), estado: 'programada',
           fechaHoraSalida: s.fechaHoraSalida, fechaHoraLlegada: ruta.duracionMin
             ? new Date(Date.parse(s.fechaHoraSalida) + ruta.duracionMin * 60000).toISOString() : null });
       }
@@ -128,6 +134,7 @@ async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'b
       case '/api/rutas': return responder(rutas);
       case '/api/rutas-urbanas': return responder(rutasUrbanas);
       case '/api/salidas': return responder(salidas);
+      case '/api/unidades': return responder(buses);
       default: return responder([]);
     }
   });
@@ -174,15 +181,62 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
         assert.equal(await ruta.inputValue(), urbana.documentId);
         assert.equal(await dialogo.getByLabel('Salida: hora 1').inputValue(), '09:30');
       }
+      const bus = integrada ? buses[1] : buses[0];
+      await dialogo.getByLabel('Unidad de la salida').selectOption(bus.documentId);
+      if (!bus.choferAsignado) await dialogo.getByText(/sin conductor.*habilitar el turno/).waitFor();
       await dialogo.getByRole('button', { name: 'Programar 1 salida', exact: true }).click();
       const ficha = pagina.getByRole('region', { name: 'Agenda de salidas' }).getByRole('article').filter({ hasText: urbana.nombre });
       await ficha.getByText('Urbana', { exact: true }).waitFor();
       await ficha.getByText('NFC o QR', { exact: true }).waitFor();
+      assert.equal(series[0].unidadId, bus.documentId);
+      assert.equal(Object.hasOwn(series[0], 'choferId'), false);
+      if (bus.choferAsignado) await ficha.getByText(bus.choferAsignado.nombre, { exact: true }).waitFor();
+      else assert.equal(await ficha.getByRole('link', { name: 'Asignar en Flota' }).getAttribute('href'), '/empresa/flota/' + bus.documentId);
       assert.equal(await ficha.getByText(/^llega /).count(), 0);
       assert.equal(altas.length, 0);
       assert.deepEqual(series.map(s => s.salidas), [[{ rutaUrbanaId: urbana.documentId, fechaHoraSalida: '2027-02-04T13:30:00.000Z' }]]);
     });
   }
+
+  await t.test('reasignar una salida a una buseta sin conductor avisa y abre su ficha de Flota', async t => {
+    const [anterior, nueva] = buses;
+    const salida = {
+      documentId: 'salida-reasignada', ruta: rutaNacional, fechaHoraSalida: '2027-02-04T13:30:00.000Z',
+      estado: 'programada', vendidos: 0, unidad: anterior, chofer: anterior.choferAsignado,
+    };
+    const { pagina } = await abrirEmpresa(t, navegador, origen, 1366, ['boleteria', 'flota'], false, [salida]);
+    const solicitudes = [];
+    await pagina.route(api + '/api/empresa/salidas/' + salida.documentId + '/buses', r => r.fulfill({ json: { data: {
+      origen: rutaNacional.origen, destino: rutaNacional.destino, vendidos: 0,
+      buses: buses.map(b => ({ ...b, puestos: 30, actual: b === anterior, puede: true })),
+    } } }));
+    await pagina.route(api + '/api/empresa/salidas/' + salida.documentId + '/asignacion', async r => {
+      const solicitud = r.request();
+      solicitudes.push({ metodo: solicitud.method(), body: solicitud.postDataJSON() });
+      salida.unidad = buses.find(b => b.documentId === solicitud.postDataJSON().unidadId);
+      salida.chofer = salida.unidad?.choferAsignado ?? null;
+      await r.fulfill({ json: { data: salida } });
+    });
+    await pagina.route(api + '/api/unidades/' + nueva.documentId + '?**', r =>
+      r.fulfill({ json: { data: { ...nueva, kilometraje: 2000 } } }));
+
+    await pagina.getByRole('dialog', { name: 'Programar salidas' }).getByRole('button', { name: 'Cancelar' }).click();
+    const ficha = pagina.getByRole('region', { name: 'Agenda de salidas' }).getByRole('article');
+    await ficha.getByText(anterior.choferAsignado.nombre, { exact: true }).waitFor();
+    await ficha.getByRole('button', { name: /Bus U-01/ }).click();
+    const asignacion = pagina.getByRole('dialog', { name: 'Asignar unidad' });
+    await asignacion.getByRole('radio', { name: /U-02/ }).click();
+    await asignacion.getByRole('status').filter({ hasText: /U-02 está sin conductor.*Flota.*iniciar el turno/ }).waitFor();
+    await asignacion.getByRole('button', { name: 'Guardar cambios' }).click();
+    await ficha.getByText('Sin conductor', { exact: true }).waitFor();
+    assert.deepEqual(solicitudes, [{ metodo: 'PUT', body: { unidadId: nueva.documentId } }]);
+    assert.equal(await ficha.getByText(anterior.choferAsignado.nombre, { exact: true }).count(), 0);
+    await ficha.getByRole('link', { name: 'Asignar en Flota' }).click();
+    await pagina.waitForURL(origen + '/empresa/flota/' + nueva.documentId);
+    const conductor = pagina.getByRole('combobox', { name: 'Conductor asignado' });
+    await conductor.waitFor();
+    assert.equal(await conductor.inputValue(), '');
+  });
 
   await t.test('una ruta urbana reutiliza sus paradas guardadas con sus coordenadas y el orden elegido', async t => {
     const { pagina, altasUrbanas } = await abrirEmpresa(t, navegador, origen, 390, ['urbano']);

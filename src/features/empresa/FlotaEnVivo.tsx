@@ -91,7 +91,7 @@ export default function FlotaEnVivo() {
     : !unidad.posicion
       ? unidad.jornada
         ? 'Jornada abierta, pero el teléfono todavía no mandó ninguna posición. Revisa que la app tenga el permiso de ubicación «Siempre» y señal; lo guardado sin señal llega cuando la recupere.'
-        : 'Nunca reportó posición: aparece en el mapa cuando el conductor abra una jornada o un turno en la app.'
+        : 'Todavía no hay ubicaciones. La unidad aparecerá cuando el conductor inicie el turno de su salida programada y la app envíe la primera posición.'
       : !unidad.posicion.viva
         ? `Sin señal ${haceCuanto(unidad.posicion.haceSeg)}: se muestra su última posición conocida.`
         : `Con señal (${haceCuanto(unidad.posicion.haceSeg)}). Línea clara: su ruta urbana. Línea azul: por dónde fue en las últimas 12 h (${recorrido?.total ?? 0} posiciones).`;

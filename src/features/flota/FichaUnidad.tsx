@@ -62,7 +62,13 @@ export default function FichaUnidad() {
   const miLinea = lineas?.find((l) => l.documentId === usuario?.linea?.documentId);
   const asignarChofer = useMutation({
     mutationFn: (choferId: string | null) => asignarChoferUnidad(unidadId!, choferId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['unidad', unidadId] }),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['unidad', unidadId] }),
+        ...['unidades', 'empresa-salidas', 'buses-salida', 'buses-varias', 'historial-conductor']
+          .map(clave => queryClient.invalidateQueries({ queryKey: [clave] })),
+      ]);
+    },
   });
   const { data: viajes } = useQuery({
     queryKey: ['viajes-unidad', unidadId],
@@ -183,14 +189,10 @@ export default function FichaUnidad() {
             ))}
           </div>
           <div className={styles.divisor} />
-          <div style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 8 }}>
-            Conductor asignado — verá esta unidad en su app y podrá reportar km y novedades. Un
-            mismo conductor puede tener varias unidades a su cargo: escoge cuál maneja al abrir
-            su turno.
-          </div>
+          <label htmlFor="conductor-unidad" className={ui.fieldLabel}>Conductor asignado</label>
           <select
+            id="conductor-unidad"
             className={ui.fieldInput}
-            aria-label="Conductor asignado"
             value={unidad.choferAsignado?.documentId ?? ''}
             disabled={asignarChofer.isPending}
             onChange={(e) => asignarChofer.mutate(e.target.value || null)}
@@ -203,6 +205,11 @@ export default function FichaUnidad() {
               </option>
             ))}
           </select>
+          <p role="status" style={{ fontSize: 13, color: unidad.choferAsignado ? 'var(--text-soft)' : 'var(--warn-text)', marginTop: 8 }}>
+            {unidad.choferAsignado
+              ? 'Las salidas programadas de esta unidad aparecen en la app de su conductor.'
+              : 'Asigna un conductor a esta buseta para que pueda iniciar el turno de una salida programada.'}
+          </p>
           {asignarChofer.isError && <p role="alert" style={{ color: 'var(--bad-text)', marginTop: 6 }}>
             {asignarChofer.error instanceof ApiError && asignarChofer.error.code === 'unidad_con_turno_abierto'
               ? 'Cierra el turno de esta unidad antes de cambiar su conductor.' : 'No se pudo cambiar el conductor asignado.'}

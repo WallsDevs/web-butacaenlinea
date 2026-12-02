@@ -1,8 +1,9 @@
+import { Link } from 'react-router';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useModulos } from '../../lib/useModulos';
 import { AvisoIntegracion } from '../../components/ui/AvisoIntegracion';
-import { cancelarSalida, cancelarSiguientes, getChoferes, getRutasDeLinea, getRutasUrbanas, getSalidas, getUnidades, programarSalida } from '../../lib/api/endpoints';
+import { cancelarSalida, cancelarSiguientes, getRutasDeLinea, getRutasUrbanas, getSalidas, getUnidades, programarSalida } from '../../lib/api/endpoints';
 import type { SalidaDto, TipoSalida } from '../../lib/api/types';
 import { fechaCorta, fechaLarga, hora, hoyISO, rangoDia } from '../../lib/time';
 import { isoDia } from '../../lib/series';
@@ -57,7 +58,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
   const [programando, setProgramando] = useState(false);
   const [salidaConRampa, elegirSalidaConRampa] = useState<SalidaDto | null>(null);
   const [asignando, setAsignando] = useState<SalidaDto[] | null>(null);
-  // Salidas marcadas para asignarles el mismo bus o conductor de una vez
+  // Salidas marcadas para asignarles el mismo bus de una vez
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const marcar = (ids: string[], si: boolean) =>
     setMarcadas((m) => {
@@ -98,8 +99,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
   const urbanas = useQuery({ queryKey: ['rutas-urbanas', slug], queryFn: getRutasUrbanas, enabled: !!slug && modulos !== null && conUrbanas });
   const viajes = (conViajes && catalogo.data) || [];
   const rutas: RutaProgramable[] = [...viajes, ...(conUrbanas && urbanas.data ? urbanas.data.map(urbanaParaAgenda) : [])];
-  const { data: unidades } = useQuery({ queryKey: ['unidades', slug], queryFn: () => getUnidades(slug), enabled: !!asignando });
-  const { data: choferes } = useQuery({ queryKey: ['choferes', slug], queryFn: getChoferes, enabled: !!asignando });
+  const unidades = useQuery({ queryKey: ['unidades', slug], queryFn: () => getUnidades(slug), enabled: Boolean(asignando || programando) });
   const refrescar = () => {
     void queryClient.invalidateQueries({ queryKey: ['empresa-salidas'] });
     void queryClient.invalidateQueries({ queryKey: ['empresa-dashboard'] });
@@ -162,7 +162,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
   );
   const activas = porRuta.filter((s) => s.estado === 'programada' || s.estado === 'abordando');
   const sinBus = activas.filter((s) => !s.unidad);
-  const sinConductor = activas.filter((s) => !s.chofer);
+  const sinConductor = activas.filter((s) => s.unidad && !s.chofer);
   const lista = pendiente === 'sinBus' ? sinBus : pendiente === 'sinConductor' ? sinConductor : porRuta;
   const seleccionadas = lista.filter((s) => editable(s) && marcadas.has(s.documentId) && (s.estado === 'programada' || s.estado === 'abordando'));
   const filtrosActivos = Boolean(rutaFiltro || tipoFiltro || pendiente !== 'todas' || periodo !== 'semana' || verPasadas);
@@ -317,14 +317,17 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
                             : s.rampa && <span className={styles.chipSuave}>{s.rampa}</span>}
                         </span>
                       </div>
-                      <button type="button" className={`${styles.asig} ${!s.unidad ? styles.falta : ''}`} disabled={!puedeEditar} onClick={() => setAsignando([s])} title={s.unidad ? 'Cambiar el bus' : 'Asignar una unidad a esta salida'}>
+                      <button type="button" className={`${styles.asig} ${styles.asigBus} ${!s.unidad ? styles.falta : ''}`} disabled={!puedeEditar} onClick={() => setAsignando([s])} title={s.unidad ? 'Cambiar el bus' : 'Asignar una unidad a esta salida'}>
                         <span className={styles.asigRotulo}>Bus</span>
                         <span className={styles.asigValor}>{s.unidad ? s.unidad.numero : 'Sin bus'}{s.unidad && capacidad > 0 && ` · ${capacidad} puestos`}</span>
                       </button>
-                      <button type="button" className={`${styles.asig} ${!s.chofer ? (urgente ? styles.faltaUrgente : styles.falta) : ''}`} disabled={!puedeEditar} onClick={() => setAsignando([s])} title="Cambiar el conductor">
+                      <div className={`${styles.asig} ${styles.asigConductor} ${activa && s.unidad && !s.chofer ? (urgente ? styles.faltaUrgente : styles.falta) : ''}`}>
                         <span className={styles.asigRotulo}>Conductor</span>
-                        <span className={styles.asigValor}>{s.chofer?.nombre ?? (urgente ? 'Sin conductor · sale pronto' : 'Sin conductor')}</span>
-                      </button>
+                        <span className={styles.asigValor}>{s.chofer?.nombre ?? (s.unidad ? 'Sin conductor' : 'Pendiente de unidad')}</span>
+                        {activa && s.unidad && !s.chofer  && (
+                          <Link className={styles.enlace} to={`/empresa/flota/${s.unidad.documentId}`}>Asignar en Flota</Link>
+                        )}
+                      </div>
                       {soloABordo ? <div className={styles.cobroABordo}>
                         <span className={styles.asigRotulo}>Cobro a bordo</span>
                         <span className={styles.asigValor}>NFC o QR</span>
@@ -378,7 +381,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
       {seleccionadas.length > 0 && (
         <div className={styles.barraMarcadas} role="region" aria-label="Salidas marcadas">
           <span><b>{seleccionadas.length}</b> salida{seleccionadas.length === 1 ? '' : 's'} marcada{seleccionadas.length === 1 ? '' : 's'}</span>
-          <button type="button" className={ui.btnPrimary} onClick={() => setAsignando(seleccionadas)}>Asignar bus o conductor</button>
+          <button type="button" className={ui.btnPrimary} onClick={() => setAsignando(seleccionadas)}>Asignar unidad</button>
           <button type="button" className={styles.enlaceClaro} onClick={() => setMarcadas(new Set())}>Quitar marcas</button>
         </div>
       )}
@@ -392,6 +395,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
           tipoInicial={tipoFiltro || rutaSeleccionada?.tipoViaje || tiposEditables[0]}
           cargaViajes={catalogo}
           cargaUrbanas={urbanas}
+          flota={unidades}
           onCerrar={() => setProgramando(false)}
           onListo={(n, primerDia, tipo) => {
             setProgramando(false);
@@ -449,8 +453,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
       {asignando && (
         <ModalAsignacion
           salidas={asignando}
-          unidades={unidades ?? []}
-          choferes={choferes ?? []}
+          unidades={unidades.data ?? []}
           onCerrar={() => setAsignando(null)}
           onListo={(n) => {
             const varias = asignando.length > 1;

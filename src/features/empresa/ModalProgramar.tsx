@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { programarSerie, type SalidaParaSerie, type RutaUrbanaDto } from '../../lib/api/endpoints';
-import { NOMBRE_TIPO_VIAJE, type RutaDto, type TipoSalida } from '../../lib/api/types';
+import { NOMBRE_TIPO_VIAJE, type RutaDto, type TipoSalida, type UnidadDto } from '../../lib/api/types';
 import { diasSemanales, enHora, isoDia } from '../../lib/series';
 import { fechaCorta, hora as horaDe, hoyISO } from '../../lib/time';
 import { resolverPuntoEmbarque } from '../../lib/embarque';
@@ -50,19 +50,12 @@ function Horas({ valor, onCambio, etiqueta }: { valor: string[]; onCambio: (h: s
   );
 }
 
-/**
- * Programar salidas: una vez, en los días que se marquen en el calendario, o
- * semanal hasta una fecha, cada día con sus propias horas. Se programan SIN
- * bus ni conductor: un calendario lo cubren varios buses, que se asignan
- * después en la agenda (una a una o varias de una vez). El regreso no es
- * especial: son salidas desde el otro terminal (el sentido de la ruta), y al
- * asignarles bus el sistema dice cuáles estarán allí a esa hora.
- */
-export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUrbanas, onCerrar, onListo }: {
+export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUrbanas, flota, onCerrar, onListo }: {
   rutas: RutaProgramable[];
   tipos: TipoSalida[];
   tipoInicial: TipoSalida;
   cargaViajes: { data?: RutaDto[]; isLoading: boolean; isError: boolean; refetch: () => void };
+  flota: { data?: UnidadDto[]; isLoading: boolean; isError: boolean; refetch: () => void };
   cargaUrbanas: { data?: RutaUrbanaDto[]; isLoading: boolean; isError: boolean; refetch: () => void };
   onCerrar: () => void;
   onListo: (creadas: number, primerDia: string, tipo: TipoSalida) => void;
@@ -76,6 +69,8 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
   const rutasDelTipo = catalogo.filter(r => r.activa !== false && (r.tipoViaje ?? 'nacional') === tipo);
   const porId = new Map(rutasDelTipo.map(r => [r.id, r]));
   const visibles = rutasDelTipo.filter(r => !r.inversaId || !porId.has(r.inversaId) || r.id < r.inversaId);
+  const [unidadId, setUnidadId] = useState('');
+  const unidad = flota.data?.find(u => u.documentId === unidadId);
   const [rutaId, setRutaId] = useState('');
   const [sentido, setSentido] = useState<'ida' | 'vuelta'>('ida');
   const [cuandoElegido, setCuando] = useState<Cuando | null>(null);
@@ -137,6 +132,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
   const crear = useMutation({
     mutationFn: () => programarSerie({
       salidas,
+      ...(unidadId && { unidadId }),
       ...(tipo === 'nacional' && { rampaId }),
       sinPasajeros: (tipo !== 'urbano' && sinPasajeros) || undefined,
     }),
@@ -193,7 +189,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
     }} />;
   }
   const textoCobro = tipo === 'urbano'
-    ? 'Cobra al abordar con NFC o QR. Si la unidad opera sin horario, el conductor puede abrir el turno con la ruta asignada en Flota.'
+    ? 'El pasajero paga al abordar con tarjeta NFC o código QR.'
     : tipo !== 'extraurbano'
     ? 'El pasajero compra su puesto y presenta el boleto al abordar.'
     : ida && !Number(ida.tarifaBs)
@@ -205,7 +201,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
         <div className={styles.modalCabecera}>
           <div>
             <h2 id="titulo-programar-salidas" className={styles.modalTitulo}>Programar salidas</h2>
-            <p className={styles.nota}>Elige la ruta y el horario. Después podrás asignar la unidad y el conductor en la agenda.</p>
+            <p className={styles.nota}>Elige la ruta y el horario. La salida usará el conductor asignado a la unidad en Flota.</p>
           </div>
           <button type="button" className={styles.cerrar} onClick={cerrar} disabled={crear.isPending} aria-label="Cerrar">✕</button>
         </div>
@@ -219,6 +215,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
                   if (id === tipo) return;
                   setTipo(id);
                   setRutaId('');
+                  setUnidadId('');
                   setSentido('ida');
                   setError(null);
                 }}>
@@ -236,7 +233,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
               </button>
             </div>
             {base ? (
-              <select className={ui.fieldInput} value={base.documentId} onChange={(e) => { setRutaId(e.target.value); setSentido('ida'); setError(null); }} aria-label="Ruta">
+              <select className={ui.fieldInput} value={base.documentId} onChange={(e) => { setRutaId(e.target.value); setUnidadId(''); setSentido('ida'); setError(null); }} aria-label="Ruta">
                 {visibles.map((r) => (
                   <option key={r.documentId} value={r.documentId}>
                     {nombreRecorrido(r, !!r.inversaId && porId.has(r.inversaId))}{r.codigo && ` · ${r.codigo}`}
@@ -264,6 +261,22 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
           </section>
 
           {base && <>
+          <section className={styles.seccion}>
+            <label className={ui.field}>
+              <span className={ui.fieldLabel}>Unidad de la salida</span>
+              <select className={ui.fieldInput} value={unidadId} onChange={e => { setUnidadId(e.target.value); setError(null); }}>
+                <option value="">Asignar después</option>
+                {flota.data?.filter(u => u.estado !== 'fuera_de_servicio').map(u => (
+                  <option key={u.documentId} value={u.documentId}>{u.numero} · {u.choferAsignado?.nombre ?? 'Sin conductor'}{u.estado === 'en_mantenimiento' ? ' · En mantenimiento' : ''}</option>
+                ))}
+              </select>
+            </label>
+            {flota.isLoading ? <p className={styles.nota} role="status">Cargando unidades…</p>
+              : flota.isError ? <p className={styles.nota} role="alert">No se pudieron cargar las unidades. <button className={styles.enlace} type="button" onClick={() => void flota.refetch()}>Reintentar</button></p>
+              : unidad && !unidad.choferAsignado
+                ? <p className={styles.aviso} role="status">La unidad {unidad.numero} está sin conductor. Asígnale uno en Flota para habilitar el turno.</p>
+                : !unidad && <p className={styles.nota}>Para iniciar el turno, la salida debe tener una unidad con conductor.</p>}
+          </section>
           <section className={styles.seccion}>
             <div className={styles.rotulo}>Cuándo sale</div>
             <div className={styles.segmento} role="radiogroup" aria-label="Cuándo">

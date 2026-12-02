@@ -217,10 +217,20 @@ export const cerrarAbordaje = (salidaId: string, kmActual?: number) =>
   });
 
 // ── Flota ────────────────────────────────────────────────────────────────────
-export const getUnidades = (lineaSlug?: string) =>
-  api<UnidadDto[]>(
-    `/api/unidades?populate[choferAsignado]=true&populate[documentos]=true&sort=numero${lineaSlug ? `&filters[linea][slug][$eq]=${lineaSlug}` : ''}`
-  );
+export async function getUnidades(lineaSlug?: string) {
+  const consulta = new URLSearchParams({
+    'populate[choferAsignado]': 'true', 'populate[documentos]': 'true',
+    sort: 'numero', 'pagination[pageSize]': '100',
+  });
+  if (lineaSlug) consulta.set('filters[linea][slug][$eq]', lineaSlug);
+  const unidades: UnidadDto[] = [];
+  for (let pagina = 1; ; pagina++) {
+    consulta.set('pagination[page]', String(pagina));
+    const datos = await api<UnidadDto[]>(`/api/unidades?${consulta}`);
+    unidades.push(...datos);
+    if (datos.length < 100) return unidades;
+  }
+}
 export const getUnidad = (documentId: string) =>
   api<UnidadDto>(`/api/unidades/${documentId}?populate[choferAsignado]=true&populate[documentos]=true`);
 export const getCauchos = (unidadId: string) => api<DiagramaCauchos>(`/api/unidades/${unidadId}/cauchos`);
@@ -391,7 +401,6 @@ export const programarSalida = (datos: {
   rutaId: string;
   /** Opcional: sin bus la salida no se vende hasta asignarle uno. */
   unidadId?: string;
-  choferId?: string;
   fechaHoraSalida: string;
   rampa?: string;
   rampaId?: number | null;
@@ -402,11 +411,10 @@ export const programarSalida = (datos: {
 export type SalidaParaSerie = ({ rutaId: string; rutaUrbanaId?: never } | { rutaUrbanaId: string; rutaId?: never }) &
   { fechaHoraSalida: string; sinPasajeros?: boolean; rampaId?: number | null };
 
-/** Varias salidas de una vez (todo o nada); el bus y el conductor valen para todas. */
+/** Varias salidas de una vez (todo o nada); si se elige unidad, se aplica a toda la serie. */
 export const programarSerie = (datos: {
   salidas: SalidaParaSerie[];
   unidadId?: string;
-  choferId?: string;
   rampa?: string;
   rampaId?: number | null;
   sinPasajeros?: boolean;
@@ -415,8 +423,8 @@ export const programarSerie = (datos: {
 export const actualizarRampaSalida = (documentId: string, rampaId: number | null) =>
   api<SalidaDto>(`/api/salidas/${documentId}`, { method: 'PUT', body: { data: { rampaId } } });
 
-/** El mismo bus o conductor a varias salidas: las que no se pueden vuelven con el motivo, las demás quedan. */
-export const reasignarVarias = (documentIds: string[], cambios: { unidadId?: string | null; choferId?: string | null }) =>
+/** La misma unidad a varias salidas: las que no se pueden vuelven con el motivo, las demás quedan. */
+export const reasignarVarias = (documentIds: string[], cambios: { unidadId: string | null }) =>
   api<{ asignadas: string[]; fallidas: { documentId: string; motivo: string; detalles: Record<string, unknown> }[] }>('/api/empresa/salidas/asignacion', { method: 'PUT', body: { documentIds, ...cambios } });
 
 /** Ventas de una salida en vivo (solo la línea). */
@@ -444,6 +452,7 @@ export const getVentasSalida = (documentId: string) => api<VentasSalida>(`/api/e
 
 /** Un bus frente a una salida: dónde estará a esa hora y si puede hacerla (si no, por qué). */
 export interface BusParaSalida {
+  choferAsignado: { documentId: string; nombre: string } | null;
   documentId: string;
   numero: string;
   marcaModelo: string | null;
@@ -460,8 +469,8 @@ export interface BusParaSalida {
 export const getBusesParaSalida = (documentId: string) =>
   api<{ origen: string; destino: string; vendidos: number; buses: BusParaSalida[] }>(`/api/empresa/salidas/${documentId}/buses`);
 
-/** Cambia el bus o el conductor de una salida (`null` lo quita). */
-export const reasignarSalida = (documentId: string, cambios: { unidadId?: string | null; choferId?: string | null }) =>
+/** Cambia el bus de una salida (`null` lo quita). */
+export const reasignarSalida = (documentId: string, cambios: { unidadId: string | null }) =>
   api<SalidaDto>(`/api/empresa/salidas/${documentId}/asignacion`, { method: 'PUT', body: cambios });
 
 /** Ciudades comunes a todas las líneas: el origen y el destino de las rutas salen de aquí. */
@@ -506,6 +515,7 @@ export const getSiguientesSerie = (documentId: string) => api<{ serieId: string 
 export const cambiarHoraSalida = (documentId: string, hora: string, alcance: 'esta' | 'siguientes') =>
   api<{ cambiadas: string[]; fallidas: Fallida[] }>(`/api/empresa/salidas/${documentId}/hora`, { method: 'PUT', body: { hora, alcance } });
 export interface BusParaVarias {
+  choferAsignado: { documentId: string; nombre: string } | null;
   documentId: string;
   numero: string;
   marcaModelo: string | null;

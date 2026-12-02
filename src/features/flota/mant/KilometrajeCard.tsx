@@ -38,7 +38,7 @@ export function KilometrajeCard({ unidadId, kilometraje, esEmpresa }: { unidadId
       {data && <GraficoKm dias={data.dias} />}
       {data && !data.conGps && (
         <p className={styles.notaSuave}>
-          Todavía no hay recorridos del GPS. El km sube solo cuando el conductor abre su turno o jornada en la app; mientras tanto, anota el tablero.
+          Todavía no hay recorridos por GPS. La app registra los kilómetros desde que el conductor inicia el turno de su salida programada. También puedes anotar la lectura del tablero.
         </p>
       )}
       {data?.ajustes[0] && (

@@ -14,32 +14,21 @@ const IGUAL = '__igual__';
 /** La hora de una salida en Venezuela, «HH:MM» (para el campo de hora). */
 const horaVe = (iso: string) => new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'America/Caracas' });
 
-/**
- * Bus y conductor de una o varias salidas. Con una (p. ej. la quinta de la
- * serie, se dañó el bus) se cambia solo esa. Con varias (las marcadas en la
- * agenda) se aplica el mismo bus o conductor a todas: las que no se pueden
- * se dicen con su motivo y las demás quedan. Un bus que no tiene puestos para
- * lo ya vendido se ve, pero no se puede escoger.
- */
 export function ModalAsignacion({
   salidas,
   unidades,
-  choferes,
   onCerrar,
   onListo,
 }: {
   salidas: SalidaDto[];
   unidades: UnidadDto[];
-  choferes: { documentId: string; nombre: string }[];
   onCerrar: () => void;
   onListo: (asignadas: number) => void;
 }) {
   const queryClient = useQueryClient();
   const una = salidas.length === 1 ? salidas[0] : null;
   const [unidadId, setUnidadId] = useState(una ? (una.unidad?.documentId ?? '') : IGUAL);
-  const [choferId, setChoferId] = useState(una ? (una.chofer?.documentId ?? '') : IGUAL);
   const [error, setError] = useState<string | null>(null);
-  const [fallidas, setFallidas] = useState<{ documentId: string; motivo: string; detalles: Record<string, unknown> }[] | null>(null);
   // Salida de una serie: aplicar solo a esta o a esta y las siguientes
   const [alcance, setAlcance] = useState<'esta' | 'siguientes'>('esta');
   const [horaNueva, setHoraNueva] = useState(una ? horaVe(una.fechaHoraSalida) : '');
@@ -58,15 +47,8 @@ export function ModalAsignacion({
     : 0;
   const noAlcanza = Boolean(elegida) && puestos < vendidos;
   const quitaBusConVentas = unidadId === '' && vendidos > 0;
-  const cambios = una
-    ? {
-        ...(unidadId !== (una.unidad?.documentId ?? '') ? { unidadId: unidadId || null } : {}),
-        ...(choferId !== (una.chofer?.documentId ?? '') ? { choferId: choferId || null } : {}),
-      }
-    : {
-        ...(unidadId !== IGUAL ? { unidadId: unidadId || null } : {}),
-        ...(choferId !== IGUAL ? { choferId: choferId || null } : {}),
-      };
+  const hayCambio = unidadId !== (una ? una.unidad?.documentId ?? '' : IGUAL);
+  const cambios = { unidadId: unidadId || null };
 
   const guardar = useMutation({
     mutationFn: async () => {
@@ -78,11 +60,13 @@ export function ModalAsignacion({
       return reasignarVarias(salidas.map((s) => s.documentId), cambios);
     },
     onSuccess: (r) => {
-      if (r.fallidas.length) setFallidas(r.fallidas);
-      else onListo(r.asignadas.length);
+      if (!r.fallidas.length) onListo(r.asignadas.length);
+      else void queryClient.invalidateQueries({ queryKey: ['empresa-salidas'] });
     },
     onError: (e) => setError(mensajeDeError(e)),
   });
+
+  const resultadoParcial = guardar.data?.fallidas.length ? guardar.data : null;
 
   // Con una salida: cada bus dice dónde estará a esa hora y si puede hacerla
   const { data: opciones, isLoading: cargandoBuses } = useQuery({
@@ -96,6 +80,7 @@ export function ModalAsignacion({
     queryFn: () => getBusesParaVarias(salidas.map((s) => s.documentId)),
     enabled: !una,
   });
+  const busSeleccionado = (una ? opciones?.buses : opcionesVarias?.buses)?.find(b => b.documentId === unidadId);
   const cambiarHora = useMutation({
     mutationFn: () => cambiarHoraSalida(una!.documentId, horaNueva, alcance === 'siguientes' && masDeUna ? 'siguientes' : 'esta'),
     onSuccess: (r) => {
@@ -118,10 +103,10 @@ export function ModalAsignacion({
 
   return (
     <div className={styles.velo} onClick={onCerrar}>
-      <div className={`${styles.modal} ${styles.modalChico}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Bus y conductor">
+      <div className={`${styles.modal} ${styles.modalChico}`} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Asignar unidad">
         <div className={styles.modalCabecera}>
           <div>
-            <div className={styles.modalTitulo}>{una ? 'Bus y conductor' : 'Asignar a varias salidas'}</div>
+            <div className={styles.modalTitulo}>{una ? 'Unidad de la salida' : 'Asignar unidad a varias salidas'}</div>
             <div className={styles.nota}>
               {titulo}
               {!soloUrbanas && (vendidos ? ` · ${una ? '' : 'la que más lleva: '}${vendidos} puesto${vendidos === 1 ? '' : 's'} vendido${vendidos === 1 ? '' : 's'}` : ' · sin puestos vendidos')}
@@ -130,15 +115,15 @@ export function ModalAsignacion({
           <button type="button" className={styles.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
         </div>
 
-        {fallidas ? (
+        {resultadoParcial ? (
           <div className={styles.modalCuerpo}>
             <div className={styles.aviso}>
-              {fallidas.length === salidas.length
-                ? `No se pudo ninguna de las ${salidas.length}:`
-                : `Quedaron ${salidas.length - fallidas.length} de ${salidas.length}. Estas no se pudieron; las demás ya tienen su ${cambios.unidadId !== undefined ? 'bus' : 'conductor'}:`}
+              {resultadoParcial.asignadas.length
+                ? `Salidas actualizadas: ${resultadoParcial.asignadas.length}. Pendientes: ${resultadoParcial.fallidas.length}.`
+                : 'No se pudo actualizar la asignación.'}
             </div>
             <ul className={styles.fallidas}>
-              {fallidas.map((f) => {
+              {resultadoParcial.fallidas.map((f) => {
                 const s = porId.get(f.documentId);
                 return (
                   <li key={f.documentId}>
@@ -239,17 +224,9 @@ export function ModalAsignacion({
               </label>
             )}
 
-            <label className={ui.field}>
-              <span className={ui.fieldLabel}>Conductor</span>
-              <select className={ui.fieldInput} value={choferId} onChange={(e) => { setChoferId(e.target.value); setError(null); }}>
-                {!una && <option value={IGUAL}>Sin cambiar</option>}
-                <option value="">Por asignar</option>
-                {choferes.map((c) => (
-                  <option key={c.documentId} value={c.documentId}>{c.nombre}</option>
-                ))}
-              </select>
-            </label>
-            <div className={styles.nota}>{soloUrbanas ? 'Para abrir el turno, el conductor debe tener asignada la buseta en Flota.' : 'Se puede dejar sin conductor y asignarlo hasta el momento de salir.'}</div>
+            {busSeleccionado && (busSeleccionado.choferAsignado
+              ? <div className={styles.nota}>Conductor de la unidad · <strong>{busSeleccionado.choferAsignado.nombre}</strong></div>
+              : <div className={styles.aviso} role="status">La unidad {busSeleccionado.numero} está sin conductor. Asígnale uno en Flota para que pueda iniciar el turno.</div>)}
             {error && <div className={styles.aviso}>{error}</div>}
 
             {una && (
@@ -270,15 +247,15 @@ export function ModalAsignacion({
 
         <div className={styles.modalPie}>
           <div className={styles.resumen} />
-          {fallidas ? (
-            <button type="button" className={ui.btnPrimary} onClick={() => onListo(salidas.length - fallidas.length)}>Listo</button>
+          {resultadoParcial ? (
+            <button type="button" className={ui.btnPrimary} onClick={() => onListo(resultadoParcial.asignadas.length)}>Listo</button>
           ) : (
             <>
               <button type="button" className={ui.btnSecondary} onClick={onCerrar}>Cancelar</button>
               <button
                 type="button"
                 className={ui.btnPrimary}
-                disabled={!Object.keys(cambios).length || noAlcanza || quitaBusConVentas || guardar.isPending}
+                disabled={!hayCambio || noAlcanza || quitaBusConVentas || guardar.isPending}
                 onClick={() => { setError(null); guardar.mutate(); }}
               >
                 {guardar.isPending ? 'Guardando…' : una ? (alcance === 'siguientes' && masDeUna ? `Guardar en ${siguientes!.documentIds.length}` : 'Guardar cambios') : `Asignar a ${salidas.length}`}
