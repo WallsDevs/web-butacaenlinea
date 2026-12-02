@@ -19,6 +19,7 @@ export interface Referencia {
   terminal?: boolean;
   /** Parada común de la línea (con nombre, guardada para reusarla). */
   comun?: boolean;
+  lugarId?: number;
 }
 
 /** Con más paradas que esto, solo se muestran las principales (como las ciudades en el mapa de viaje). */
@@ -91,7 +92,7 @@ export function MapaParadas({
 }: {
   paradas: ParadaUrbana[];
   recorrido: [number, number][];
-  onAgregar?: (lat: number, lng: number, nombre?: string) => void;
+  onAgregar?: (lat: number, lng: number, nombre?: string, lugarId?: number) => void;
   onMover?: (indice: number, lat: number, lng: number) => void;
   /** Con esto, el mapa trae un buscador de sitios de la zona en pantalla (sectores, calles, plazas). */
   onBuscar?: (l: LugarMapa) => void;
@@ -251,7 +252,7 @@ export function MapaParadas({
           .bindTooltip(`<strong>${escapar(r.nombre)}</strong><br><span style="opacity:.7">Parada común${r.rutas.length ? ` · ${escapar(r.rutas.join(' · '))}` : ''}</span>`, { direction: 'top', offset: [0, -6] })
           .on('click', (e) => {
             L.DomEvent.stopPropagation(e);
-            agregarRef.current?.(r.lat, r.lng, r.nombre);
+            agregarRef.current?.(r.lat, r.lng, r.nombre, r.lugarId);
           })
           .addTo(capa);
         continue;
@@ -260,7 +261,7 @@ export function MapaParadas({
         .bindTooltip(`<strong>${escapar(r.nombre)}</strong><br><span style="opacity:.7">${escapar(r.rutas.join(' · '))}</span>`, { direction: 'top', offset: [0, -4] })
         .on('click', (e) => {
           L.DomEvent.stopPropagation(e);
-          agregarRef.current?.(r.lat, r.lng, r.nombre);
+          agregarRef.current?.(r.lat, r.lng, r.nombre, r.lugarId);
         })
         .addTo(capa);
     }

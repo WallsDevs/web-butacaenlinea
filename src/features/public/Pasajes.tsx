@@ -1,3 +1,5 @@
+import { resolverPuntoEmbarque } from '../../lib/embarque';
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import { useEffect, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -6,7 +8,7 @@ import { useSeo } from '../../lib/seo';
 import { BuscadorPasajes } from './BuscadorPasajes';
 import { AvisoRuta } from './AvisoRuta';
 import { useBooking } from './useBooking';
-import { type SalidaPublica, type ViajeLd, RUTA_PRECIOS, TEMPORADAS, ZONA, datosEstructurados, filasSalidas, resumenPar, rutaCiudad, rutaLinea, rutaPar, rutaTemporada, separarPar, slug, textosCiudad, textosGuia, textosIndice, textosPar } from '../../seo/contenido.mjs';
+import { type SalidaPublica, type ViajeLd, RUTA_PRECIOS, TEMPORADAS, ZONA, agruparRutasPorTrayecto, datosEstructurados, filasSalidas, resumenPar, rutaCiudad, rutaLinea, rutaPar, rutaTemporada, separarPar, slug, textosCiudad, textosGuia, textosIndice, textosPar } from '../../seo/contenido.mjs';
 import { TERMINALES, nombreVisible, rutaTerminal, todasLasGuias } from '../../seo/guias.mjs';
 import CIUDADES_RESPALDO from '../../seo/ciudades.json';
 import styles from './pasajes.module.css';
@@ -48,20 +50,7 @@ export default function Pasajes() {
   const filas = useMemo(() => filasSalidas((salidasPar ?? []) as unknown as SalidaPublica[], tasaBcv), [salidasPar, tasaBcv]);
 
   // Una ruta de la línea por par (la ida y su vuelta enlazada son pares distintos)
-  const pares = useMemo(() => {
-    const m = new Map<string, { origen: string; destino: string; precio: number | null; duracionMin: number | null; distanciaKm: number | null; terminalSalida: string | null; terminalLlegada: string | null }>();
-    for (const r of rutas ?? []) {
-      if (!r.origen || !r.destino) continue;
-      const k = `${r.origen}→${r.destino}`;
-      const precio = (r.tarifas ?? []).map((t) => Number(t.precioUsd)).filter((n) => n > 0);
-      const min = precio.length ? Math.min(...precio) : null;
-      const actual = m.get(k);
-      const lugar = (l: unknown) => (l && typeof l === 'object' ? ((l as { nombre?: string }).nombre ?? null) : null);
-      if (!actual) m.set(k, { origen: r.origen, destino: r.destino, precio: min, duracionMin: r.duracionMin || null, distanciaKm: r.distanciaKm || null, terminalSalida: lugar((r as { origenLugar?: unknown }).origenLugar), terminalLlegada: lugar((r as { destinoLugar?: unknown }).destinoLugar) });
-      else if (min != null && (actual.precio == null || min < actual.precio)) actual.precio = min;
-    }
-    return [...m.values()];
-  }, [rutas]);
+  const pares = useMemo(() => agruparRutasPorTrayecto(rutas), [rutas]);
 
   // Guías: rutas que la gente busca y que todavía ninguna línea vende aquí (ver seo/guias.mjs)
   const guias = useMemo(() => todasLasGuias(ciudades), [ciudades]);
@@ -101,7 +90,7 @@ export default function Pasajes() {
     ruta = rutaPar(origen.nombre, destino.nombre);
     const resumen = resumenPar(filas, { precioDesde: par?.precio ?? null, tasaBcv });
     t = textosPar(origen.nombre, destino.nombre, { precioDesde: par?.precio, duracionMin: par?.duracionMin, distanciaKm: par?.distanciaKm, resumen, terminalSalida: par?.terminalSalida ?? null, terminalLlegada: par?.terminalLlegada ?? null });
-    viajes = filas.map((f) => ({ ...f, origen: origen.nombre, destino: destino.nombre, terminalSalida: par?.terminalSalida ?? null, terminalLlegada: par?.terminalLlegada ?? null }));
+    viajes = filas.map((f) => ({ ...f, origen: origen.nombre, destino: destino.nombre }));
     migas = [...migas, { nombre: origen.nombre, ruta: rutaCiudad(origen.nombre) }, { nombre: `${origen.nombre} a ${destino.nombre}`, ruta }];
   } else if (ciudad) {
     ruta = rutaCiudad(ciudad.nombre);
@@ -189,7 +178,10 @@ export default function Pasajes() {
                     <td className={styles.cFecha}>{f.fecha}</td>
                     <td className={`${styles.hora} ${styles.cHora}`}>{f.hora}</td>
                     <td className={styles.cLlega}>{f.horaLlegada ? <><span className={styles.soloMovil}>llega </span>{f.horaLlegada}</> : '—'}</td>
-                    <td className={styles.cLinea}>{f.linea ?? ''}</td>
+                    <td className={styles.cLinea}>
+                      {f.linea}
+                      {f.ruta && <small className={styles.embarque}><PuntoSalida punto={resolverPuntoEmbarque(f.ruta)} conMapa /></small>}
+                    </td>
                     <td className={styles.cPrecio}>{f.pagoABordo && f.desdeBs != null ? 'Bs ' + f.desdeBs.toLocaleString('es-VE') : f.desdeUsd != null ? <>${f.desdeUsd}{f.desdeBs ? <span> · Bs {f.desdeBs.toLocaleString('es-VE')}</span> : null}</> : '—'}</td>
                     <td className={styles.cComprar}>{f.pagoABordo ? 'Pago a bordo' : <Link to={`/salidas/${f.id}/asientos`}>Comprar</Link>}</td>
                   </tr>

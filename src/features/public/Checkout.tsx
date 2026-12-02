@@ -1,3 +1,4 @@
+import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,7 +23,7 @@ function motivoEmision(e: unknown): string {
   if (esSinConexion(e) || !(e instanceof ApiError)) return 'Sin conexión con el servidor. Revisa tu internet e intenta de nuevo; tus puestos siguen apartados mientras corre el tiempo.';
   switch (e.code) {
     case 'linea_sin_venta':
-      return 'Esta línea no está vendiendo en línea en este momento. Compra en la taquilla del terminal o escoge otra salida.';
+      return 'Esta línea no está vendiendo en línea en este momento. Consulta con la línea o escoge otra salida.';
     case 'sistema_de_la_linea_no_responde':
       return 'El sistema de la línea no respondió. No se cobró nada: intenta de nuevo en un momento.';
     case 'asientos_no_disponibles':
@@ -427,6 +428,7 @@ export default function Checkout() {
             llegadaHora: s ? hora(s.fechaHoraLlegada) : '',
             puestos: pasajeros.map((p) => p.asientoId).join('·'),
             piso: pisoLabel,
+            puntoEmbarque: s?.ruta && resolverPuntoEmbarque(s?.ruta),
             rampa: s?.rampa?.replace('Rampa ', ''),
             aborda: s ? hora(new Date(new Date(s.fechaHoraSalida).getTime() - 40 * 60000).toISOString()) : undefined,
             totalUsd: total,

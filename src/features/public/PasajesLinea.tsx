@@ -36,7 +36,7 @@ export default function PasajesLinea() {
     return [...m.values()];
   }, [rutas]);
   const filas = useMemo(
-    () => filasSalidas((salidas ?? []) as unknown as SalidaPublica[], Number(tasas?.bcv) || null).map((f, i) => ({ ...f, ruta: salidas?.[i]?.ruta ?? null })),
+    () => filasSalidas((salidas ?? []) as unknown as SalidaPublica[], Number(tasas?.bcv) || null),
     [salidas, tasas]
   );
 

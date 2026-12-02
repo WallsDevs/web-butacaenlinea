@@ -27,6 +27,8 @@ export function PillTabs<T extends string>({
         {items.map((it) => (
           <button
             key={it.id}
+            type="button"
+            aria-pressed={value === it.id}
             onClick={() => onChange(it.id)}
             className={`${styles.pill} ${styles.pillLoose} ${value === it.id ? styles.pillLooseActive : ''}`}
           >
@@ -41,6 +43,8 @@ export function PillTabs<T extends string>({
       {items.map((it) => (
         <button
           key={it.id}
+          type="button"
+          aria-pressed={value === it.id}
           onClick={() => onChange(it.id)}
           className={`${styles.pill} ${value === it.id ? styles.pillActive : ''}`}
         >

@@ -1,3 +1,4 @@
+import type { LugarRuta, PuntoEmbarqueDto, RutaDto, TipoSalida } from '../lib/api/types';
 export const DOMINIO: string;
 export const MARCA: string;
 export function slug(t: string): string;
@@ -10,15 +11,18 @@ export function textosCiudad(ciudad: string, estado: string | null | undefined, 
 export const ZONA: string;
 export function horaVe(iso: string): string;
 export function fechaVe(iso: string): string;
-export interface SalidaPublica { ruta?: { tipoViaje?: string; tarifaBs?: number | null } | null; documentId?: string | null; fechaHoraSalida: string; fechaHoraLlegada?: string | null; preciosUsd?: Record<string, number> | null; linea?: { nombre?: string | null; slug?: string | null } | null }
+export interface RutaPublica { origen?: string; destino?: string; tipoViaje?: TipoSalida; tarifaBs?: number | null; puntoEmbarque?: PuntoEmbarqueDto | null; origenLugar?: LugarRuta | null; destinoLugar?: LugarRuta | null }
+export interface TrayectoPublico { origen: string; destino: string; precio: number | null; duracionMin: number | null; distanciaKm: number | null; terminalSalida: string | null; terminalLlegada: string | null; cambio: string | null }
+export function agruparRutasPorTrayecto(rutas: RutaDto[] | null | undefined): TrayectoPublico[];
+export interface SalidaPublica { ruta?: RutaPublica | null; documentId?: string | null; fechaHoraSalida: string; fechaHoraLlegada?: string | null; preciosUsd?: Record<string, number> | null; linea?: { nombre?: string | null; slug?: string | null } | null }
 export function soloPagoABordo(s: Pick<SalidaPublica, 'ruta' | 'preciosUsd'>): boolean;
-export interface FilaSalida { pagoABordo: boolean; id: string | null | undefined; salida: string; llegada: string | null; fecha: string; hora: string; horaLlegada: string | null; linea: string | null; lineaSlug: string | null; clases: string[]; desdeUsd: number | null; desdeBs: number | null }
+export interface FilaSalida { ruta: RutaPublica | null; pagoABordo: boolean; id: string | null | undefined; salida: string; llegada: string | null; fecha: string; hora: string; horaLlegada: string | null; linea: string | null; lineaSlug: string | null; clases: string[]; desdeUsd: number | null; desdeBs: number | null }
 export function filasSalidas(salidas: SalidaPublica[] | null | undefined, tasaBcv: number | null): FilaSalida[];
 export interface ResumenPar { desdeUsd: number | null; desdeBs: number | null; salidasSemana: number; primera: string | null; ultima: string | null; lineaBarata: { nombre: string; desdeUsd: number } | null; lineas: string[] }
 export function resumenPar(filas: FilaSalida[], opciones?: { precioDesde?: number | null; tasaBcv?: number | null }): ResumenPar;
 export function textosPar(origen: string, destino: string, info?: { precioDesde?: number | null; duracionMin?: number | null; distanciaKm?: number | null; lineas?: string[]; resumen?: ResumenPar | null; terminalSalida?: string | null; terminalLlegada?: string | null }): Textos & { respuesta: string | null; preguntas: Pregunta[]; datos: { k: string; v: string }[] };
 export function textosIndice(): Textos;
-export interface ViajeLd extends FilaSalida { origen: string; destino: string; terminalSalida?: string | null; terminalLlegada?: string | null }
+export interface ViajeLd extends FilaSalida { origen: string; destino: string }
 export function datosEstructurados(ruta: string, migas: { nombre: string; ruta: string }[], preguntas?: Pregunta[], viajes?: ViajeLd[]): object[];
 export function rutaLinea(slugLinea: string): string;
 export const RUTA_PRECIOS: string;

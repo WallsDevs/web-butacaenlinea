@@ -35,7 +35,7 @@ export default function PasajesTemporada() {
     return [...m.values()].sort((a, b) => (a.precio ?? 999) - (b.precio ?? 999));
   }, [rutas]);
   const filas = useMemo(
-    () => filasSalidas((salidas ?? []) as unknown as SalidaPublica[], Number(tasas?.bcv) || null).map((f, i) => ({ ...f, ruta: salidas?.[i]?.ruta ?? null })),
+    () => filasSalidas((salidas ?? []) as unknown as SalidaPublica[], Number(tasas?.bcv) || null),
     [salidas, tasas]
   );
 

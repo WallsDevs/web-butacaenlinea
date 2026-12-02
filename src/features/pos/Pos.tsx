@@ -1,3 +1,4 @@
+import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -749,6 +750,7 @@ export default function Pos() {
                 llegadaHora: hora(salida.fechaHoraLlegada),
                 puestos: boleto.asientoId,
                 piso: `${boleto.piso}${boleto.claseServicio === 'vip' ? ' VIP' : ''}`,
+                puntoEmbarque: salida.ruta && resolverPuntoEmbarque(salida.ruta),
                 rampa: salida.rampa?.replace('Rampa ', ''),
                 pasajeroNombre: boleto.pasajeroNombre,
                 pasajeroDoc: boleto.pasajeroDocumento,

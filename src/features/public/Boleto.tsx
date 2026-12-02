@@ -1,3 +1,4 @@
+import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -33,7 +34,11 @@ export default function Boleto() {
     queryKey: ['boleto', codigo, usuarioId],
     queryFn: () => getBoletoPorCodigo(codigo!),
     enabled: Boolean(codigo),
-    staleTime: Infinity,
+    staleTime: 0,
+    refetchInterval: query => {
+      const b = query.state.data;
+      return b?.estado === 'emitido' && b.salida.ruta?.tipoViaje === 'nacional' ? 30_000 : false;
+    },
     gcTime: Infinity,
     // Un boleto que no existe no aparece por reintentar; una caída del servidor sí se recupera
     retry: (n, e) => !(e instanceof ApiError && [401, 403, 404].includes(e.status)) && n < 2,
@@ -134,7 +139,7 @@ export default function Boleto() {
           <button type="button" onClick={() => refetch()} style={{ background: 'none', border: 0, padding: 0, color: 'inherit', fontWeight: 700, textDecoration: 'underline', cursor: 'pointer' }}>
             Volver a intentar
           </button>
-          {' '}· En el terminal también te ubican por el folio {boleto.folio}.
+          {' '}· La línea puede ubicar tu boleto por el folio {boleto.folio}.
         </div>
       )}
 
@@ -154,6 +159,7 @@ export default function Boleto() {
             llegadaHora: hora(boleto.salida.fechaHoraLlegada),
             puestos: boleto.asientoId,
             piso: `${boleto.piso}${boleto.claseServicio === 'vip' ? ' VIP' : ''}`,
+            puntoEmbarque: boleto.salida.ruta && resolverPuntoEmbarque(boleto.salida.ruta),
             rampa: boleto.salida.rampa?.replace('Rampa ', ''),
             pasajeroNombre: boleto.pasajeroNombre,
             pasajeroDoc: boleto.pasajeroDocumento,

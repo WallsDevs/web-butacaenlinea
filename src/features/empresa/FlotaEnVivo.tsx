@@ -58,7 +58,7 @@ export default function FlotaEnVivo() {
   const escenarioRef = useRef<HTMLDivElement>(null);
   const alto = useAltoRestante(escenarioRef);
 
-  const { data: flota, isLoading } = useQuery({ queryKey: ['flota-en-vivo'], queryFn: getFlotaEnVivo, refetchInterval: 15_000 });
+  const { data: flota, isLoading, isError, refetch } = useQuery({ queryKey: ['flota-en-vivo'], queryFn: getFlotaEnVivo, refetchInterval: 15_000 });
   const unidad = (flota ?? []).find((u) => u.documentId === elegida) ?? null;
   const { data: recorrido } = useQuery({
     queryKey: ['recorrido', elegida],
@@ -168,7 +168,7 @@ export default function FlotaEnVivo() {
           <span className={`${styles.punto} ${enCamino ? '' : styles.apagado}`} aria-hidden />
           <span className={styles.titulo}>Unidades</span>
           <span className={styles.resumen}>
-            {isLoading ? 'cargando…' : `${enCamino} con señal · ${flota?.length ?? 0} en total`}
+            {isLoading ? 'Cargando…' : flota ? `${enCamino} con señal · ${flota.length} en total` : ''}
           </span>
           <button
             type="button"
@@ -186,8 +186,9 @@ export default function FlotaEnVivo() {
         {!plegado && (
           <>
             <div className={styles.lista}>
+              {isError && <p role="alert" className={styles.error}>No se pudo actualizar la flota. <button onClick={() => void refetch()}>Reintentar</button></p>}
               {(flota ?? []).map((u) => (
-                <button key={u.documentId} type="button" className={`${styles.fila} ${elegida === u.documentId ? styles.filaElegida : ''}`} onClick={() => elegir(u.documentId)}>
+                <button key={u.documentId} type="button" aria-pressed={elegida === u.documentId} className={`${styles.fila} ${elegida === u.documentId ? styles.filaElegida : ''}`} onClick={() => elegir(u.documentId)}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <span className={`${styles.punto} ${u.jornada && u.posicion?.viva ? '' : styles.apagado}`} aria-hidden />
                     <strong>Unidad {u.numero}</strong>
@@ -200,7 +201,7 @@ export default function FlotaEnVivo() {
                   {u.ruta && <span style={{ display: 'block', fontSize: 12, color: 'var(--blue-700)', marginTop: 2, paddingLeft: 16 }}>{u.ruta.nombre}</span>}
                 </button>
               ))}
-              {!isLoading && !flota?.length && <div style={{ padding: 14, fontSize: 13, color: 'var(--text-soft)' }}>Todavía no hay unidades. Créalas en la pestaña Unidades.</div>}
+              {!isLoading && !isError && !flota?.length && <div style={{ padding: 14, fontSize: 13, color: 'var(--text-soft)' }}>Aún no hay unidades registradas en la línea.</div>}
             </div>
             <div className={styles.pie}>
               {unidad ? (
@@ -213,7 +214,7 @@ export default function FlotaEnVivo() {
                   </button>
                 </>
               ) : (
-                <>Toca una unidad para centrar el mapa en ella. En gris: más de 10 min sin señal, en su última posición conocida.</>
+                flota?.length ? 'Elige una unidad para ver su recorrido. Las marcas grises indican más de 10 minutos sin señal.' : 'La ubicación se actualiza mientras el conductor tiene un turno abierto.'
               )}
             </div>
           </>

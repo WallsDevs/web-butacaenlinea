@@ -3,7 +3,7 @@ import { BuscadorSitios } from '../../components/ui/BuscadorSitios';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { lugarEn, type Ciudad, type LugarMapa } from '../../lib/api/endpoints';
-import type { LugarRuta } from '../../lib/api/types';
+import type { LugarRuta, TipoViaje } from '../../lib/api/types';
 import { trazarPorCalles } from '../urbano/trazado';
 import styles from '../../components/ui/MarcoMapa.module.css';
 
@@ -43,6 +43,7 @@ function icono(letra: string, activo: boolean) {
  */
 export function MapaTrayecto({
   ciudades,
+  tipoViaje,
   origen,
   destino,
   origenLugar,
@@ -53,6 +54,7 @@ export function MapaTrayecto({
   onMarcando,
 }: {
   ciudades: Ciudad[];
+  tipoViaje: TipoViaje;
   origen: string | null;
   destino: string | null;
   origenLugar: LugarRuta | null;
@@ -76,8 +78,8 @@ export function MapaTrayecto({
     const c = nombre ? ciudades.find((x) => x.nombre === nombre) : null;
     return c?.lat != null && c.lng != null ? [c.lat, c.lng] : null;
   };
-  const puntoA: [number, number] | null = origenLugar ? [origenLugar.lat, origenLugar.lng] : centroDe(origen);
-  const puntoB: [number, number] | null = destinoLugar ? [destinoLugar.lat, destinoLugar.lng] : centroDe(destino);
+  const puntoA: [number, number] | null = origenLugar?.lat != null && origenLugar.lng != null ? [origenLugar.lat, origenLugar.lng] : centroDe(origen);
+  const puntoB: [number, number] | null = destinoLugar?.lat != null && destinoLugar.lng != null ? [destinoLugar.lat, destinoLugar.lng] : centroDe(destino);
 
   // Los callbacks cambian en cada render; el mapa se crea una sola vez
   const elegirRef = useRef<(l: LugarMapa, punta?: Punta) => void>(() => {});
@@ -165,8 +167,10 @@ export function MapaTrayecto({
     capa.clearLayers();
     const poner = (p: [number, number] | null, punta: Punta, nombre: string) => {
       if (!p) return;
+      const etiqueta = document.createElement('span');
+      etiqueta.textContent = nombre;
       const m = L.marker(p, { icon: icono(punta === 'origen' ? 'A' : 'B', marcando === punta), draggable: true, autoPan: true, zIndexOffset: 1000 })
-        .bindTooltip(nombre, { direction: 'top', offset: [0, -40] })
+        .bindTooltip(etiqueta, { direction: 'top', offset: [0, -40] })
         .addTo(capa);
       m.on('dragend', () => {
         const ll = m.getLatLng();
@@ -175,8 +179,8 @@ export function MapaTrayecto({
       });
       m.on('click', () => setMarcando(punta));
     };
-    poner(puntoA, 'origen', origenLugar?.nombre ? `${origenLugar.nombre} · ${origen}` : (origen ?? 'Salida'));
-    poner(puntoB, 'destino', destinoLugar?.nombre ? `${destinoLugar.nombre} · ${destino}` : (destino ?? 'Llegada'));
+    poner(puntoA, 'origen', origenLugar?.lat != null && origenLugar.nombre ? `${origenLugar.nombre} · ${origen}` : (origen ?? 'Salida'));
+    poner(puntoB, 'destino', destinoLugar?.lat != null && destinoLugar.nombre ? `${destinoLugar.nombre} · ${destino}` : (destino ?? 'Llegada'));
     const mapa = mapaRef.current;
     if (mapa) {
       if (puntoA && puntoB) mapa.fitBounds(L.latLngBounds([puntoA, puntoB]), { padding: [48, 48], maxZoom: 12 });
@@ -225,7 +229,7 @@ export function MapaTrayecto({
           modo="pais"
           ciudades={ciudades}
           etiqueta={`Buscar el sitio de ${marcando === 'origen' ? 'salida' : 'llegada'}`}
-          placeholder={marcando === 'origen' ? 'Buscar la salida: terminal, plaza o ciudad' : 'Buscar la llegada: terminal, plaza o ciudad'}
+          placeholder={marcando === 'destino' ? 'Buscar el lugar de llegada' : tipoViaje === 'nacional' ? 'Buscar el terminal de salida' : 'Buscar la parada de salida'}
           onElegir={(l) => elegir(l)}
         />
 

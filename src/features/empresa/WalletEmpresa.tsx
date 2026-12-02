@@ -5,6 +5,7 @@ import { ApiError } from '../../lib/api/client';
 import { Field } from '../../components/ui/Field';
 import { StatusChip } from '../../components/ui/StatusChip';
 import ui from '../../components/ui/ui.module.css';
+import css from './FinanzasLinea.module.css';
 
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
 const NOMBRE_TIPO: Record<CuentaRetiro['tipo'], string> = { pago_movil: 'Pago Móvil', transferencia: 'Transferencia' };
@@ -47,16 +48,12 @@ export function WalletEmpresa() {
   });
 
   return (
-    <div className={ui.card} style={{ padding: 24 }}>
-      <div style={{ fontSize: 12, letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--text-faint)', fontWeight: 700 }}>Saldo disponible</div>
-      <div style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.02em', marginTop: 4 }}>
-        {wallet ? bs(wallet.saldoBs) : errorWallet ? '—' : '…'}
-      </div>
-      <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-        {errorWallet
-          ? `No se pudo leer el saldo (${errorWallet instanceof ApiError ? `${errorWallet.status || 'sin conexión'} · ${errorWallet.code}` : String(errorWallet)}).`
-          : 'Lo que vendes por Butaca (pasajes urbanos, boletos de viaje y depósitos de taquilla), ya con la comisión descontada.'}
-      </div>
+    <section className={`${css.caja} ${css.balance}`}>
+      <h2 className={css.titulo}>Saldo disponible</h2>
+      <strong>{wallet ? bs(wallet.saldoBs) : errorWallet ? '—' : '…'}</strong>
+      <p className={css.nota}>
+        {errorWallet ? 'No se pudo consultar el saldo de la línea.' : 'Saldo neto después de la comisión de Butaca.'}
+      </p>
 
       {mensaje && (
         <div style={{ fontSize: 13, color: 'var(--ok-text)', background: 'var(--ok-bg)', borderRadius: 12, padding: '10px 12px', marginTop: 14 }}>{mensaje}</div>
@@ -65,7 +62,7 @@ export function WalletEmpresa() {
 
       {cuentas && !cuentas.length ? (
         <div style={{ fontSize: 13, color: 'var(--text-soft)', background: 'var(--tint-50)', borderRadius: 12, padding: '10px 12px', marginTop: 16 }}>
-          Para retirar, guarda primero la cuenta de la línea en <strong>Cuentas para retiros</strong>, aquí debajo. Se guarda una vez.
+          Para retirar, guarda primero la cuenta de la línea en «Cuentas para retiros».
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, marginTop: 16 }}>
@@ -88,7 +85,7 @@ export function WalletEmpresa() {
           </button>
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -117,12 +114,9 @@ export function CuentasRetiro() {
   const listo = form && form.banco.trim() && form.numero.trim() && form.titular.trim();
 
   return (
-    <div className={ui.card} style={{ padding: 24 }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 17 }}>Cuentas para retiros</div>
-          <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 2 }}>A dónde te transfiere la plataforma. Se guardan una vez.</div>
-        </div>
+    <section className={css.caja}>
+      <div className={css.filaAcciones}>
+        <h2 className={css.titulo}>Cuentas para retiros</h2>
         {!form && (
           <button className={ui.btnSecondary} style={{ marginLeft: 'auto', fontSize: 13 }} onClick={() => setForm({ ...NUEVA, predeterminada: !cuentas?.length })}>
             Agregar cuenta
@@ -132,8 +126,8 @@ export function CuentasRetiro() {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 14 }}>
         {(cuentas ?? []).map((c) => (
-          <div key={c.id} style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', border: '1px solid var(--border)', borderRadius: 'var(--r-12)' }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
+          <div key={c.id} className={css.cuentaGuardada}>
+            <div>
               <div style={{ fontWeight: 600, fontSize: 14 }}>
                 {c.alias || NOMBRE_TIPO[c.tipo]}{' '}
                 {c.predeterminada && <StatusChip tono="info" size="sm">Predeterminada</StatusChip>}
@@ -156,7 +150,7 @@ export function CuentasRetiro() {
       </div>
 
       {form && (
-        <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--border)', display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 12 }}>
+        <div className={css.formCuenta}>
           <label className={ui.field}>
             <span className={ui.fieldLabel}>Tipo</span>
             <select className={ui.fieldInput} value={form.tipo} onChange={(e) => setForm({ ...form, tipo: e.target.value as CuentaRetiro['tipo'] })}>
@@ -182,6 +176,6 @@ export function CuentasRetiro() {
           </div>
         </div>
       )}
-    </div>
+    </section>
   );
 }

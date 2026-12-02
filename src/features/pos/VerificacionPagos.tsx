@@ -8,7 +8,9 @@ import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 
 import ui from '../../components/ui/ui.module.css';
 import marco from '../flota/flota.module.css';
-import styles from './pos.module.css';
+import css from '../empresa/FinanzasLinea.module.css';
+import { EstadoFinanzas } from '../empresa/EstadoFinanzas';
+import type { BoletoPorVerificar, BoletoReembolso } from '../../lib/api/types';
 
 const NOMBRE_METODO: Record<string, string> = {
   pago_movil: 'Pago Móvil',
@@ -25,6 +27,22 @@ const fmt = (monto: number, moneda: string) =>
       ? `$ ${Math.round(monto).toLocaleString('es-CO')} COP`
       : `Bs ${monto.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
 
+function DatosPago({ boleto }: { boleto: BoletoPorVerificar | BoletoReembolso }) {
+  return <>
+    <td data-label="Pasajero">{boleto.pasajeroNombre}
+      <small>{boleto.folio}{'asientoId' in boleto && boleto.asientoId && ` · Puesto ${boleto.asientoId}`}</small>
+      {'anuladoEn' in boleto && <small>{boleto.pasajeroTelefono || 'Sin teléfono registrado'}</small>}
+    </td>
+    <td data-label="Salida">{boleto.salida?.destino || '—'}
+      {boleto.salida && <small>{fechaCorta(boleto.salida.fechaHoraSalida)} · {hora(boleto.salida.fechaHoraSalida)}</small>}
+    </td>
+    <td data-label="Pago"><strong>{fmt(boleto.montoCobrado, boleto.monedaPago)}</strong><small>{NOMBRE_METODO[boleto.metodoPago] ?? boleto.metodoPago}</small></td>
+    <td data-label="Referencia">{boleto.referenciaPago || '—'}
+      {'comprobanteUrl' in boleto && boleto.comprobanteUrl && <small><a href={urlMedia(boleto.comprobanteUrl) ?? undefined} target="_blank" rel="noreferrer">Ver comprobante</a></small>}
+    </td>
+  </>;
+}
+
 /**
  * Pagos de la línea. Toda la plata de lo vendido en línea entra a Butaca, que
  * verifica los pagos contra su banco: aquí la línea solo ve qué boletos están
@@ -34,14 +52,14 @@ const fmt = (monto: number, moneda: string) =>
 export default function VerificacionPagos() {
   const queryClient = useQueryClient();
 
-  const { data: pendientes, isLoading } = useQuery({
+  const { data: pendientes, isLoading, isError, refetch } = useQuery({
     queryKey: ['por-verificar'],
     queryFn: getBoletosPorVerificar,
     refetchInterval: 30000,
   });
 
   const esEmpresa = useAuth((s) => s.usuario)?.role?.type === 'empresa';
-  const { data: reembolsos } = useQuery({
+  const { data: reembolsos, isError: errorReembolsos, refetch: recargarReembolsos } = useQuery({
     queryKey: ['reembolsos'],
     queryFn: getReembolsos,
     enabled: esEmpresa,
@@ -52,105 +70,49 @@ export default function VerificacionPagos() {
   });
 
   return (
-    <div className={marco.contenido} style={{ maxWidth: 1100 }}>
-      <EncabezadoPantalla
-        titulo="Pagos"
-        chip={!isLoading && <StatusChip tono={pendientes?.length ? 'warn' : 'ok'}>{pendientes?.length ?? 0} en revisión</StatusChip>}
-        descripcion="Toda venta en línea se paga a Butaca, que confirma el pago contra su banco. Cuando lo confirma, el boleto queda pagado y el neto se suma a tu saldo. Aquí ves lo que está en revisión."
-      />
+    <div className={`${marco.contenido} ${css.superficie}`}>
+      <EncabezadoPantalla titulo="Pagos" descripcion="Consulta la verificación de las ventas en línea y registra las devoluciones de tu taquilla." />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {(pendientes ?? []).map((b) => (
-          <div key={b.documentId} className={ui.card} style={{ padding: 18 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-              <span className={styles.apartadoCuadro}>{b.asientoId}</span>
-              <div style={{ minWidth: 180 }}>
-                <div style={{ fontWeight: 700, fontSize: 15 }}>{b.pasajeroNombre}</div>
-                <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-                  {b.folio} · {b.salida?.destino}
-                  {b.salida ? ` · ${fechaCorta(b.salida.fechaHoraSalida)} ${hora(b.salida.fechaHoraSalida)}` : ''}
-                </div>
-              </div>
-              <div style={{ minWidth: 150 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                  {NOMBRE_METODO[b.metodoPago] ?? b.metodoPago}
-                </div>
-                <div style={{ fontWeight: 700, fontSize: 16 }}>{fmt(b.montoCobrado, b.monedaPago)}</div>
-              </div>
-              <div style={{ minWidth: 140 }}>
-                <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>Referencia</div>
-                <div style={{ fontWeight: 700, letterSpacing: '0.06em' }}>{b.referenciaPago || '—'}</div>
-                {b.comprobanteUrl && (
-                  <a href={urlMedia(b.comprobanteUrl) ?? undefined} target="_blank" rel="noreferrer" style={{ fontSize: 12, fontWeight: 700 }}>
-                    Ver captura del pago
-                  </a>
-                )}
-              </div>
-              <div style={{ marginLeft: 'auto' }}>
-                <StatusChip tono="warn">En revisión por Butaca</StatusChip>
-              </div>
+      {esEmpresa && errorReembolsos && <section className={css.panel}><EstadoFinanzas icono="pagos" mensaje="No se pudieron cargar los reembolsos." reintentar={() => void recargarReembolsos()} /></section>}
+      {esEmpresa && Boolean(reembolsos?.length) && (
+        <section className={css.panel}>
+          <div className={css.cabecera}>
+            <div>
+              <h2>Reembolsos pendientes</h2>
+              <p>Contacta al pasajero y devuelve el importe por el medio de pago original antes de registrarlo aquí.</p>
             </div>
+            <StatusChip tono="warn">{reembolsos!.length} por devolver</StatusChip>
           </div>
-        ))}
-        {!isLoading && !pendientes?.length && (
-          <div className={ui.card} style={{ padding: 32, textAlign: 'center', color: 'var(--text-soft)' }}>
-            No hay pagos en revisión.
-          </div>
-        )}
-      </div>
-
-      {esEmpresa && (reembolsos?.length ?? 0) > 0 && (
-        <>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, margin: '34px 0 6px' }}>
-            <h2 style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.02em' }}>Reembolsos pendientes</h2>
-            <StatusChip tono="warn">{reembolsos!.length}</StatusChip>
-          </div>
-          <p style={{ fontSize: 14, color: 'var(--text-soft)', marginBottom: 16 }}>
-            Boletos anulados por cancelación de salida con dinero cobrado. Contacta al pasajero,
-            devuélvele el pago por tu canal y márcalo aquí — queda auditado.
-          </p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            {reembolsos!.map((b) => (
-              <div key={b.documentId} className={ui.card} style={{ padding: 18 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
-                  <div style={{ minWidth: 190 }}>
-                    <div style={{ fontWeight: 700, fontSize: 15 }}>{b.pasajeroNombre}</div>
-                    <div style={{ fontSize: 12, color: 'var(--text-soft)' }}>
-                      {b.folio} · {b.salida?.destino}
-                      {b.salida ? ` · ${fechaCorta(b.salida.fechaHoraSalida)} ${hora(b.salida.fechaHoraSalida)}` : ''}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--blue-700)', fontWeight: 600 }}>
-                      {b.pasajeroTelefono ? `Tel: ${b.pasajeroTelefono}` : 'Sin teléfono registrado'}
-                    </div>
-                  </div>
-                  <div style={{ minWidth: 150 }}>
-                    <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                      {NOMBRE_METODO[b.metodoPago] ?? b.metodoPago}
-                    </div>
-                    <div style={{ fontWeight: 700, fontSize: 16 }}>{fmt(b.montoCobrado, b.monedaPago)}</div>
-                  </div>
-                  <div style={{ minWidth: 140 }}>
-                    <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>Referencia</div>
-                    <div style={{ fontWeight: 700, letterSpacing: '0.06em' }}>{b.referenciaPago || '—'}</div>
-                  </div>
-                  <button
-                    className={ui.btnPrimary}
-                    style={{ marginLeft: 'auto', padding: '12px 20px', fontSize: 14 }}
-                    disabled={reembolsar.isPending}
-                    onClick={() => {
-                      if (confirm(`¿Confirmas que ya devolviste ${fmt(b.montoCobrado, b.monedaPago)} a ${b.pasajeroNombre}?`)) {
-                        reembolsar.mutate(b.documentId);
-                      }
-                    }}
-                  >
-                    Marcar reembolsado
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </>
+          <table className={`${css.tabla} ${css.fichas}`} aria-label="Reembolsos pendientes">
+            <thead><tr><th>Pasajero</th><th>Salida</th><th>Pago</th><th>Referencia</th><th aria-label="Acciones" /></tr></thead>
+            <tbody>{reembolsos!.map(b => (
+              <tr key={b.documentId}>
+                <DatosPago boleto={b}/>
+                <td>
+                  <button className={ui.btnSecondary} disabled={reembolsar.isPending} onClick={() => {
+                    if (confirm(`¿Confirmas que ya devolviste ${fmt(b.montoCobrado, b.monedaPago)} a ${b.pasajeroNombre}?`)) reembolsar.mutate(b.documentId);
+                  }}>Marcar reembolsado</button>
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+          {reembolsar.isError && <p className={css.cabecera} role="alert">No se pudo registrar la devolución. Inténtalo de nuevo.</p>}
+        </section>
       )}
+
+      <section className={css.panel}>
+        <div className={css.cabecera}>
+          <div><h2>Pagos en revisión</h2><p>Butaca verifica el comprobante y acredita el neto en el saldo de la línea.</p></div>
+          {!!pendientes?.length && <StatusChip tono="warn">{pendientes.length} en revisión</StatusChip>}
+        </div>
+        {isError ? <EstadoFinanzas icono="pagos" mensaje="No se pudieron cargar los pagos." reintentar={() => void refetch()} /> :
+          isLoading ? <EstadoFinanzas icono="pagos" mensaje="Consultando pagos…" /> :
+          !pendientes?.length ? <EstadoFinanzas icono="cierre" mensaje="No hay pagos en revisión." /> :
+          <table className={`${css.tabla} ${css.fichas}`} aria-label="Pagos en revisión">
+            <thead><tr><th>Pasajero</th><th>Salida</th><th>Pago</th><th>Referencia</th></tr></thead>
+            <tbody>{pendientes.map(b => <tr key={b.documentId}><DatosPago boleto={b}/></tr>)}</tbody>
+          </table>}
+      </section>
     </div>
   );
 }

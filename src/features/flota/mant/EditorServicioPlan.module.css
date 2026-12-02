@@ -1,0 +1,37 @@
+.dialogo { width: min(33rem, calc(100vw - 1.5rem)); }
+.cabecera { padding-bottom: .85rem; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.cabecera p { margin: .25rem 0 0; color: var(--text-muted); }
+.cuerpo, .frecuencia { display: grid; gap: 1rem; border: 0; padding: 0; margin: 0; min-width: 0; }
+.cuerpo { padding: 1rem 0; }
+.cuerpo input { min-width: 0; }
+.cuerpo :is(label, section, details) { min-width: 0; }
+.campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: .8rem; }
+.cuerpo label > span:first-child, .frecuencia legend { font-size: .85rem; color: var(--text-muted); font-weight: 650; }
+.frecuencia legend { padding: 0; margin-bottom: .45rem; }
+.frecuencia { gap: .45rem; }
+.opciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .2rem; padding: .2rem; background: var(--surface-alt); border: 1px solid var(--border); border-radius: var(--r-11); }
+.opciones label { position: relative; color: var(--text-muted); cursor: pointer; }
+.opciones input { position: absolute; inset: 0; height: 100%; width: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opciones span { display: grid; place-items: center; min-height: 2.5rem; border-radius: .5rem; font-size: .88rem; font-weight: 600; }
+.opciones input:checked + span { background: var(--blue-600); color: white; }
+.opciones input:focus-visible + span { outline: 2px solid var(--navy); outline-offset: 2px; }
+.ayuda { color: var(--text-muted); font-size: .875rem; line-height: 1.45; margin: 0; }
+.referencia { display: grid; gap: .5rem; padding: .875rem; background: var(--tint-50); border-radius: var(--r-12); }
+.referencia h3 { margin: 0; font-size: 1rem; color: var(--navy); }
+.referencia input { background: var(--surface); }
+.gestion summary { width: fit-content; cursor: pointer; color: var(--blue-700); font-weight: 600; font-size: .875rem; padding: .6rem 0; }
+.secundarias, .confirmacion div { display: flex; flex-wrap: wrap; gap: .6rem 1rem; }
+.gestion button { min-height: 2.5rem; font-size: .85rem; font-weight: 650; color: var(--blue-700); }
+.gestion .peligro { color: var(--bad-text); }
+.confirmacion { border-radius: var(--r-11); background: var(--bad-bg); padding: .6rem .8rem; }
+.confirmacion strong { font-size: .875rem; overflow-wrap: anywhere; }
+.opcionales { display: grid; gap: .75rem; }
+.acciones { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.acciones button { min-height: 2.75rem; padding: .6rem 1rem; }
+.dialogo :is(button,summary):focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+@media (max-width: 30rem) {
+  .campos { grid-template-columns: minmax(0, 1fr); }
+  .opciones { grid-template-columns: minmax(max-content, 1.3fr) repeat(2, minmax(0, 1fr)); }
+  .opciones span { padding-inline: .4rem; }
+  .acciones button { flex: 1 1 auto; }
+}

@@ -6,7 +6,8 @@ import { StatusChip } from '../../components/ui/StatusChip';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { CuentasRetiro, WalletEmpresa } from './WalletEmpresa';
 import { DepositosTaquilla } from './DepositosTaquilla';
-import ui from '../../components/ui/ui.module.css';
+import { EstadoFinanzas } from './EstadoFinanzas';
+import css from './FinanzasLinea.module.css';
 import styles from '../flota/flota.module.css';
 
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
@@ -38,7 +39,7 @@ const TONO_ESTADO: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = { confirm
  * (retiros al banco) y la solicitud de retiro.
  */
 export default function EmpresaWallet() {
-  const { data: wallet, isLoading } = useQuery({ queryKey: ['wallet-linea'], queryFn: getWalletLinea, refetchInterval: 30_000 });
+  const { data: wallet, isLoading, isError, refetch } = useQuery({ queryKey: ['wallet-linea'], queryFn: getWalletLinea, refetchInterval: 30_000 });
   const [filtro, setFiltro] = useState<Filtro>('todo');
   const movimientos = wallet?.movimientos ?? [];
   const visibles = movimientos.filter((m) => pasaFiltro(filtro, m));
@@ -48,71 +49,48 @@ export default function EmpresaWallet() {
   const pendienteBs = retirosPendientes.reduce((s, m) => s + m.montoBs, 0);
 
   return (
-    <div className={styles.contenido} style={{ maxWidth: 1240 }}>
+    <div className={`${styles.contenido} ${css.superficie}`}>
       <EncabezadoPantalla
         titulo="Saldo de la línea"
         chip={retirosPendientes.length > 0 && <StatusChip tono="warn">{retirosPendientes.length} {retirosPendientes.length === 1 ? 'retiro en proceso' : 'retiros en proceso'}</StatusChip>}
-        descripcion="Toda la plata pasa por Butaca: aquí entra lo que vendes (pasajes urbanos, boletos de viaje y depósitos de taquilla), ya con la comisión descontada. Desde aquí pides el retiro a tu banco."
+        descripcion="Consulta lo cobrado por la línea y solicita retiros a tus cuentas registradas."
       />
-      <div className={styles.dosColumnas}>
-        <div className={ui.card} style={{ overflow: 'hidden' }}>
-          <div style={{ padding: '16px 20px', display: 'flex', alignItems: 'baseline', gap: 16, flexWrap: 'wrap', borderBottom: '1px solid var(--border)' }}>
-            <span style={{ fontWeight: 700, fontSize: 17 }}>Movimientos</span>
-            <span style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-              {isLoading ? 'Cargando…' : `${entradasConfirmadas.length} cobros por ${bs(cobradoBs)}${pendienteBs ? ` · ${bs(pendienteBs)} en retiros por procesar` : ''}`}
-            </span>
-          </div>
-          <div role="tablist" aria-label="Filtrar movimientos" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '10px 20px', borderBottom: '1px solid var(--border)' }}>
-            {FILTROS.map((f) => (
-              <button
-                key={f.id}
-                type="button"
-                role="tab"
-                aria-selected={filtro === f.id}
-                onClick={() => setFiltro(f.id)}
-                className={filtro === f.id ? ui.btnPrimary : ui.btnSecondary}
-                style={{ padding: '6px 12px', fontSize: 13 }}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
-          {visibles.map((m) => (
-            <div key={m.documentId} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', borderBottom: '1px solid var(--border)', fontSize: 14 }}>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>
-                  {nombreMov(m)}
-                  {m.unidad ? ` · unidad ${m.unidad}` : ''}
-                  {m.tipo !== 'pasaje' && m.contraparte && m.contraparte !== 'Retiro' ? ` · ${m.contraparte}` : ''}
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                  {fechaCorta(m.fecha)} {hora(m.fecha)}
-                  {/* La nota ya nombra el boleto («Boleto WEB-…»): la referencia no se repite */}
-                  {m.referencia && !m.nota?.includes(m.referencia) ? ` · ${m.tipo === 'pasaje' || m.tipo === 'reembolso' ? 'boleto' : 'ref'} ${m.referencia}` : ''}
-                  {m.nota ? ` · ${m.nota}` : ''}
-                </div>
-              </div>
-              <StatusChip tono={TONO_ESTADO[m.estado] ?? 'neutral'} size="sm">{m.estado}</StatusChip>
-              <div style={{ fontWeight: 700, minWidth: 120, textAlign: 'right', color: m.direccion === 'entrada' ? 'var(--ok-text)' : 'var(--text)' }}>
-                {m.direccion === 'entrada' ? '+' : '−'}{bs(m.montoBs)}
-              </div>
+      <div className={css.saldo}>
+        <div className={css.gestionMovimientos}>
+          <section className={css.panel}>
+            <div className={css.cabecera}>
+              <div><h2>Movimientos</h2>
+              {wallet && <p>{entradasConfirmadas.length} {entradasConfirmadas.length === 1 ? 'cobro' : 'cobros'} por {bs(cobradoBs)}{pendienteBs ? ` · ${bs(pendienteBs)} en retiros por procesar` : ''}</p>}</div>
             </div>
-          ))}
-          {!isLoading && movimientos.length > 0 && !visibles.length && (
-            <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-soft)', fontSize: 14 }}>Nada de este tipo en los últimos movimientos.</div>
-          )}
-          {!isLoading && !movimientos.length && (
-            <div style={{ padding: 28, textAlign: 'center', color: 'var(--text-soft)', fontSize: 14 }}>
-              Todavía no hay movimientos. Aquí verás los cobros de pasajes urbanos y las ventas pagadas con saldo.
+            <div role="group" aria-label="Filtrar movimientos" className={css.pestanas}>
+              {FILTROS.map((f) => (
+                <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => setFiltro(f.id)}>{f.label}</button>
+              ))}
             </div>
-          )}
+            {isError ? <EstadoFinanzas icono="wallet" mensaje="No se pudieron cargar los movimientos." reintentar={() => void refetch()}/> :
+              isLoading ? <EstadoFinanzas icono="wallet" mensaje="Consultando movimientos…"/> :
+              !visibles.length ? <EstadoFinanzas icono="wallet" mensaje={movimientos.length ? 'Sin movimientos de este tipo' : 'Todavía no hay movimientos'}/> :
+              <table className={`${css.tabla} ${css.fichas}`} aria-label="Movimientos de saldo">
+                <thead><tr><th>Movimiento</th><th>Fecha</th><th>Estado</th><th className={css.importe}>Monto</th></tr></thead>
+                <tbody>{visibles.map(m => <tr key={m.documentId}>
+                  <td data-label="Movimiento">{nombreMov(m)}{m.unidad ? ` · unidad ${m.unidad}` : ''}
+                    {m.tipo !== 'pasaje' && m.contraparte && m.contraparte !== 'Retiro' ? ` · ${m.contraparte}` : ''}
+                    {m.referencia && !m.nota?.includes(m.referencia) && <small>{m.tipo === 'pasaje' || m.tipo === 'reembolso' ? 'Boleto' : 'Ref.'} {m.referencia}</small>}
+                    {m.nota && <small>{m.nota}</small>}
+                  </td>
+                  <td data-label="Fecha">{fechaCorta(m.fecha)}<small>{hora(m.fecha)}</small></td>
+                  <td data-label="Estado"><StatusChip tono={TONO_ESTADO[m.estado] ?? 'neutral'} size="sm">{m.estado}</StatusChip></td>
+                  <td data-label="Monto" className={css.importe}><strong style={{ color: m.direccion === 'entrada' ? 'var(--ok-text)' : undefined }}>{m.direccion === 'entrada' ? '+' : '−'}{bs(m.montoBs)}</strong></td>
+                </tr>)}</tbody>
+              </table>}
+          </section>
+          <DepositosTaquilla />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+        <div className={css.gestion}>
           <WalletEmpresa />
           <CuentasRetiro />
         </div>
       </div>
-      <DepositosTaquilla />
     </div>
   );
 }

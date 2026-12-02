@@ -3,12 +3,14 @@ import { MapaParadas, type Referencia } from './MapaParadas';
 import { MAX_PARADAS, indiceParaInsertar, tramoMasCercano, trazarRecorrido } from './trazado';
 import marco from '../../components/ui/MarcoMapa.module.css';
 import vista from './EditorRutaUrbana.module.css';
+import { SelectorLugar } from '../../components/ui/SelectorLugar';
+import { useLugares } from '../../lib/api/lugares';
 import { Field } from '../../components/ui/Field';
 import { modoTarifaDe, type ModoTarifa } from '../../lib/urbano';
 import { ApiError } from '../../lib/api/client';
 import { StatusChip } from '../../components/ui/StatusChip';
 import { Letrero } from '../../components/ui/Letrero';
-import { borrarEtiquetaRuta, crearParadaComun, getEtiquetasRutas, getParadasComunes, guardarEtiquetaRuta, lugarEn, type ParadaComun, type LugarMapa, type ParadaUrbana, type RutaUrbanaDto, type TramoTrazado } from '../../lib/api/endpoints';
+import { borrarEtiquetaRuta, getEtiquetasRutas, guardarEtiquetaRuta, lugarEn, type LugarMapa, type ParadaUrbana, type RutaUrbanaDto, type TramoTrazado } from '../../lib/api/endpoints';
 import ui from '../../components/ui/ui.module.css';
 
 /**
@@ -76,7 +78,7 @@ export function trazadoDe(f: FormUrbana): (TramoTrazado & { desde: number })[] {
 
 /** Las paradas para el servidor, sin lo que solo usa el editor. */
 export function paradasParaGuardar(f: FormUrbana) {
-  return f.paradas.map((x, i) => ({ nombre: x.nombre, lat: x.lat, lng: x.lng, orden: i + 1 }));
+  return f.paradas.map((x, i) => ({ nombre: x.nombre, lat: x.lat, lng: x.lng, orden: i + 1, ...(x.lugarId && { lugarId: x.lugarId }) }));
 }
 
 /** Los tramos que se mandan al servidor: cada parada-corte cierra el tramo con su precio. */
@@ -141,40 +143,15 @@ export function EditorRutaUrbana({
       .catch((e) => setErrorEtiquetas(`No se pudo cargar la lista de etiquetas. ${motivo(e)}`));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  // Paradas comunes de la línea: con nombre, se reusan en varias rutas (como las etiquetas)
-  const [comunes, setComunes] = useState<ParadaComun[]>([]);
-  const [errorParada, setErrorParada] = useState<string | null>(null);
-  useEffect(() => {
-    getParadasComunes()
-      .then(setComunes)
-      .catch(() => {});
-  }, []);
-  const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-  const esComun = (p: ParadaUrbana) => comunes.some((c) => normal(c.nombre) === normal(p.nombre));
-  const guardarComun = async (p: ParadaUrbana) => {
-    setErrorParada(null);
-    try {
-      const c = await crearParadaComun({ nombre: p.nombre.trim(), lat: p.lat, lng: p.lng });
-      setComunes((l) => [...l, c].sort((a, b) => a.nombre.localeCompare(b.nombre)));
-    } catch (e) {
-      setErrorParada(
-        e instanceof ApiError && e.code === 'nombre_generico'
-          ? `Ponle a «${p.nombre}» un nombre que diga dónde queda (p. ej. «Plaza Bolívar») para guardarla como común.`
-          : e instanceof ApiError && e.code === 'parada_repetida'
-            ? `Ya hay una parada común llamada «${(e.details as { existente?: string }).existente}». Cámbiale el nombre a esta.`
-            : e instanceof ApiError && e.code === 'nombre_requerido'
-              ? 'Ponle nombre a la parada para guardarla como común.'
-              : `No se pudo guardar la parada común. ${motivo(e)}`
-      );
-    }
-  };
-  // En el mapa: las comunes (con nombre) y las de las otras rutas que no son comunes
+  const lugares = useLugares();
+  const comunes = (lugares.data ?? []).flatMap(l =>
+    l.activo && l.tipo === 'parada' && l.lat != null && l.lng != null ? [{ ...l, lat: l.lat, lng: l.lng }] : []);
   const cerca = (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.abs(a.lat - b.lat) < 3e-4 && Math.abs(a.lng - b.lng) < 3e-4;
   const todasReferencias: Referencia[] = [
-    ...comunes.map((c) => ({ nombre: c.nombre, lat: c.lat, lng: c.lng, comun: true, rutas: (referencias ?? []).filter((r) => cerca(r, c)).flatMap((r) => r.rutas) })),
-    ...(referencias ?? []).filter((r) => !comunes.some((c) => cerca(r, c) || normal(c.nombre) === normal(r.nombre))),
+    ...comunes.map(c => ({ nombre: c.nombre, lat: c.lat, lng: c.lng, lugarId: c.id, comun: true, rutas: (referencias ?? []).filter(r => cerca(r, c)).flatMap(r => r.rutas) })),
+    ...(referencias ?? []).filter(r => !comunes.some(c => cerca(r, c))),
   ];
-  const sitiosPropios = comunes.map((c) => ({ nombre: c.nombre, detalle: 'Parada común de la línea', lat: c.lat, lng: c.lng, ciudad: null }));
+  const sitiosPropios = comunes.map(c => ({ lugarId: c.id, nombre: c.nombre, detalle: c.ciudad || 'Parada de la línea', lat: c.lat, lng: c.lng, ciudad: c.ciudad }));
 
   const catalogo = [...new Map([...guardadas, ...form.letreros].map((l) => [l.toLowerCase(), l])).values()];
   // Crear guarda la etiqueta en la base en ese momento, sin esperar a guardar la ruta
@@ -251,9 +228,9 @@ export function EditorRutaUrbana({
   };
 
   const nombrePorDefecto = (n: string) => /^Parada \d+$/.test(n);
-  const agregar = (lat: number, lng: number, nombre?: string) => {
+  const agregar = (lat: number, lng: number, nombre?: string, lugarId?: number) => {
     // Punto de paso o a mano: el toque va al tramo que pasa más cerca, no hace falta atinarle a la línea
-    if (herramienta !== 'parada' && cuantosTramos > 0) {
+    if (!lugarId && herramienta !== 'parada' && cuantosTramos > 0) {
       const lineas = segmentos.length === cuantosTramos ? segmentos : paradas.slice(0, cuantosTramos).map((p, i) => [[p.lat, p.lng], [destinoDe(i).lat, destinoDe(i).lng]] as [number, number][]);
       const i = tramoMasCercano(lineas, { lat, lng });
       fijarTramo(i, (t) => {
@@ -268,7 +245,7 @@ export function EditorRutaUrbana({
     // La que era la última deja de serlo: su tramo (si cerraba el circuito) ya no aplica
     fijarParadas([
       ...paradas.map((p, i) => (i === paradas.length - 1 ? { ...p, tramo: undefined } : p)),
-      { nombre: nombre || `Parada ${paradas.length + 1}`, orden: paradas.length + 1, lat, lng },
+      { nombre: nombre || `Parada ${paradas.length + 1}`, orden: paradas.length + 1, lat, lng, lugarId },
     ]);
     if (nombre) return;
     // Un toque en el mapa toma el nombre del sitio (la calle, la plaza), si nadie lo cambió todavía
@@ -280,7 +257,7 @@ export function EditorRutaUrbana({
       .catch(() => {});
   };
   // Un sitio del buscador se agrega como parada con su nombre
-  const agregarSitio = (l: LugarMapa) => agregar(l.lat, l.lng, l.nombre ?? undefined);
+  const agregarSitio = (l: LugarMapa & { lugarId?: number }) => agregar(l.lat, l.lng, l.nombre ?? undefined, l.lugarId);
 
   /** Cambia el tramo que sale de la parada i (el de vuelta al origen si es la última de un circuito). */
   const fijarTramo = (i: number, cambio: (t: TramoTrazado) => TramoTrazado | undefined) =>
@@ -306,12 +283,12 @@ export function EditorRutaUrbana({
   }, [cuantosTramos]);
 
   const mover = (i: number, lat: number, lng: number) =>
-    fijarParadas(paradas.map((p, j) => (j === i ? { ...p, lat, lng } : p)));
+    fijarParadas(paradas.map((p, j) => (j === i ? { ...p, lat, lng, lugarId: null } : p)));
 
   const renombrar = (i: number, nombre: string) =>
     setForm((f) => ({
       ...f,
-      paradas: f.paradas.map((p, j) => (j === i ? { ...p, nombre } : p)),
+      paradas: f.paradas.map((p, j) => (j === i ? { ...p, nombre, lugarId: null } : p)),
     }));
 
   /** Al cambiar el orden o quitar una parada, los tramos que la tocaban se vuelven a calcular por calles. */
@@ -351,31 +328,26 @@ export function EditorRutaUrbana({
   const etiquetaDe = (i: number) =>
     i === 0 ? 'A' : i === paradas.length - 1 ? 'B' : String(i + 1);
   const papelDe = (i: number) =>
-    paradas.length < 2 ? 'Punto de partida' : i === 0 ? 'Origen' : i === paradas.length - 1 ? (form.circuito ? 'Última parada · vuelve al origen' : 'Destino') : 'Parada';
+    i === 0 ? 'Parada de salida' : i === paradas.length - 1 ? (form.circuito ? 'Última parada · vuelve al origen' : 'Destino') : 'Parada';
 
   const importeValido = (texto: string) => /^\d{1,8}(?:\.\d{1,2})?$/.test(texto) && Number(texto) > 0;
   const tarifasValidas = form.modoTarifa === 'tramos' ? cortesValidos : form.modoTarifa === 'corto_largo'
     ? importeValido(form.tarifaCortaBs) && importeValido(form.tarifaLargaBs) : importeValido(form.tarifaBs);
-  const listo = form.nombre.trim().length > 0 && paradas.length >= 2 && tarifasValidas;
+  const salida = paradas[0], anterior = inicial.paradas[0];
+  const origenGuardado = salida && (salida.lugarId || (inicial.documentId && anterior &&
+    !anterior.lugarId && salida.nombre === anterior.nombre && salida.lat === anterior.lat && salida.lng === anterior.lng));
+  const listo = form.nombre.trim().length > 0 && paradas.length >= 2 && origenGuardado && tarifasValidas;
 
   return (
     <div className={ui.velo ?? ''} style={estilos.velo}>
-      <div style={estilos.panel} onClick={(e) => e.stopPropagation()}>
-        <div style={estilos.cabecera}>
-          <h3 style={{ fontSize: 19, fontWeight: 700, letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>
-            {form.documentId ? 'Editar ruta urbana' : 'Nueva ruta'}
-          </h3>
-          <div style={{ minWidth: 0, flex: 1 }}>
-            {cabecera ?? (
-              <p style={{ fontSize: 12, color: 'var(--text-faint)' }}>
-                Marca el origen, las paradas y el destino; el recorrido por las calles se calcula solo.
-              </p>
-            )}
-          </div>
+      <div style={estilos.panel} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="titulo-ruta-urbana">
+        <div className={vista.cabecera}>
+          <h2 id="titulo-ruta-urbana">{form.documentId ? 'Editar ruta urbana' : 'Nueva ruta urbana'}</h2>
+          {cabecera}
           {/* La misma ✕ que el editor de rutas de viaje */}
           <button
             type="button"
-            onClick={onCancelar}
+            onClick={onCancelar} disabled={guardando}
             aria-label="Cerrar"
             style={{ width: 34, height: 34, borderRadius: 10, display: 'grid', placeItems: 'center', color: 'var(--text-soft)', background: 'var(--pill-bg, #EEF2F9)', cursor: 'pointer', flex: 'none' }}
           >
@@ -583,10 +555,13 @@ export function EditorRutaUrbana({
 
             <div style={estilos.tituloLista}>Paradas de la ruta</div>
 
+            {paradas.length < MAX_PARADAS && <SelectorLugar etiqueta="Agregar parada del catálogo" tipo="parada" lugarId={null}
+              requiereCoordenadas onCambio={lugar => {
+                if (lugar && lugar.lat != null && lugar.lng != null) agregar(lugar.lat, lugar.lng, lugar.nombre, lugar.id);
+              }} />}
             {paradas.length === 0 ? (
               <div style={estilos.vacio}>
-                Todavía no has marcado ninguna. Toca el mapa donde arranca la buseta y después
-                donde termina; en el medio agrega las paradas que haga.
+                Marca primero la parada de salida y después las demás paradas en orden.
               </div>
             ) : (
               <div style={estilos.lista}>
@@ -604,12 +579,24 @@ export function EditorRutaUrbana({
                       {etiquetaDe(i)}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <input
+                      {!p.lugarId && <input
                         value={p.nombre}
                         onChange={(e) => renombrar(i, e.target.value)}
+                        aria-label={i === 0 ? 'Nombre de la parada de salida' : `Nombre de la parada ${i + 1}`}
                         placeholder={papelDe(i)}
                         style={estilos.inputNombre}
-                      />
+                      />}
+                      <SelectorLugar etiqueta={`Parada ${i + 1} del catálogo`} tipo="parada" lugarId={p.lugarId ?? null}
+                        requiereCoordenadas inicial={p} nombreActual={p.lugarId ? p.nombre : undefined}
+                        onCambio={lugar => {
+                          if (!lugar) { fijarParadas(paradas.map((actual, j) => j === i ? { ...actual, lugarId: null } : actual)); return; }
+                          const { lat, lng } = lugar;
+                          if (lat == null || lng == null) return;
+                          fijarParadas(paradas.map((actual, j) => j === i ? { ...actual, lugarId: lugar.id, nombre: lugar.nombre, lat, lng } : actual));
+                        }} />
+                      {i === 0 && form.documentId && !p.lugarId && <small style={estilos.pista}>
+                        Parada de salida pendiente de vincular. Elígela en el catálogo o créala con esta ubicación.
+                      </small>}
                       <div style={estilos.coords}>
                         {papelDe(i)} · {p.lat.toFixed(4)}, {p.lng.toFixed(4)}
                       </div>
@@ -655,17 +642,6 @@ export function EditorRutaUrbana({
                       })()}
                     </div>
                     <div style={{ display: 'flex', gap: 2 }}>
-                      {/* Guardarla como común: queda con su nombre para otras rutas */}
-                      <button
-                        type="button"
-                        style={{ ...estilos.botonIcono, color: esComun(p) ? 'var(--warn-text, #B45309)' : 'var(--text-faint)' }}
-                        disabled={esComun(p)}
-                        onClick={() => void guardarComun(p)}
-                        title={esComun(p) ? 'Ya es una parada común de la línea' : 'Guardar como parada común para usarla en otras rutas'}
-                        aria-label={esComun(p) ? 'Ya es parada común' : 'Guardar como parada común'}
-                      >
-                        {esComun(p) ? '★' : '☆'}
-                      </button>
                       <button
                         style={estilos.botonIcono}
                         disabled={i === 0}
@@ -694,8 +670,6 @@ export function EditorRutaUrbana({
                 ))}
               </div>
             )}
-
-            {errorParada && <div style={estilos.avisoAmbar}>{errorParada}</div>}
 
             {paradas.length >= MAX_PARADAS && (
               <div style={estilos.avisoAmbar}>
@@ -729,6 +703,7 @@ export function EditorRutaUrbana({
                   ? 'Ponle nombre a la ruta.'
                   : paradas.length < 2
                     ? 'Marca al menos el origen y el destino.'
+                    : !origenGuardado ? 'Elige o guarda la primera parada en el catálogo de la línea.'
                     : form.modoTarifa === 'tramos'
                       ? 'Ponle precio a cada tramo (incluido el que termina en el destino).'
                       : form.modoTarifa === 'corto_largo' ? 'Indica los dos precios en bolívares con hasta dos decimales.' : 'Indica una tarifa positiva con hasta dos decimales.'}
@@ -762,13 +737,6 @@ const estilos: Record<string, React.CSSProperties> = {
     flexDirection: 'column',
     overflow: 'hidden',
     boxShadow: '0 30px 80px rgba(15,23,42,0.28)',
-  },
-  cabecera: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 16,
-    padding: '12px 18px',
-    borderBottom: '1px solid var(--divider)',
   },
   filaResumen: {
     display: 'flex',

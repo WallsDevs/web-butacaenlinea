@@ -4,7 +4,9 @@ import { getDatosPago, getDepositos, reportarDeposito, type DepositoTaquilla } f
 import { ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
 import { StatusChip } from '../../components/ui/StatusChip';
+import { Field } from '../../components/ui/Field';
 import ui from '../../components/ui/ui.module.css';
+import css from './FinanzasLinea.module.css';
 
 const monto = (v: number, m: string) => (m === 'USD' ? `$${v.toLocaleString('es-VE', { minimumFractionDigits: 2 })}` : m === 'COP' ? `COP ${v.toLocaleString('es-VE')}` : `Bs ${v.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`);
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
@@ -30,14 +32,18 @@ export function DepositosTaquilla() {
   const [banco, setBanco] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
+  function cambiarDeposito(id: string | null) {
+    setAbierto(id);
+    setReferencia('');
+    setBanco('');
+    setArchivo(null);
+    setError(null);
+  }
+
   const reportar = useMutation({
     mutationFn: (id: string) => reportarDeposito(id, referencia.trim(), banco.trim() || undefined, archivo),
     onSuccess: () => {
-      setAbierto(null);
-      setReferencia('');
-      setBanco('');
-      setArchivo(null);
-      setError(null);
+      cambiarDeposito(null);
       void queryClient.invalidateQueries({ queryKey: ['depositos'] });
     },
     onError: (e) => setError(e instanceof ApiError && e.code === 'no_pendiente' ? 'Ese depósito ya se reportó.' : 'No se pudo reportar. Intenta de nuevo.'),
@@ -49,9 +55,9 @@ export function DepositosTaquilla() {
   if (!lista.length) return null;
 
   return (
-    <div className={ui.card} style={{ padding: 20, marginTop: 20 }}>
+    <section className={css.caja}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 700, fontSize: 17 }}>Depósitos a Butaca</span>
+        <h2 className={css.titulo}>Depósitos a Butaca</h2>
         {deuda.size > 0 && <StatusChip tono="warn">Por depositar: {[...deuda.entries()].map(([m, v]) => monto(v, m)).join(' · ')}</StatusChip>}
       </div>
       <p style={{ fontSize: 13, color: 'var(--text-soft)', margin: '6px 0 12px', lineHeight: 1.5 }}>
@@ -82,27 +88,30 @@ export function DepositosTaquilla() {
               </div>
               <StatusChip tono={ESTADO[d.estado].tono} size="sm">{ESTADO[d.estado].texto}</StatusChip>
               {(d.estado === 'pendiente' || d.estado === 'rechazado') && abierto !== d.documentId && (
-                <button className={ui.btnSecondary} style={{ fontSize: 13 }} onClick={() => setAbierto(d.documentId)}>
+                <button className={ui.btnSecondary} style={{ fontSize: 13 }} disabled={reportar.isPending} onClick={() => cambiarDeposito(d.documentId)}>
                   Reportar depósito
                 </button>
               )}
             </div>
             {d.estado === 'rechazado' && d.nota && <div style={{ fontSize: 12, color: 'var(--bad-text)', marginTop: 4 }}>Butaca: {d.nota}</div>}
             {abierto === d.documentId && (
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>
-                <input className={ui.fieldInput} style={{ width: 190 }} placeholder="Referencia del depósito" value={referencia} onChange={(e) => setReferencia(e.target.value)} />
-                <input className={ui.fieldInput} style={{ width: 150 }} placeholder="Banco (opcional)" value={banco} onChange={(e) => setBanco(e.target.value)} />
-                <input type="file" accept="image/*,application/pdf" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} style={{ fontSize: 12 }} />
-                <button className={ui.btnPrimary} disabled={!referencia.trim() || reportar.isPending} onClick={() => reportar.mutate(d.documentId)}>
+              <form className={css.formDeposito} onSubmit={(e) => { e.preventDefault(); reportar.mutate(d.documentId); }}>
+                <Field required label="Referencia del depósito" value={referencia} onChange={(e) => setReferencia(e.target.value)} />
+                <Field label="Banco (opcional)" value={banco} onChange={(e) => setBanco(e.target.value)} />
+                <label className={ui.field}>
+                  <span className={ui.fieldLabel}>Comprobante (opcional)</span>
+                  <input type="file" accept="image/*,application/pdf" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} />
+                </label>
+                <button type="submit" className={ui.btnPrimary} disabled={!referencia.trim() || reportar.isPending}>
                   {reportar.isPending ? 'Enviando…' : 'Reportar'}
                 </button>
-                <button className={ui.btnGhost} onClick={() => setAbierto(null)}>Cancelar</button>
-                {error && <span style={{ fontSize: 13, color: 'var(--bad-text)' }}>{error}</span>}
-              </div>
+                <button type="button" className={ui.btnGhost} disabled={reportar.isPending} onClick={() => cambiarDeposito(null)}>Cancelar</button>
+                {error && <span role="alert">{error}</span>}
+              </form>
             )}
           </div>
         ))}
       </div>
-    </div>
+    </section>
   );
 }

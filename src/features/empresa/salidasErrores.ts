@@ -26,6 +26,14 @@ const cuando = (iso?: string) => (iso ? `el ${fechaCorta(iso)} a las ${hora(iso)
 /** Por qué no se pudo programar o cambiar una salida, dicho para la línea. */
 export function explicarSalida(codigo: string, d: Detalles = {}): string {
   switch (codigo) {
+    case 'rampa_invalida':
+      return 'Elige una rampa activa del terminal de esta salida.';
+    case 'rampa_solo_nacional':
+      return 'Las rampas se asignan a las salidas nacionales.';
+    case 'lugar_catalogo_invalido':
+      return 'Revisa el lugar de embarque y su ciudad en el catálogo de la línea.';
+    case 'punto_embarque_requerido':
+      return 'Define el punto de salida de este sentido en la ruta antes de programar el viaje.';
     case 'tarifas_incompletas':
       return `La ruta no tiene precio para los puestos «${(d.faltantes ?? []).join(', ')}» de ese bus. Edita la ruta y ponle el precio del pasaje (vale para todos) o uno para esa clase.`;
     case 'fecha_invalida':

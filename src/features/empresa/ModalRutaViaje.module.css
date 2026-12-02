@@ -14,11 +14,37 @@
 .cabecera {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 16px;
   padding: 12px 18px;
   border-bottom: 1px solid var(--divider, var(--border));
 }
 .titulo { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.modalidades {
+  display: inline-grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: .2rem;
+  align-self: start;
+  padding: .2rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-11);
+  background: var(--surface-alt);
+}
+.modalidades button {
+  min-height: 40px;
+  padding: .4rem .8rem;
+  border-radius: .5rem;
+  font-size: .875rem;
+  font-weight: 650;
+  color: var(--text-soft);
+}
+.modalidades button:hover { background: var(--tint-50); }
+.modalidades button[aria-pressed="true"] { background: var(--blue-600); color: white; }
+.parada { display: flex; align-items: end; gap: .45rem; }
+.parada > :first-child { flex: 1; min-width: 0; }
+.parada > button { height: 40px; width: 40px; }
+.preventa { display: inline-flex; align-items: center; gap: .55rem; min-height: 40px; color: var(--text); font-size: .875rem; cursor: pointer; }
 .cerrar {
   margin-left: auto;
   width: 34px;
@@ -130,10 +156,8 @@
   font-weight: 600;
   color: var(--navy);
 }
-.sitioPin { font-size: 9px; color: var(--blue-600); }
-.sitioNombre { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sitioQuitar { color: var(--text-faint); cursor: pointer; font-size: 12px; padding: 0 2px; }
-.sitioQuitar:hover { color: var(--bad-text); }
+.sitio { flex-wrap: wrap; }
+.sitio button { color: var(--blue-600); text-decoration: underline; padding: 4px 0; cursor: pointer; }
 .usar { font-weight: 700; color: var(--blue-600); cursor: pointer; }
 
 /* ── Tiempo y datos ──────────────────────────────────────────────── */
@@ -220,6 +244,10 @@
   .cabecera { padding: 16px; }
 }
 @media (max-width: 640px) {
+  .cabecera { gap: .5rem; }
+  .cabecera > .modalidades { order: 1; width: 100%; }
+  .modalidades button { padding-inline: .35rem; font-size: .8rem; }
+  .cuerpo .modalidades { display: grid; width: 100%; }
   .pie { flex-wrap: wrap; padding: 12px 16px; }
   .resumen { flex-basis: 100%; }
   .pie > button { flex: 1; }
@@ -227,6 +255,10 @@
   .fila { grid-template-columns: minmax(0, 1fr) 92px 24px; }
   .tarifaDoble .fila { grid-template-columns: minmax(0, 1fr) 84px 84px 24px; }
   .filaSub { display: none; }
+}
+@media (max-width: 380px) {
+  .cabecera .modalidades { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row; }
+  .tarifaDoble .fila { grid-template-columns: minmax(0, 1fr) 63px 63px 22px; padding-inline: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sentido, .letraPunta { transition: none; }

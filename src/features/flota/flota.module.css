@@ -8,6 +8,14 @@
 /* Con barra lateral el contenido se pega a ella: centrado quedaba un vacío enorme en pantallas anchas */
 :global(body.con-barra-lateral) .contenido { margin: 0; }
 
+:global(body) :global([data-panel-empresa]) .contenido {
+  width: 100%;
+  min-width: 0;
+  margin-inline: auto;
+  padding-inline: clamp(14px, 2.5vw, 40px);
+  padding-top: clamp(16px, 2vw, 32px);
+}
+
 /* Dos columnas: lo principal a la izquierda, tarjetas de apoyo a la derecha */
 .dosColumnas {
   display: grid;
@@ -308,27 +316,6 @@
 .tablaOculta table { margin-top: 8px; font-size: 12px; }
 .tablaOculta td, .tablaOculta th { padding: 6px 10px; }
 
-/* ── Plan de mantenimiento ──────────────────────────────────────────────── */
-.cardPlan {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-20);
-  padding: 24px;
-  margin-top: 20px;
-}
-.planLayout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; margin-top: 18px; align-items: start; }
-.listaPlan { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.filaPlan { display: flex; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--row-divider); }
-.filaPlan:first-child { border-top: 0; padding-top: 0; }
-.filaPlanPausada { opacity: 0.55; }
-.filaPlanTexto { flex: 1; min-width: 0; }
-.filaPlanNota { font-size: 13px; color: var(--text); margin-top: 3px; }
-.filaPlanCada { color: var(--text-faint); font-size: 12px; }
-.barraPlan { height: 6px; background: var(--divider); border-radius: var(--r-pill); margin-top: 8px; overflow: hidden; }
-.barraPlanRelleno { height: 100%; background: var(--blue-600); border-radius: var(--r-pill); }
-.barraWarn { background: var(--warn-border); }
-.barraBad { background: var(--bad-border); }
-.otrasAlertas { display: flex; flex-direction: column; gap: 10px; }
 .vacio { background: var(--surface-alt); border-radius: var(--r-18); padding: 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; font-size: 14px; }
 .vacio p { font-size: 13px; color: var(--text-soft); line-height: 1.5; margin: 0; }
 
@@ -381,15 +368,12 @@ button.cifraTablero { cursor: pointer; }
 .filaClic:hover td { background: var(--surface-alt); }
 .movRepuesto { display: flex; gap: 12px; font-size: 12px; padding: 5px 0; color: var(--text-soft); flex-wrap: wrap; }
 
-@media (max-width: 1020px) {
-  .planLayout { grid-template-columns: 1fr; }
-}
 @media (max-width: 600px) {
   .filaRepuesto { flex-wrap: wrap; }
   .filaRepuesto select { flex-basis: 100%; }
 }
 @media (max-width: 600px) {
-  .cardCauchos, .cardPlan { padding: 16px; }
+  .cardCauchos { padding: 16px; }
   .diagrama { padding: 14px 10px; }
   .eje { gap: 8px; }
   .ejeEtiqueta { width: 62px; }
@@ -399,4 +383,14 @@ button.cifraTablero { cursor: pointer; }
   .caucho { width: 40px; height: 58px; border-radius: 12px; }
   .cauchoDesgaste { font-size: 10px; }
   .barraEje { min-width: 6px; }
+}
+
+/* La barra lateral también ocupa parte del ancho disponible en laptop. */
+@media (max-width: 1200px) {
+  .cauchosLayout { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 460px) {
+  .eje { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .ejeEtiqueta { width: auto; }
+  .listaDeposito { grid-template-columns: minmax(0, 1fr); }
 }

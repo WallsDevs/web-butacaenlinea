@@ -8,6 +8,7 @@ import ui from '../../components/ui/ui.module.css';
 import { useSeo } from '../../lib/seo';
 import { BANCOS_VE } from '../../lib/bancos';
 import { ComprobanteMuestra, type DatoComprobante } from './ComprobanteMuestra';
+import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import css from './recuperar.module.css';
 
 /**
@@ -114,6 +115,7 @@ function Fila({ b }: { b: BoletoRecuperado }) {
           {s?.fechaHoraSalida ? `${fechaCorta(s.fechaHoraSalida)} · ${hora(s.fechaHoraSalida)}` : ''}
           {s?.linea?.nombre ? ` · ${s.linea.nombre}` : ''}
         </div>
+        {s?.ruta?.puntoEmbarque && <small><PuntoSalida punto={s.ruta.puntoEmbarque} /></small>}
         <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
           {b.pasajeroNombre} · Puesto {b.asientoId} · {b.folio}
           {anulado ? ' · Anulado' : b.estadoPago === 'por_verificar' ? ' · Pago por verificar' : ''}

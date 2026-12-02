@@ -1,5 +1,4 @@
-import { useMemo } from 'react';
-import { useNavigate, useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   actualizarEstadoUnidad,
@@ -9,6 +8,8 @@ import {
   getSalidas,
   getUnidad,
 } from '../../lib/api/endpoints';
+import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
+import { capacidadPiso } from '../../lib/asientos';
 import { ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
@@ -24,6 +25,7 @@ import { CauchosCard } from './mant/CauchosCard';
 import { OrdenesCard } from './mant/OrdenesCard';
 import ui from '../../components/ui/ui.module.css';
 import styles from './flota.module.css';
+import css from './FichaUnidad.module.css';
 
 const NOMBRE_DOC: Record<string, string> = {
   seguro_rcv: 'Seguro RCV',
@@ -40,21 +42,23 @@ const fechaVe = (isoDate?: string) => {
 
 export default function FichaUnidad() {
   const { unidadId } = useParams<{ unidadId: string }>();
-  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
   const usuario = useAuth((s) => s.usuario);
   // Cada bloque pide su módulo: sin él el backend respondería modulo_no_contratado
   const { tiene } = useModulos();
   const conMant = tiene('mantenimiento');
+  const enMantenimiento = conMant && params.get('tab') === 'mantenimiento';
+  const conFlota = tiene('flota');
   const conBol = tiene('boleteria');
   const conEq = tiene('equipaje');
   const conUrb = tiene('urbano');
   const esEmpresa = usuario?.role?.type === 'empresa';
 
-  const { data: unidad } = useQuery({ queryKey: ['unidad', unidadId], queryFn: () => getUnidad(unidadId!) });
-  const { data: choferes } = useQuery({ queryKey: ['choferes'], queryFn: getChoferes });
+  const { data: unidad, isLoading, refetch } = useQuery({ queryKey: ['unidad', unidadId], queryFn: () => getUnidad(unidadId!) });
+  const { data: choferes } = useQuery({ queryKey: ['choferes'], queryFn: getChoferes, enabled: !enMantenimiento });
   // El modo de etiqueta lo fija la empresa; decide qué tarjeta de equipaje se ve
-  const { data: lineas } = useQuery({ queryKey: ['lineas'], queryFn: getLineas });
+  const { data: lineas } = useQuery({ queryKey: ['lineas'], queryFn: getLineas, enabled: !enMantenimiento && conEq });
   const miLinea = lineas?.find((l) => l.documentId === usuario?.linea?.documentId);
   const asignarChofer = useMutation({
     mutationFn: (choferId: string | null) => asignarChoferUnidad(unidadId!, choferId),
@@ -68,7 +72,7 @@ export default function FichaUnidad() {
         estados: ['programada', 'abordando', 'en_ruta', 'finalizada', 'cancelada'],
         orden: 'fechaHoraSalida:desc',
       }),
-    enabled: Boolean(unidadId) && conBol,
+    enabled: Boolean(unidadId) && conBol && !enMantenimiento,
   });
 
   const cambiarEstado = useMutation({
@@ -76,65 +80,84 @@ export default function FichaUnidad() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['unidad', unidadId] }),
   });
 
-  const totalPuestos = useMemo(
-    () =>
-      unidad?.configuracionAsientos?.pisos?.reduce(
-        (s, p) => s + (p.filas.length * (p.layout.izquierda + p.layout.derecha) + (p.filaTrasera ?? 0)),
-        0
-      ),
-    [unidad]
+  const volverAMantenimiento = enMantenimiento || (!conFlota && conMant);
+  const volver = <Link className={css.volver} to={'/empresa/flota?tab=' + (volverAMantenimiento ? 'mantenimiento' : 'unidades')}>
+    <span aria-hidden="true">←</span> {volverAMantenimiento ? 'Mantenimiento de flota' : 'Todas las unidades'}
+  </Link>;
+
+  if (!unidad) return (
+    <div className={styles.contenido}>
+      {volver}
+      {isLoading ? <p role="status">Cargando unidad…</p> :
+        <div className={css.error} role="alert"><p>No se pudo cargar la unidad.</p><button className={ui.btnSecondary} onClick={() => void refetch()}>Reintentar</button></div>}
+    </div>
   );
 
-  if (!unidad) {
-    return <div style={{ padding: 48, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando unidad…</div>;
-  }
+  const pisos = unidad.configuracionAsientos?.pisos ?? [];
+  const totalPuestos = pisos.reduce((total, piso) => total + capacidadPiso(piso), 0);
+  const clases = pisos.map(piso => `${capacidadPiso(piso)} ${piso.nombre}`).join(' / ');
+  const descripcion = [
+    unidad.marcaModelo,
+    unidad.placa && `Placa ${unidad.placa}`,
+    !enMantenimiento && unidad.anio,
+    !enMantenimiento && pisos.length > 0 && `${pisos.length === 2 ? 'Doble piso' : 'Piso sencillo'}, ${totalPuestos} puestos (${clases})`,
+  ].filter(Boolean).join(' · ');
+  const cabecera = <EncabezadoPantalla<'ficha' | 'mantenimiento'>
+    titulo={`Unidad ${unidad.numero}`} seccion="Flota" descripcion={descripcion}
+    pestanas={conMant ? {
+      items: [{ id: 'ficha', label: 'Ficha de la unidad' }, { id: 'mantenimiento', label: 'Mantenimiento' }],
+      value: enMantenimiento ? 'mantenimiento' : 'ficha',
+      onChange: tab => setParams(previos => {
+        const nuevos = new URLSearchParams(previos);
+        if (tab === 'mantenimiento') nuevos.set('tab', tab);
+        else nuevos.delete('tab');
+        return nuevos;
+      }),
+    } : undefined}
+  />;
 
-  const descPisos = unidad.configuracionAsientos?.pisos?.length === 2 ? 'Doble piso' : 'Piso sencillo';
-  const clasesDesc = unidad.configuracionAsientos?.pisos
-    ?.map((p) => `${(p.filas.length * (p.layout.izquierda + p.layout.derecha) + (p.filaTrasera ?? 0))} ${p.nombre.toLowerCase()}`)
-    .join(' / ');
+  if (enMantenimiento) return (
+    <div className={`${styles.contenido} ${css.ficha}`} key={unidad.documentId}>
+      {volver}
+      {cabecera}
+      <PlanCard key={unidad.documentId} unidadId={unidad.documentId} esEmpresa={esEmpresa} />
+      <OrdenesCard unidadId={unidad.documentId} kilometraje={unidad.kilometraje} esEmpresa={esEmpresa} />
+      <CauchosCard unidadId={unidad.documentId} esEmpresa={esEmpresa} />
+      <div className={css.kilometraje}>
+        <KilometrajeCard unidadId={unidad.documentId} kilometraje={unidad.kilometraje} esEmpresa={esEmpresa} />
+      </div>
+    </div>
+  );
 
   return (
-    <div className={styles.contenido}>
-      <button className={ui.btnGhost} onClick={() => navigate('/empresa/flota?tab=unidades')} style={{ marginBottom: 14 }}>
-        ← Todas las unidades
-      </button>
-
-      {/* Cabecera */}
-      <div className={styles.cabeceraUnidad}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-          <div className={styles.cuadroNumeroLg}>{unidad.numero}</div>
-          <div>
-            <div className={styles.modelo}>{unidad.marcaModelo}</div>
-            <div className={styles.metaUnidad}>
-              Placa {unidad.placa} · {unidad.anio} · {descPisos}, {totalPuestos} puestos ({clasesDesc})
-            </div>
-          </div>
+    <div className={`${styles.contenido} ${css.ficha}`} key={unidad.documentId}>
+      {volver}
+      {cabecera}
+      <div className={css.operacion}>
+        {esEmpresa && (conUrb || conBol) && <QrPagoUnidad unidadId={unidad.documentId} numeroUnidad={unidad.numero} lineaNombre={usuario?.linea?.nombre ?? ''}/>}
+        {unidad.estado === 'en_ruta' && <StatusChip tono="info">En Ruta</StatusChip>}
+        {unidad.estado !== 'en_ruta' && unidad.ubicacionActual && (
+          <StatusChip tono="neutral">En {unidad.ubicacionActual}</StatusChip>
+        )}
+        <span className={css.etiquetaEstado}>Estado de la unidad</span>
+        <div className={ui.pillGroup} role="group" aria-label="Estado de la unidad">
+          {[
+            ['disponible', 'Activo'],
+            ['en_mantenimiento', 'En Mantenimiento'],
+            ['fuera_de_servicio', 'Fuera de Servicio'],
+          ].map(([valor, label]) => (
+            <button
+              key={valor}
+              className={`${ui.pill} ${unidad.estado === valor ? ui.pillActive : ''}`}
+              style={{ fontSize: 12, padding: '9px 14px' }}
+              type="button" aria-pressed={unidad.estado === valor} disabled={cambiarEstado.isPending}
+              onClick={() => cambiarEstado.mutate(valor)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: '100%' }}>
-          {esEmpresa && (conUrb || conBol) && <QrPagoUnidad unidadId={unidad.documentId} numeroUnidad={unidad.numero} lineaNombre={usuario?.linea?.nombre ?? ''}/>}
-          {unidad.estado === 'en_ruta' && <StatusChip tono="info">En Ruta</StatusChip>}
-          {unidad.estado !== 'en_ruta' && unidad.ubicacionActual && (
-            <StatusChip tono="neutral">En {unidad.ubicacionActual}</StatusChip>
-          )}
-          <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>Estado</span>
-          <div className={ui.pillGroup} style={{ maxWidth: '100%', overflowX: 'auto' }}>
-            {[
-              ['disponible', 'Activo'],
-              ['en_mantenimiento', 'En Mantenimiento'],
-              ['fuera_de_servicio', 'Fuera de Servicio'],
-            ].map(([valor, label]) => (
-              <button
-                key={valor}
-                className={`${ui.pill} ${unidad.estado === valor ? ui.pillActive : ''}`}
-                style={{ fontSize: 12, padding: '9px 14px' }}
-                onClick={() => cambiarEstado.mutate(valor)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {cambiarEstado.isError && <p role="alert" className={css.errorEstado}>No se pudo actualizar el estado de la unidad.</p>}
       </div>
 
       {/* Kilometraje y conductor */}
@@ -209,8 +232,6 @@ export default function FichaUnidad() {
 
       {esEmpresa && (conMant || conBol || conUrb) && <TurnosUnidad key={'turnos-' + unidad.documentId} unidadId={unidad.documentId}/>}
 
-      {conMant && <PlanCard unidadId={unidad.documentId} esEmpresa={esEmpresa} />}
-
       {/* Servicio urbano: ruta, reparto y QR de la buseta */}
       {usuario?.role?.type === 'empresa' && conUrb && (
         <ServicioUrbanoCard
@@ -228,15 +249,11 @@ export default function FichaUnidad() {
         />
       )}
 
-      {conMant && <CauchosCard unidadId={unidad.documentId} esEmpresa={esEmpresa} />}
-
-      {conMant && <OrdenesCard unidadId={unidad.documentId} kilometraje={unidad.kilometraje} esEmpresa={esEmpresa} />}
-
       {/* Historial de viajes de la unidad */}
       {conBol && (
         <div className={styles.tarjeta} style={{ marginTop: 20 }}>
           <div className={styles.kicker}>Historial de viajes</div>
-          <table className={styles.tablaOrdenes ?? ''} style={{ width: '100%', marginTop: 10, borderCollapse: 'collapse' }}>
+          <div className={css.desplazable}><table className={styles.tablaOrdenes ?? ''} style={{ width: '100%', marginTop: 10, borderCollapse: 'collapse' }}>
             <thead>
               <tr style={{ textAlign: 'left', fontSize: 12, color: 'var(--text-faint)' }}>
                 <th style={{ padding: '8px 6px' }}>Fecha</th>
@@ -284,7 +301,7 @@ export default function FichaUnidad() {
                 </tr>
               )}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 

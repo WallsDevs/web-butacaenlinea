@@ -1,126 +1,68 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fijarTasaLinea, getTasasLinea, usarTasaPlataforma } from '../../lib/api/endpoints';
+import { IconoNav } from '../../app/iconos';
 import { StatusChip } from '../../components/ui/StatusChip';
+import { Field } from '../../components/ui/Field';
 import ui from '../../components/ui/ui.module.css';
+import css from './GestionLinea.module.css';
 
-const NOMBRE: Record<'bs' | 'cop', { titulo: string; unidad: string; plataforma: string }> = {
-  bs: { titulo: 'Bolívares (Bs por USD)', unidad: 'Bs', plataforma: 'BCV automática' },
-  cop: { titulo: 'Pesos (COP por USD)', unidad: 'COP', plataforma: 'comercial de la plataforma' },
-};
+const MONEDAS = [
+  { clave: 'bs', moneda: 'BS', nombre: 'Bolívares', unidad: 'Bs', referencia: 'BCV' },
+  { clave: 'cop', moneda: 'COP', nombre: 'Pesos colombianos', unidad: 'COP', referencia: 'Plataforma' },
+] as const;
 
-/**
- * Tasas de cambio de la empresa. Por defecto rigen las de la plataforma
- * (BCV / comercial); la empresa puede fijar la suya — administrador y cajero.
- * La tasa propia aplica a sus ventas web, POS y boletos al instante.
- */
 export function TasasLinea() {
   const queryClient = useQueryClient();
   const [valores, setValores] = useState<Record<string, string>>({});
-  const [aviso, setAviso] = useState<string | null>(null);
-
-  const { data: tasas, isLoading } = useQuery({ queryKey: ['tasas-linea'], queryFn: getTasasLinea });
-
+  const [aviso, setAviso] = useState('');
+  const { data: tasas, isLoading, isError, refetch } = useQuery({ queryKey: ['tasas-linea'], queryFn: getTasasLinea });
   const invalidar = () => {
-    queryClient.invalidateQueries({ queryKey: ['tasas-linea'] });
-    queryClient.invalidateQueries({ queryKey: ['tasas'] });
+    void queryClient.invalidateQueries({ queryKey: ['tasas-linea'] });
+    void queryClient.invalidateQueries({ queryKey: ['tasas'] });
   };
-
   const fijar = useMutation({
     mutationFn: ({ moneda, valor }: { moneda: 'BS' | 'COP'; valor: number }) => fijarTasaLinea(moneda, valor),
     onSuccess: (_r, v) => {
       invalidar();
-      setValores((x) => ({ ...x, [v.moneda]: '' }));
-      setAviso(`Tasa propia de ${v.moneda} fijada. Aplica de inmediato a tus ventas.`);
+      setValores(x => ({ ...x, [v.moneda]: '' }));
+      setAviso('La tasa propia en ' + v.moneda + ' ya se aplica a tus ventas.');
     },
   });
-
   const volver = useMutation({
     mutationFn: (moneda: 'BS' | 'COP') => usarTasaPlataforma(moneda),
-    onSuccess: () => {
+    onSuccess: (_r, moneda) => {
       invalidar();
-      setAviso('Listo: esa moneda vuelve a la tasa de la plataforma.');
+      setAviso('Tus ventas en ' + moneda + ' usan la tasa de la plataforma.');
     },
   });
-
-  if (isLoading || !tasas) {
-    return (
-      <div className={ui.card} style={{ padding: 22 }}>
-        <div style={{ fontWeight: 700, fontSize: 17 }}>Tasas de cambio</div>
-        <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 6 }}>Cargando tasas…</div>
-      </div>
-    );
-  }
-
+  const error = fijar.isError || volver.isError;
   return (
-    <div className={ui.card} style={{ padding: 22 }}>
-      <div style={{ fontWeight: 700, fontSize: 17 }}>Tasas de cambio</div>
-      <p style={{ fontSize: 13, color: 'var(--text-soft)', margin: '6px 0 14px' }}>
-        Por defecto usas la tasa de la plataforma (BCV). Si fijas una propia, tus precios en Bs y COP
-        se calculan con ella — en la web, el POS y los boletos.
-      </p>
-      {aviso && (
-        <div style={{ fontSize: 13, color: 'var(--blue-700)', background: 'var(--tint-50)', borderRadius: 12, padding: '10px 12px', marginBottom: 12 }}>
-          {aviso}
-        </div>
-      )}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 14 }}>
-        {(['bs', 'cop'] as const).map((m) => {
-          const t = tasas[m];
-          const moneda = m.toUpperCase() as 'BS' | 'COP';
-          const valorInput = valores[moneda] ?? '';
-          return (
-            <div key={m} style={{ border: '1.5px solid var(--border)', borderRadius: 14, padding: 16 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span style={{ fontSize: 13, fontWeight: 700 }}>{NOMBRE[m].titulo}</span>
-                {t.propia ? (
-                  <StatusChip tono="info" size="sm">Tasa propia</StatusChip>
-                ) : (
-                  <StatusChip tono="neutral" size="sm">Plataforma</StatusChip>
-                )}
-              </div>
-              <div style={{ fontSize: 26, fontWeight: 700, margin: '8px 0 2px' }}>
-                {t.valor.toLocaleString('es-VE', { maximumFractionDigits: 2 })}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-faint)', marginBottom: 12 }}>
-                {t.propia
-                  ? `La ${NOMBRE[m].plataforma} está en ${t.plataforma.toLocaleString('es-VE', { maximumFractionDigits: 2 })}`
-                  : `Usando la ${NOMBRE[m].plataforma}`}
-              </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <input
-                  className={ui.fieldInput}
-                  style={{ flex: 1, minWidth: 0 }}
-                  type="number"
-                  placeholder={`Nueva tasa (${NOMBRE[m].unidad})`}
-                  value={valorInput}
-                  onChange={(e) => setValores((x) => ({ ...x, [moneda]: e.target.value }))}
-                />
-                <button
-                  className={ui.btnPrimary}
-                  style={{ whiteSpace: 'nowrap', fontSize: 13, padding: '10px 14px' }}
-                  disabled={!(Number(valorInput) > 0) || fijar.isPending}
-                  onClick={() => fijar.mutate({ moneda, valor: Number(valorInput) })}
-                >
-                  Fijar
-                </button>
-              </div>
-              {t.propia && (
-                <button
-                  className={ui.btnGhost}
-                  style={{ fontSize: 13, marginTop: 10 }}
-                  disabled={volver.isPending}
-                  onClick={() => {
-                    if (confirm(`¿Volver a la tasa de la plataforma para ${moneda}?`)) volver.mutate(moneda);
-                  }}
-                >
-                  Volver a la tasa de la plataforma
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
+    <section className={css.panel} aria-labelledby="tasas-linea">
+      <div className={css.grupoTitulo}><IconoNav id="tasas" size={21} /><h2 id="tasas-linea">Tasas de cambio</h2></div>
+      <p className={css.nota}>Tus ventas web y en taquilla usan la tasa vigente de cada moneda. Puedes fijar una tasa propia por dólar.</p>
+      {isLoading && <p role="status">Cargando tasas…</p>}
+      {isError && <p className={css.aviso} role="alert">No se pudieron cargar las tasas.<button onClick={() => void refetch()}>Reintentar</button></p>}
+      {error && <p className={css.aviso} role="alert">No se pudo actualizar la tasa.</p>}
+      {!error && aviso && <p className={css.aviso} role="status">{aviso}</p>}
+      {tasas && <div className={css.tasas}>{MONEDAS.map(({ clave, moneda, nombre, unidad, referencia }) => {
+        const tasa = tasas[clave];
+        const valor = Number(valores[moneda]);
+        return (
+          <div className={css.tasa} key={clave}>
+            <header><h3>{nombre}</h3><StatusChip tono={tasa.propia ? 'info' : 'neutral'} size="sm">{tasa.propia ? 'Tasa propia' : referencia}</StatusChip></header>
+            <strong className={css.importe}>{unidad} {tasa.valor.toLocaleString('es-VE', { maximumFractionDigits: 2 })}</strong>
+            <small className={css.nota}>{tasa.propia ? referencia + ' · ' + unidad + ' ' + tasa.plataforma.toLocaleString('es-VE', { maximumFractionDigits: 2 }) : 'Equivalente a 1 USD'}</small>
+            <form className={css.formTasa} onSubmit={e => { e.preventDefault(); volver.reset(); fijar.mutate({ moneda, valor }); }}>
+              <Field label={'Nueva tasa (' + unidad + ')'} type="number" step="any" min={0} value={valores[moneda] ?? ''} onChange={e => setValores(x => ({ ...x, [moneda]: e.target.value }))} />
+              <button className={ui.btnSecondary} disabled={!(valor > 0) || fijar.isPending || volver.isPending}>Fijar</button>
+            </form>
+            {tasa.propia && <button className={ui.btnGhost} style={{ marginTop: 12 }} disabled={volver.isPending || fijar.isPending} onClick={() => {
+              if (confirm('¿Volver a la tasa de la plataforma para ' + moneda + '?')) { fijar.reset(); volver.mutate(moneda); }
+            }}>Volver a la tasa de la plataforma</button>}
+          </div>
+        );
+      })}</div>}
+    </section>
   );
 }

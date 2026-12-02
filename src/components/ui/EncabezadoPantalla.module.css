@@ -51,3 +51,93 @@
   .titulo { font-size: 26px; }
   .acciones { width: 100%; }
 }
+
+:global([data-panel-empresa]) .encabezado {
+  gap: 0;
+  margin-bottom: clamp(14px, 1.6vw, 24px);
+  border-radius: var(--r-18);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+:global([data-panel-empresa]) .fila {
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  padding: clamp(18px, 2.1vw, 32px);
+  border-radius: inherit;
+  background: linear-gradient(108deg, var(--navy) 0%, var(--navy-mid) 74%, #194aa7 100%);
+  color: white;
+}
+:global([data-panel-empresa]) .fila::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 62%;
+  border-radius: inherit;
+  background-image: radial-gradient(var(--blue-200) 1px, transparent 1px);
+  background-size: 13px 13px;
+  opacity: .23;
+  mask-image: linear-gradient(95deg, transparent, black);
+  pointer-events: none;
+}
+:global([data-panel-empresa]) .fila:has(+ .pestanas) { border-radius: var(--r-18) var(--r-18) 0 0; }
+:global([data-panel-empresa]) .seccion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--blue-100);
+  margin-bottom: 6px;
+  font-size: .8rem;
+  font-weight: 600;
+}
+:global([data-panel-empresa]) .seccion::before { content: ''; width: 18px; height: 2px; background: var(--blue-400); }
+:global([data-panel-empresa]) .titulo {
+  color: white;
+  font-size: clamp(1.65rem, 2.7vw, 2.55rem);
+  letter-spacing: -.045em;
+  overflow-wrap: anywhere;
+}
+:global([data-panel-empresa]) .titulo > span { letter-spacing: normal; line-height: 1.35; }
+:global([data-panel-empresa]) .descripcion { max-width: 74ch; margin-top: 6px; color: var(--blue-100); }
+:global([data-panel-empresa]) .acciones { min-width: 0; max-width: 100%; align-items: center; }
+:global([data-panel-empresa]) .acciones > :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  border-radius: var(--r-11);
+  background: var(--surface);
+  color: var(--navy);
+  box-shadow: none;
+  font-weight: 700;
+}
+:global([data-panel-empresa]) .acciones > :is(button, a):hover { background: var(--blue-100); }
+:global([data-panel-empresa]) .acciones :is(button, a):focus-visible { outline: 3px solid var(--blue-200); outline-offset: 3px; }
+:global([data-panel-empresa]) .acciones label > span:first-child { color: var(--blue-100); }
+:global([data-panel-empresa]) .pestanas {
+  padding-inline: clamp(12px, 2vw, 28px);
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--r-18) var(--r-18);
+}
+:global([data-panel-empresa]) .pestanas > div { flex-wrap: wrap; gap: 4px; padding: 0; background: transparent; }
+:global([data-panel-empresa]) .pestanas button {
+  min-height: 46px;
+  padding: 9px 14px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: .92rem;
+  border-block-end: 3px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+:global([data-panel-empresa]) .pestanas button:hover { background: var(--surface-alt); }
+:global([data-panel-empresa]) .pestanas button[aria-pressed='true'] { color: var(--blue-700); border-color: var(--blue-600); }
+:global([data-panel-empresa]) .pestanas button:focus-visible { outline: 2px solid var(--blue-600); outline-offset: -4px; }
+@media (max-width: 640px) {
+  :global([data-panel-empresa]) .fila { gap: 12px; }
+  :global([data-panel-empresa]) .acciones > :is(button, a) { flex: 1 1 auto; }
+  :global([data-panel-empresa]) .pestanas { padding-inline: 8px; }
+  :global([data-panel-empresa]) .pestanas button { padding-inline: 10px; }
+}

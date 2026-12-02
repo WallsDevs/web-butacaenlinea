@@ -1,0 +1,58 @@
+.ordenes { scroll-margin-block-start: 5rem; }
+.cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  flex-wrap: wrap;
+  padding: clamp(16px, 2vw, 24px);
+}
+.cabecera h2 {
+  font-size: clamp(1.125rem, 2vw, 1.35rem);
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.2;
+  letter-spacing: -.025em;
+}
+.cabecera button { min-height: 44px; padding: 8px 16px; }
+.mensaje {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0 clamp(16px, 2vw, 24px) 20px;
+  font-size: .875rem;
+  color: var(--text-soft);
+}
+.contenedorTabla { container: ordenes / inline-size; }
+.tabla td { overflow-wrap: anywhere; vertical-align: top; }
+.etiquetas { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 4px; }
+
+@container ordenes (max-width: 47rem) {
+  .tabla, .tabla tbody { display: block; }
+  .tabla thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .tabla tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .65rem .9rem;
+    padding: 16px;
+    border-top: 1px solid var(--border);
+  }
+  .tabla tbody td { border: 0; padding: 0; background: transparent; }
+  .tabla .tipo, .tabla .trabajo { grid-column: 1 / -1; }
+  .tabla .tipo { grid-row: 1; }
+  .tabla .trabajo { grid-row: 2; }
+  .tabla td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: .75rem;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+}
