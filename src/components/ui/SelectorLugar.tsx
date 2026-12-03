@@ -5,10 +5,10 @@ import { EditorLugar, type LugarInicial } from './EditorLugar';
 import s from './CatalogoEmbarque.module.css';
 import ui from './ui.module.css';
 
-export function SelectorLugar({ etiqueta, tipo, ciudad, lugarId, onCambio, nombreActual, requiereCoordenadas, inicial }: {
+export function SelectorLugar({ etiqueta, tipo, ciudad, lugarId, onCambio, nombreActual, requiereCoordenadas, inicial, usarOrigenRuta }: {
   etiqueta: string; tipo: TipoLugar; ciudad?: string | null; lugarId: number | null;
   onCambio: (lugar: LugarEmbarque | null) => void; nombreActual?: string | null;
-  requiereCoordenadas?: boolean; inicial?: LugarInicial;
+  usarOrigenRuta?: boolean; requiereCoordenadas?: boolean; inicial?: LugarInicial;
 }) {
   const lugares = useLugares();
   const [abierto, abrir] = useState(false);
@@ -39,8 +39,8 @@ export function SelectorLugar({ etiqueta, tipo, ciudad, lugarId, onCambio, nombr
           })}{!opciones.length && <p>{busqueda ? 'Ningún lugar coincide con la búsqueda.' : 'Todavía no hay lugares disponibles para esta selección.'}</p>}</div>}
       </div>
       <footer className={s.pie}>
-        {(lugarId != null || nombreActual) && <button type="button" className={s.enlace} onClick={() => elegir(null)}>Quitar selección</button>}
-        <button type="button" className={ui.btnPrimary} onClick={() => editar('nuevo')}>{tipo === 'terminal' ? 'Crear terminal' : 'Crear parada'}</button>
+        {(lugarId != null || nombreActual) && <button type="button" className={s.enlace} onClick={() => elegir(null)}>{usarOrigenRuta ? 'Usar el origen de la ruta' : 'Quitar selección'}</button>}
+        {!usarOrigenRuta && <button type="button" className={ui.btnPrimary} onClick={() => editar('nuevo')}>{tipo === 'terminal' ? 'Crear terminal' : 'Crear parada'}</button>}
       </footer>
       {editor && <EditorLugar lugar={editor === 'nuevo' ? undefined : editor} tipoFijo={tipo} ciudadFija={ciudad}
         requiereCoordenadas={requiereCoordenadas} inicial={{ lat: inicial?.lat ?? null, lng: inicial?.lng ?? null, nombre: busqueda.trim() || inicial?.nombre || nombreActual || null }}

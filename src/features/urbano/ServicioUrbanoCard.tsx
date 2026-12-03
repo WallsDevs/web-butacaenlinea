@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cerrarTurnoDeUnidad,
   getRutasUrbanas,
+  getRepartoUnidad,
+  guardarRepartoUnidad,
   getServicioUrbano,
   getUsuariosEmpresa,
   guardarServicioUrbano,
@@ -25,9 +27,11 @@ import styles from '../flota/flota.module.css';
 export function ServicioUrbanoCard({
   unidadId,
   conductor,
+  conRutasUrbanas,
 }: {
   unidadId: string;
   conductor?: string;
+  conRutasUrbanas: boolean;
 }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<{
@@ -41,21 +45,26 @@ export function ServicioUrbanoCard({
   const { data: config } = useQuery({
     queryKey: ['servicio-urbano', unidadId],
     queryFn: () => getServicioUrbano(unidadId),
+    enabled: conRutasUrbanas,
   });
-  const { data: rutas } = useQuery({ queryKey: ['rutas-urbanas'], queryFn: getRutasUrbanas });
+  const { data: repartoUnidad } = useQuery({
+    queryKey: ['reparto-abordo', unidadId], queryFn: () => getRepartoUnidad(unidadId), enabled: !conRutasUrbanas,
+  });
+  const reparto = conRutasUrbanas ? config : repartoUnidad;
+  const { data: rutas } = useQuery({ queryKey: ['rutas-urbanas'], queryFn: getRutasUrbanas, enabled: conRutasUrbanas });
   const { data: usuarios } = useQuery({ queryKey: ['usuarios-empresa'], queryFn: getUsuariosEmpresa });
 
   useEffect(() => {
-    if (config && !form) {
+    if (reparto && !form) {
       setForm({
-        rutasUrbanaIds: config.rutasUrbanaIds ?? [],
-        lineaPct: String(config.repartoUrbano.lineaPct),
-        propietarioPct: String(config.repartoUrbano.propietarioPct),
-        conductorPct: String(config.repartoUrbano.conductorPct),
-        propietarioUsuarioId: config.propietarioUsuarioId ? String(config.propietarioUsuarioId) : '',
+        rutasUrbanaIds: config?.rutasUrbanaIds ?? [],
+        lineaPct: String(reparto.repartoUrbano.lineaPct),
+        propietarioPct: String(reparto.repartoUrbano.propietarioPct),
+        conductorPct: String(reparto.repartoUrbano.conductorPct),
+        propietarioUsuarioId: reparto.propietarioUsuarioId ? String(reparto.propietarioUsuarioId) : '',
       });
     }
-  }, [config, form]);
+  }, [config, reparto, form]);
 
   const cerrarTurno = useMutation({
     mutationFn: () => cerrarTurnoDeUnidad(unidadId),
@@ -63,17 +72,19 @@ export function ServicioUrbanoCard({
   });
 
   const guardar = useMutation({
-    mutationFn: () =>
-      guardarServicioUrbano(unidadId, {
-        rutasUrbanaIds: form!.rutasUrbanaIds,
+    mutationFn: () => {
+      const porcentajes = {
         repartoUrbano: {
           lineaPct: Number(form!.lineaPct) || 0,
           propietarioPct: Number(form!.propietarioPct) || 0,
           conductorPct: Number(form!.conductorPct) || 0,
         },
         propietarioUsuarioId: form!.propietarioUsuarioId ? Number(form!.propietarioUsuarioId) : null,
-      }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['servicio-urbano', unidadId] }),
+      };
+      return conRutasUrbanas ? guardarServicioUrbano(unidadId, { ...porcentajes, rutasUrbanaIds: form!.rutasUrbanaIds })
+        : guardarRepartoUnidad(unidadId, porcentajes);
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: [conRutasUrbanas ? 'servicio-urbano' : 'reparto-abordo', unidadId] }),
   });
 
   if (!form) return null;
@@ -108,12 +119,12 @@ export function ServicioUrbanoCard({
     <div className={styles.tarjeta} style={{ marginTop: 18 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
         <div>
-          <div className={styles.kicker}>Servicio urbano</div>
+          <div className={styles.kicker}>{conRutasUrbanas ? 'Servicio urbano y extraurbano' : 'Servicio extraurbano'}</div>
           <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 4 }}>
             {conductor ? `Conductor asignado · ${conductor}` : 'Sin conductor asignado'}
           </div>
         </div>
-        <div style={{ marginLeft: 'auto' }}>
+        {conRutasUrbanas && <div style={{ marginLeft: 'auto' }}>
           {config?.turnoEnCurso ? (
             <StatusChip tono="ok">En turno</StatusChip>
           ) : tieneRutas ? (
@@ -121,10 +132,10 @@ export function ServicioUrbanoCard({
           ) : (
             <StatusChip tono="neutral">Sin ruta</StatusChip>
           )}
-        </div>
+        </div>}
       </div>
 
-      {config?.turnoEnCurso && (
+      {conRutasUrbanas && config?.turnoEnCurso && (
         <div style={s2.turno}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 9, flexWrap: 'wrap' }}>
             <span style={s2.punto} />
@@ -150,7 +161,7 @@ export function ServicioUrbanoCard({
         </div>
       )}
 
-      {config?.desincronizada && (
+      {conRutasUrbanas && config?.desincronizada && (
         <div style={s2.trabado}>
           <strong>La unidad figura en servicio sin un turno abierto.</strong> Libérala para que el conductor pueda iniciar su próxima salida programada.
           <div style={{ marginTop: 10 }}>
@@ -166,8 +177,8 @@ export function ServicioUrbanoCard({
         </div>
       )}
 
-      <div style={{ marginTop: 16 }}>
-        <span className={ui.fieldLabel}>Rutas asignadas a la unidad</span>
+      {conRutasUrbanas && <div style={{ marginTop: 16 }}>
+        <span className={ui.fieldLabel}>Rutas urbanas asignadas a la unidad</span>
         <div style={{ fontSize: 13, color: 'var(--text-soft)', margin: '4px 0 10px' }}>
           Guarda las rutas de esta unidad y programa su salida en <Link to="/empresa/salidas">Salidas y rutas</Link>.
           El conductor abre el turno de esa salida y cobra la tarifa de su ruta.
@@ -208,9 +219,10 @@ export function ServicioUrbanoCard({
             );
           })}
         </div>
-      </div>
+      </div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 110px)', gap: 12, marginTop: 16, alignItems: 'end' }}>
+      <p style={{ marginTop: 16 }}>Cada pago a bordo abona estos porcentajes al saldo de sus titulares después de descontar la comisión de Butaca.</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 100px), 1fr))', maxWidth: 375, gap: 12, marginTop: 12, alignItems: 'end' }}>
         {campoPct('% Línea', 'lineaPct')}
         {campoPct('% Propietario', 'propietarioPct')}
         {campoPct('% Conductor', 'conductorPct')}
@@ -247,7 +259,7 @@ export function ServicioUrbanoCard({
             disabled={!sumaOk || (necesitaProp && !form.propietarioUsuarioId) || guardar.isPending}
             onClick={() => guardar.mutate()}
           >
-            {guardar.isPending ? 'Guardando…' : 'Guardar servicio urbano'}
+            {guardar.isPending ? 'Guardando…' : 'Guardar configuración'}
           </button>
         </div>
       </div>

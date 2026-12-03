@@ -6,7 +6,7 @@ import styles from './flota.module.css';
 
 export function QrPagoUnidad({ unidadId, numeroUnidad, lineaNombre }: { unidadId: string; numeroUnidad: string; lineaNombre: string }) {
   const [abierto, setAbierto] = useState(false);
-  const urlPago = `${WEB_URL}/pagar/${unidadId}`;
+  const urlPago = `${WEB_URL}/pagar/${encodeURIComponent(unidadId)}`;
   return <>
     <button className={ui.btnSecondary} onClick={() => setAbierto(true)}>QR de pago de la unidad</button>
       {abierto && (
@@ -28,6 +28,9 @@ export function QrPagoUnidad({ unidadId, numeroUnidad, lineaNombre }: { unidadId
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-faint)', marginTop: 4 }}>butacaenlinea.com</div>
             </div>
+            <p className="no-print" style={{ color: 'var(--text-soft)', marginTop: 14 }}>
+              Imprime este QR una sola vez. Sirve para todos los turnos de esta unidad.
+            </p>
             <div className="no-print" style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
               <button className={ui.btnSecondary} onClick={() => setAbierto(false)}>
                 Cerrar

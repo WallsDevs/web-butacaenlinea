@@ -6,7 +6,7 @@ import { useAuth } from '../../stores/auth';
 import { PaginaPasajero } from './CuentaLayout';
 import css from './perfil.module.css';
 
-const ROL: Record<string, string> = { cliente: 'Pasajero', empresa: 'Administrador de la línea', cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', superadmin: 'Operador de la plataforma' };
+const ROL: Record<string, string> = { cliente: 'Pasajero', fiscal: 'Fiscal de línea', empresa: 'Administrador de la línea', cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', superadmin: 'Operador de la plataforma' };
 const enlaces = [
   { id: 'boletos', nombre: 'Mis boletos', ruta: '/cuenta/boletos' },
   { id: 'wallet', nombre: 'Mi saldo', ruta: '/cuenta/saldo' },

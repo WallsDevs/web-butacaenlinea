@@ -38,8 +38,9 @@ const masDias = (n: number) => {
  * conductor y cuántos puestos lleva vendidos; lo que falta (bus o conductor)
  * se ve resaltado y se resuelve ahí mismo, salida por salida.
  */
-export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?: number }) {
+export default function EmpresaSalidas({ abrirProgramar = 0, despacho = false }: { abrirProgramar?: number; despacho?: boolean }) {
   const queryClient = useQueryClient();
+  const esFiscal = useAuth(s => s.usuario?.role?.type === 'fiscal');
   const slug = useAuth((s) => s.usuario)?.linea?.slug;
   const { integracionActiva, tiene, modulos } = useModulos();
   const conUrbanas = tiene('urbano');
@@ -48,7 +49,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
   // La integración gestiona las salidas de boletería. Las urbanas usan el catálogo local de la línea.
   const tiposEditables = tipos.filter(t => t === 'urbano' || !integracionActiva);
   const editable = (salida: SalidaDto) => tiposEditables.includes(salida.ruta?.tipoViaje ?? 'nacional');
-  const [periodo, setPeriodo] = useState<Periodo>('semana');
+  const [periodo, setPeriodo] = useState<Periodo>(despacho ? 'hoy' : 'semana');
   const [dia, setDia] = useState(hoyISO());
   const [rutaFiltro, setRutaFiltro] = useState('');
   const [tipoFiltro, setTipoFiltro] = useState<TipoSalida | ''>('');
@@ -324,14 +325,14 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
                       <div className={`${styles.asig} ${styles.asigConductor} ${activa && s.unidad && !s.chofer ? (urgente ? styles.faltaUrgente : styles.falta) : ''}`}>
                         <span className={styles.asigRotulo}>Conductor</span>
                         <span className={styles.asigValor}>{s.chofer?.nombre ?? (s.unidad ? 'Sin conductor' : 'Pendiente de unidad')}</span>
-                        {activa && s.unidad && !s.chofer  && (
-                          <Link className={styles.enlace} to={`/empresa/flota/${s.unidad.documentId}`}>Asignar en Flota</Link>
+                        {activa && s.unidad && (!s.chofer || despacho) && (
+                          <Link className={styles.enlace} to={despacho ? `/despacho?tab=conductores&unidad=${s.unidad.documentId}` : `/empresa/flota/${s.unidad.documentId}`}>{s.chofer ? 'Cambiar conductor' : 'Asignar conductor'}</Link>
                         )}
                       </div>
                       {soloABordo ? <div className={styles.cobroABordo}>
                         <span className={styles.asigRotulo}>Cobro a bordo</span>
                         <span className={styles.asigValor}>NFC o QR</span>
-                      </div> : <button type="button" className={styles.ocupacion} title="Ver quién compró y quién está comprando ahora" onClick={() => setViendoVentas(s)}>
+                      </div> : <button type="button" disabled={esFiscal} className={styles.ocupacion} title={esFiscal ? undefined : "Ver quién compró y quién está comprando ahora"} onClick={() => setViendoVentas(s)}>
                         <span className={styles.asigRotulo}>Ocupación</span>
                         {s.sinPasajeros ? (
                           <span className={styles.ocupTexto}>No se vende</span>
@@ -355,7 +356,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
                           : <StatusChip tono="neutral" size="sm">Programada</StatusChip>}
                       </div>
                       <div className={styles.acciones}>
-                        {puedeEditar && (
+                        {puedeEditar && !esFiscal && (
                           <button
                             type="button"
                             className={styles.enlacePeligro}
@@ -389,7 +390,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0 }: { abrirProgramar?
       {viendoVentas && <PanelVentas salida={viendoVentas} onCerrar={() => setViendoVentas(null)} />}
 
       {programando && tiposEditables.length > 0 && (
-        <ModalProgramar
+        <ModalProgramar despacho={despacho}
           rutas={rutas}
           tipos={tiposEditables}
           tipoInicial={tipoFiltro || rutaSeleccionada?.tipoViaje || tiposEditables[0]}

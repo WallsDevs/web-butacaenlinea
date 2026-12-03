@@ -1,3 +1,4 @@
+import { useAuth } from '../../stores/auth';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { claveLugar, crearRampa, editarRampa, errorCatalogo, useActualizarCatalogo, useLugares, type LugarEmbarque, type RampaEmbarque } from '../../lib/api/lugares';
@@ -32,6 +33,7 @@ export function EditorRampa({ terminal, rampa, inicial = '', cerrar, guardado, u
 export function SelectorRampa({ terminalId, rampaId, onCambio, nombreActual }: {
   terminalId: number; rampaId: number | null; onCambio: (rampa: RampaEmbarque | null) => void; nombreActual?: string | null;
 }) {
+  const permiteCrear = useAuth(s => s.usuario?.role?.type === 'empresa');
   const catalogo = useLugares();
   const terminal = catalogo.data?.find(l => l.id === terminalId);
   const [abierto, abrir] = useState(false);
@@ -52,7 +54,7 @@ export function SelectorRampa({ terminalId, rampaId, onCambio, nombreActual }: {
           {opciones.map(r => <button type="button" aria-pressed={r.id === rampaId} key={r.id} onClick={() => elegir(r)}>{r.nombre}</button>)}
           {!opciones.length && <p>{busqueda ? 'Ninguna rampa coincide.' : 'Este terminal aún no tiene rampas disponibles.'}</p>}
         </div>}</div>
-      {terminal?.activo && <footer className={s.pie}><button type="button" className={ui.btnPrimary} onClick={() => crear(true)}>Crear rampa</button></footer>}
+      {permiteCrear && terminal?.activo && <footer className={s.pie}><button type="button" className={ui.btnPrimary} onClick={() => crear(true)}>Crear rampa</button></footer>}
       {creando && terminal && <EditorRampa terminal={terminal} inicial={busqueda} cerrar={() => crear(false)} guardado={elegir} usar={elegir}/>}
     </DialogoCatalogo>}
   </div>;

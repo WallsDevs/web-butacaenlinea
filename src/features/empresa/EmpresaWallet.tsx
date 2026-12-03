@@ -7,6 +7,7 @@ import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { CuentasRetiro, WalletEmpresa } from './WalletEmpresa';
 import { DepositosTaquilla } from './DepositosTaquilla';
 import { EstadoFinanzas } from './EstadoFinanzas';
+import { RepartosAbordo } from './RepartosAbordo';
 import css from './FinanzasLinea.module.css';
 import styles from '../flota/flota.module.css';
 
@@ -15,11 +16,11 @@ const NOMBRE_MOV: Record<string, string> = { reparto: 'Venta pagada con saldo', 
 /** El pasaje urbano lleva unidad; el boleto de viaje, su folio en la referencia. */
 const nombreMov = (m: { tipo: string; unidad?: string | null; nota?: string | null }) =>
   m.tipo === 'pasaje'
-    ? m.unidad ? 'Pasaje urbano' : m.nota?.startsWith('Depósito de taquilla') ? 'Depósito de taquilla' : 'Boleto de viaje'
+    ? m.unidad ? 'Pasaje a bordo' : m.nota?.startsWith('Depósito de taquilla') ? 'Depósito de taquilla' : 'Boleto de viaje'
     : m.tipo === 'ajuste' && m.nota?.startsWith('Comisión devuelta') ? 'Comisión devuelta por Butaca' : (NOMBRE_MOV[m.tipo] ?? m.tipo);
 const FILTROS = [
   { id: 'todo', label: 'Todo' },
-  { id: 'urbano', label: 'Urbano' },
+  { id: 'urbano', label: 'Pasajes a bordo' },
   { id: 'viajes', label: 'Boletos de viaje' },
   { id: 'devoluciones', label: 'Devoluciones' },
   { id: 'retiros', label: 'Retiros' },
@@ -55,6 +56,7 @@ export default function EmpresaWallet() {
         chip={retirosPendientes.length > 0 && <StatusChip tono="warn">{retirosPendientes.length} {retirosPendientes.length === 1 ? 'retiro en proceso' : 'retiros en proceso'}</StatusChip>}
         descripcion="Consulta lo cobrado por la línea y solicita retiros a tus cuentas registradas."
       />
+      <RepartosAbordo ambito="empresa" />
       <div className={css.saldo}>
         <div className={css.gestionMovimientos}>
           <section className={css.panel}>

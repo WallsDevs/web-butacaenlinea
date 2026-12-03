@@ -104,7 +104,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
     setHasta(porTramos && ruta ? ruta.paradas[ruta.paradas.length - 1]?.orden ?? null : null);
     setError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ruta?.documentId, modo]);
+  }, [info?.turnoId, ruta?.documentId, modo]);
   const nombreParada = (orden: number | null) => ruta?.paradas.find((p) => p.orden === orden)?.nombre ?? '';
   const tramoListo = desde !== null && hasta !== null && desde !== hasta && nombreParada(desde) && nombreParada(hasta);
   let precioBs: number | null = ruta?.tarifaBs ?? null;
@@ -201,8 +201,8 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
       pagar.mutate(intento);
       return;
     }
-    if (!info || !ruta || precioBs == null || precioBs <= 0) return;
-    const seleccion = { ...(turnoQr !== null || info.turnoId ? { turnoId: turnoQr ?? info.turnoId! } : {}),
+    if (!info?.enServicio || !info.turnoId || !ruta || precioBs == null || precioBs <= 0) return;
+    const seleccion = { turnoId: turnoQr ?? info.turnoId,
       ...(terminal !== null ? { terminal } : {}), montoEsperadoBs: precioBs, rutaId: ruta.documentId,
       ...(modo === 'corto_largo' && tipo ? { tipoPasaje: tipo } : {}),
       ...(porTramos && desde !== null && hasta !== null ? { desdeOrden: desde, hastaOrden: hasta } : {}) };
@@ -240,6 +240,12 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
           <section className={css.resumen}>
             <h2>{r.saldoActualizado ? 'Saldo actual' : 'Saldo restante'}</h2>
             <strong className={css.importe}>{bs(r.saldoBs)}</strong>
+            {turnoQr === null && terminal === null && <button className={ui.btnPrimary} onClick={() => {
+              pagar.reset();
+              setTipo(null);
+              void queryClient.invalidateQueries({ queryKey: ['unidad-urbana', unidadId] });
+              void navigate(location.pathname, { replace: true, state: null });
+            }}>Pagar otro pasaje</button>}
             <Link className={ui.btnSecondary} to="/cuenta/saldo">Ver mi saldo</Link>
           </section>
         </div>
@@ -289,7 +295,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
     <Link className={ui.btnSecondary} to={`/mapa/${info.ruta.documentId}`}>Ver recorrido</Link>
   );
 
-  if (!info.enServicio || !info.ruta) {
+  if (!info.enServicio || !info.turnoId || !info.ruta) {
     return (
       <PaginaPasajero titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre} acciones={mapa}>
         <div className={css.panel}>

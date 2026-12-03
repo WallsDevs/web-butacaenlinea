@@ -29,7 +29,7 @@ const WHATSAPP = (import.meta.env.VITE_WHATSAPP as string | undefined)?.replace(
 const AFILIAR = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Hola, quiero afiliar mi línea de transporte a Butaca En Línea.')}`;
 /** La única red social de Butaca, de momento. */
 const INSTAGRAM = 'https://www.instagram.com/butacaenlinea/';
-const HOME_POR_ROL: Record<string, string> = { superadmin: '/admin', empresa: '/empresa', cajero: '/pos', chofer: '/app-conductor', colector: '/colector', cliente: '/cuenta' };
+const HOME_POR_ROL: Record<string, string> = { superadmin: '/admin', empresa: '/empresa', fiscal: '/despacho', cajero: '/pos', chofer: '/app-conductor', colector: '/colector', cliente: '/cuenta' };
 const textos = textosInicio();
 
 

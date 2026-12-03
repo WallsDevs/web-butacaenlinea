@@ -50,8 +50,11 @@ export const MENU_ADMIN: EntradaNav[] = [
  * taquilla y abordaje—. Antes eran tres barras distintas y el cambio entre
  * ellas se escondía en el menú del avatar.
  */
+export const MENU_FISCAL = [sec('Despacho', '/despacho')];
+
 export const MENU_EMPRESA: EntradaNav[] = [
   sec('Inicio', '/empresa'),
+  sec('Despacho', '/despacho', ['flota']),
   // Una sola pantalla: unidades y mapa en vivo como pestañas (cualquiera de esos módulos la abre)
   sec('Flota', '/empresa/flota', ['flota', 'mantenimiento', 'urbano']),
   {
@@ -73,7 +76,7 @@ export const MENU_EMPRESA: EntradaNav[] = [
  * gestiona y delega: no vende en taquilla, no escanea ni cobra a bordo; eso
  * es del cajero, el conductor y el colector, con sus propios accesos.
  */
-export const AREAS_EMPRESA = ['/empresa', '/flota'];
+export const AREAS_EMPRESA = ['/empresa', '/flota', '/despacho'];
 
 export const SECCIONES_POS: SeccionModulo[] = [
   { id: 'vender', label: 'Vender', ruta: '/pos' },
@@ -172,7 +175,7 @@ export const LATERAL_EMPRESA: SeccionLateral[] = [
   {
     id: 'operacion',
     label: 'Operación',
-    items: [item('Flota', '/empresa/flota', 'flota', ['flota', 'mantenimiento', 'urbano'])],
+    items: [item('Despacho', '/despacho', 'flota', ['flota']), item('Flota', '/empresa/flota', 'flota', ['flota', 'mantenimiento', 'urbano'])],
   },
   {
     id: 'administracion',

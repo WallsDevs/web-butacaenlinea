@@ -4,7 +4,7 @@ import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
 import ui from '../../components/ui/ui.module.css';
 
-const HOGAR_POR_ROL: Record<string, string> = { superadmin: '/admin', empresa: '/empresa', cajero: '/pos', chofer: '/chofer', colector: '/colector', cliente: '/cuenta' };
+const HOGAR_POR_ROL: Record<string, string> = { superadmin: '/admin', empresa: '/empresa', fiscal: '/despacho', cajero: '/pos', chofer: '/chofer', colector: '/colector', cliente: '/cuenta' };
 
 function Marco({ titulo, texto, children }: { titulo: string; texto: string; children: React.ReactNode }) {
   return (

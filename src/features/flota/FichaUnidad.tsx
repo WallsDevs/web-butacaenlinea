@@ -240,9 +240,10 @@ export default function FichaUnidad() {
       {esEmpresa && (conMant || conBol || conUrb) && <TurnosUnidad key={'turnos-' + unidad.documentId} unidadId={unidad.documentId}/>}
 
       {/* Servicio urbano: ruta, reparto y QR de la buseta */}
-      {usuario?.role?.type === 'empresa' && conUrb && (
+      {esEmpresa && (conUrb || conBol) && (
         <ServicioUrbanoCard
-          key={unidad.documentId}
+          key={unidad.documentId + String(conUrb)}
+          conRutasUrbanas={conUrb}
           conductor={unidad.choferAsignado?.nombre}
           unidadId={unidad.documentId}
         />

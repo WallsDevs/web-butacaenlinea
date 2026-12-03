@@ -62,7 +62,7 @@ export function RequireAuth({ roles, children }: { roles: string[]; children: Re
   if (jwt && usuario) {
     const hogar: Record<string, string> = {
       superadmin: '/admin',
-      empresa: '/empresa',
+      empresa: '/empresa', fiscal: '/despacho',
       cajero: '/pos',
       chofer: '/chofer',
       colector: '/colector',
