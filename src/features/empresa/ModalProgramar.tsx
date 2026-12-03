@@ -263,6 +263,8 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, despacho = false, ca
             {ida && punto && <SelectorLugar key={ida.documentId} etiqueta={tipo === 'nacional' ? 'Terminal de salida' : 'Parada de salida'}
               tipo={punto.tipo} ciudad={tipo === 'urbano' ? null : ida.origen} lugarId={origenLugarId}
               nombreActual={punto.nombre} usarOrigenRuta onCambio={lugar => elegirEmbarque(lugar ? { ruta: ida.documentId, lugar } : null)} />}
+            {!esFiscal && edicion && faltaPunto && <button type="button" className={styles.enlace}
+              onClick={() => setEditor('editar')}>Definir punto de salida en la ruta</button>}
           </section>
 
           {base && <>

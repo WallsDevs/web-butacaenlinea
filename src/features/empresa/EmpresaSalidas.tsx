@@ -326,7 +326,7 @@ export default function EmpresaSalidas({ abrirProgramar = 0, despacho = false }:
                         <span className={styles.asigRotulo}>Conductor</span>
                         <span className={styles.asigValor}>{s.chofer?.nombre ?? (s.unidad ? 'Sin conductor' : 'Pendiente de unidad')}</span>
                         {activa && s.unidad && (!s.chofer || despacho) && (
-                          <Link className={styles.enlace} to={despacho ? `/despacho?tab=conductores&unidad=${s.unidad.documentId}` : `/empresa/flota/${s.unidad.documentId}`}>{s.chofer ? 'Cambiar conductor' : 'Asignar conductor'}</Link>
+                          <Link className={styles.enlace} to={despacho ? `/despacho?tab=conductores&unidad=${s.unidad.documentId}` : `/empresa/flota/${s.unidad.documentId}`}>{s.chofer ? 'Cambiar conductor' : despacho ? 'Asignar conductor' : 'Asignar en Flota'}</Link>
                         )}
                       </div>
                       {soloABordo ? <div className={styles.cobroABordo}>

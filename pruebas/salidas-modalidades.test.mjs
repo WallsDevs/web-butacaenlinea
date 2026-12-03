@@ -219,6 +219,8 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
     });
     await pagina.route(api + '/api/unidades/' + nueva.documentId + '?**', r =>
       r.fulfill({ json: { data: { ...nueva, kilometraje: 2000 } } }));
+    await pagina.route(api + '/api/unidades/' + nueva.documentId + '/reparto-abordo', r =>
+      r.fulfill({ json: { data: { repartoUrbano: { conductorPct: 0, lineaPct: 100, propietarioPct: 0 }, propietarioUsuarioId: null } } }));
 
     await pagina.getByRole('dialog', { name: 'Programar salidas' }).getByRole('button', { name: 'Cancelar' }).click();
     const ficha = pagina.getByRole('region', { name: 'Agenda de salidas' }).getByRole('article');
