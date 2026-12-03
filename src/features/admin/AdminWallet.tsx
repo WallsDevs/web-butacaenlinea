@@ -17,6 +17,7 @@ import {
 import { API_URL, ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
 import { StatusChip } from '../../components/ui/StatusChip';
+import { RepartosAbordo } from '../empresa/RepartosAbordo';
 import ui from '../../components/ui/ui.module.css';
 import styles from '../flota/flota.module.css';
 
@@ -80,6 +81,7 @@ export default function AdminWallet() {
         Saldos de la plataforma
       </h2>
 
+      <RepartosAbordo ambito="admin" />
       <PagoMovilCard />
       <OtrasCuentasCard />
 

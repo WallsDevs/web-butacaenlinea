@@ -13,7 +13,7 @@ const CLAVE_PLEGADA = 'bel-lateral-plegada';
 /** Lo que cada rol es en su línea (o en la plataforma). */
 const NOMBRE_ROL: Record<string, string> = {
   superadmin: 'Superadmin',
-  empresa: 'Administrador',
+  fiscal: 'Fiscal de línea', empresa: 'Administrador',
   cajero: 'Taquilla',
   chofer: 'Conductor',
   colector: 'Colector',

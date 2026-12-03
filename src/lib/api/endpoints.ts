@@ -376,7 +376,7 @@ export const crearUsuarioEmpresa = (datos: {
   username: string;
   password: string;
   nombreCorto: string;
-  rol: 'cajero' | 'chofer' | 'colector' | 'empresa';
+  rol: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa';
   taquillaId?: string;
   cedula?: string;
   email?: string;
@@ -386,7 +386,7 @@ export const actualizarUsuarioEmpresa = (
   datos: {
     nombreCorto?: string;
     password?: string;
-    rol?: 'cajero' | 'chofer' | 'colector' | 'empresa';
+    rol?: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa';
     taquillaId?: string | null;
     cedula?: string;
   }
@@ -414,6 +414,7 @@ export type SalidaParaSerie = ({ rutaId: string; rutaUrbanaId?: never } | { ruta
 /** Varias salidas de una vez (todo o nada); si se elige unidad, se aplica a toda la serie. */
 export const programarSerie = (datos: {
   salidas: SalidaParaSerie[];
+  embarqueLugarId?: number;
   unidadId?: string;
   rampa?: string;
   rampaId?: number | null;
@@ -598,10 +599,15 @@ export const guardarRuta = (documentId: string | null, data: Record<string, unkn
 export const eliminarRuta = (documentId: string) =>
   api<unknown>(`/api/rutas/${documentId}`, { method: 'DELETE' });
 
-export const getChoferes = () =>
-  api<{ documentId: string; nombre: string; cedula?: string }[]>(
-    '/api/choferes?sort=nombre&pagination[pageSize]=100'
-  );
+export async function getChoferes() {
+  type Chofer = { documentId: string; nombre: string; cedula?: string };
+  const choferes: Chofer[] = [];
+  for (let pagina = 1; ; pagina++) {
+    const filas = await api<Chofer[]>(`/api/choferes?sort=nombre&pagination[pageSize]=100&pagination[page]=${pagina}`);
+    choferes.push(...filas);
+    if (filas.length < 100) return choferes;
+  }
+}
 
 export const buscarBoletos = (params: { folio?: string; fecha?: string }) => {
   const q = new URLSearchParams({
@@ -1226,6 +1232,10 @@ export const cerrarTurnoDeUnidad = (unidadId: string) =>
   api<{ cerrado: boolean }>(`/api/unidades/${unidadId}/cerrar-turno`, { method: 'POST' });
 export const getServicioUrbano = (unidadId: string) =>
   api<ServicioUrbanoUnidad>(`/api/unidades/${unidadId}/servicio-urbano`);
+type RepartoUnidad = Pick<ServicioUrbanoUnidad, 'repartoUrbano' | 'propietarioUsuarioId'>;
+export const getRepartoUnidad = (unidadId: string) => api<RepartoUnidad>(`/api/unidades/${unidadId}/reparto-abordo`);
+export const guardarRepartoUnidad = (unidadId: string, reparto: RepartoUnidad) =>
+  api<{ guardado: boolean }>(`/api/unidades/${unidadId}/reparto-abordo`, { method: 'PUT', body: reparto });
 export const guardarServicioUrbano = (
   unidadId: string,
   datos: {
@@ -1354,6 +1364,13 @@ export const pagarCobroTaquilla = (documentId: string) =>
 export const solicitarRetiro = (montoBs: number, datosPago: string) =>
   api<{ movimientoId: string }>('/api/wallet/retiros', { method: 'POST', body: { montoBs, datosPago } });
 export const getWalletLinea = () => api<{ saldoBs: number; movimientos: MovimientoWallet[] }>('/api/empresa/wallet');
+export interface RepartoConductor {
+  lineaId: number; linea: string; conductorId: number | null; conductor: string | null;
+  urbanos: number; extraurbanos: number; cobradoBs: number; conductorBs: number;
+  lineaBs: number; propietarioBs: number; comisionBs: number;
+}
+export const getRepartosAbordo = (ambito: 'empresa' | 'admin') =>
+  api<RepartoConductor[]>(`/api/${ambito}/wallet/repartos-abordo`);
 /** Cuenta bancaria o pago móvil de la línea para recibir retiros; se guarda una vez. */
 export interface CuentaRetiro {
   id: string;

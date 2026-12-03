@@ -14,6 +14,7 @@ import {
   LATERAL_EMPRESA,
   MENU_ADMIN,
   MENU_EMPRESA,
+  MENU_FISCAL,
   SECCIONES_COLECTOR,
   SECCIONES_CUENTA,
   SECCIONES_POS,
@@ -30,7 +31,7 @@ export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 /** A dónde lleva «Mi panel» desde las páginas públicas. */
 const HOGAR_POR_ROL: Record<string, string> = {
   superadmin: '/admin',
-  empresa: '/empresa',
+  empresa: '/empresa', fiscal: '/despacho',
   cajero: '/pos',
   chofer: '/app-conductor',
   colector: '/colector',
@@ -89,6 +90,8 @@ export function AppChrome() {
       ? { menu: MENU_ADMIN, tagline: 'Plataforma', home: '/admin' }
       : rol === 'empresa' && enAreaEmpresa
         ? { menu: menuVisible(MENU_EMPRESA, modulos), tagline: usuario?.linea?.nombre ?? 'Mi empresa', home: '/empresa' }
+        : rol === 'fiscal' && (enPerfil || path === '/despacho')
+          ? { menu: MENU_FISCAL, tagline: usuario?.linea?.nombre ?? 'Mi línea', home: '/despacho' }
         : rol === 'cajero' && (enPerfil || path.startsWith('/pos'))
           ? { menu: SECCIONES_POS, tagline: usuario?.linea?.nombre ?? 'Punto de venta', home: '/pos' }
           : rol === 'colector' && (enPerfil || path.startsWith('/colector'))

@@ -38,22 +38,23 @@ function DetalleTurno({ id }: { id: string }) {
   </section>;
 }
 
-export function TurnosUnidad({ unidadId }: { unidadId: string }) {
+export function TurnosUnidad({ unidadId, soloResumen = false }: { unidadId: string; soloResumen?: boolean }) {
   const [pagina, setPagina] = useState(1);
   const [abierto, setAbierto] = useState<string | null>(null);
-  const { data, isError, refetch } = useQuery({ queryKey: ['turnos-unidad', unidadId, pagina], queryFn: () => getTurnosUnidad(unidadId, pagina) });
+  const { data, isError, refetch } = useQuery({ refetchInterval: 30_000, queryKey: ['turnos-unidad', unidadId, pagina, soloResumen], queryFn: () => getTurnosUnidad(unidadId, pagina) });
+  const Fila = soloResumen ? 'div' : 'button';
   function cambiarPagina(n: number) { setAbierto(null); setPagina(n); }
   return <section className={css.panel} aria-label="Turnos de la unidad">
     <h2>Turnos de la unidad</h2>
     {!data && (isError ? <p role="alert">No se pudieron cargar los turnos. <button className={ui.btnGhost} onClick={() => refetch()}>Reintentar</button></p> : <p role="status">Cargando turnos…</p>)}
     {data?.length === 0 && <p>{pagina === 1 ? 'Esta unidad aún no tiene turnos registrados.' : 'Llegaste al final del historial.'}</p>}
     {data?.map(t => <article key={t.documentId} className={css.turno}>
-      <button type="button" className={css.fila} aria-expanded={abierto === t.documentId} onClick={() => setAbierto(abierto === t.documentId ? null : t.documentId)}>
+      <Fila className={css.fila} {...(!soloResumen && { type: 'button' as const, 'aria-expanded': abierto === t.documentId, onClick: () => setAbierto(abierto === t.documentId ? null : t.documentId) })}>
         <span><strong>{t.ruta || modalidades[t.tipoViaje] || 'Turno'}</strong><small>{t.conductor || 'Conductor sin nombre'}{t.ruta && modalidades[t.tipoViaje] ? ' · ' + modalidades[t.tipoViaje] : ''}</small></span>
         <span><strong>{fechaHora(t.abiertoEn)}</strong><small>{t.cerradoEn ? 'Cierre · ' + fechaHora(t.cerradoEn) : 'Turno en curso'}</small></span>
         <StatusChip tono={t.estado === 'abierto' ? 'ok' : 'neutral'} size="sm">{t.estado === 'abierto' ? 'Abierto' : 'Cerrado'}</StatusChip>
-        <span aria-hidden="true">{abierto === t.documentId ? '−' : '+'}</span>
-      </button>
+        {!soloResumen && <span aria-hidden="true">{abierto === t.documentId ? '−' : '+'}</span>}
+      </Fila>
       {abierto === t.documentId && <DetalleTurno id={t.documentId}/>}
     </article>)}
     {(pagina > 1 || data?.length === 60) && <nav className={css.paginas} aria-label="Páginas del historial">

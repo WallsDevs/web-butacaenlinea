@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useAuth } from '../../stores/auth';
 import { useQuery } from '@tanstack/react-query';
 import { getFlotaEnVivo, getMapaRutaUrbana, getRecorrido, type UnidadEnVivo } from '../../lib/api/endpoints';
 import { MapaRecorrido } from '../urbano/MapaRecorrido';
@@ -40,6 +41,7 @@ function useAltoRestante(ref: React.RefObject<HTMLElement | null>): number {
  * urbana de fondo y por dónde fue de verdad en las últimas 12 horas.
  */
 export default function FlotaEnVivo() {
+  const linea = useAuth(s => s.usuario?.linea?.slug);
   const [elegida, setElegida] = useState<string | null>(null);
   // Cada clic sobre la misma unidad vuelve a centrar el mapa en ella
   const [enfoques, setEnfoques] = useState(0);
@@ -58,7 +60,7 @@ export default function FlotaEnVivo() {
   const escenarioRef = useRef<HTMLDivElement>(null);
   const alto = useAltoRestante(escenarioRef);
 
-  const { data: flota, isLoading, isError, refetch } = useQuery({ queryKey: ['flota-en-vivo'], queryFn: getFlotaEnVivo, refetchInterval: 15_000 });
+  const { data: flota, isLoading, isError, refetch } = useQuery({ queryKey: ['flota-en-vivo', linea], queryFn: getFlotaEnVivo, refetchInterval: 15_000 });
   const unidad = (flota ?? []).find((u) => u.documentId === elegida) ?? null;
   const { data: recorrido } = useQuery({
     queryKey: ['recorrido', elegida],

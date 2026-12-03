@@ -59,6 +59,7 @@ const ReportesTurnos = lazy(() => import('../features/pos/ReportesTurnos'));
 const TasasPos = lazy(() => import('../features/pos/TasasPos'));
 const EmpresaLayout = lazy(() => import('../features/empresa/EmpresaLayout'));
 const EmpresaDashboard = lazy(() => import('../features/empresa/EmpresaDashboard'));
+const Despacho = lazy(() => import('../features/empresa/Despacho'));
 const EmpresaProgramacion = lazy(() => import('../features/empresa/EmpresaProgramacion'));
 const EmpresaPersonal = lazy(() => import('../features/empresa/EmpresaPersonal'));
 const EmpresaBoletos = lazy(() => import('../features/empresa/EmpresaBoletos'));
@@ -268,6 +269,7 @@ export const router = createBrowserRouter([
           </RequireAuth>
         ),
       },
+      { path: '/despacho', element: <RequireAuth roles={['fiscal', 'empresa']}><Despacho /></RequireAuth> },
       { path: '/chofer/*', element: <Navigate to="/app-conductor" replace /> },
       {
         path: '/empresa',
@@ -302,7 +304,7 @@ export const router = createBrowserRouter([
       {
         path: '/perfil',
         element: (
-          <RequireAuth roles={['cliente', 'empresa', 'cajero', 'chofer', 'colector', 'superadmin']}>
+          <RequireAuth roles={['cliente', 'empresa', 'fiscal', 'cajero', 'chofer', 'colector', 'superadmin']}>
             <Perfil />
           </RequireAuth>
         ),

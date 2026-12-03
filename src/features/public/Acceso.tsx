@@ -7,12 +7,12 @@ import { Isotipo } from '../../components/brand/LogoMark';
 import { useSeo } from '../../lib/seo';
 import css from './acceso.module.css';
 
-const HOME_POR_ROL: Record<string, string> = { cajero: '/pos', empresa: '/empresa', chofer: '/app-conductor', colector: '/colector', cliente: '/cuenta' };
+const HOME_POR_ROL: Record<string, string> = { cajero: '/pos', empresa: '/empresa', fiscal: '/despacho', chofer: '/app-conductor', colector: '/colector', cliente: '/cuenta' };
 
 /** `next` solo vale si el rol puede entrar ahí; si no, cada rol va a su propio panel. */
 function destinoTras(rol: string, next: string | null): string {
   const puede = (ruta: string) =>
-    ruta.startsWith('/empresa') || ruta.startsWith('/flota')
+    ruta.startsWith('/despacho') ? rol === 'empresa' || rol === 'fiscal' : ruta.startsWith('/empresa') || ruta.startsWith('/flota')
       ? rol === 'empresa'
       : ruta.startsWith('/pos')
         ? rol === 'cajero' || rol === 'empresa'

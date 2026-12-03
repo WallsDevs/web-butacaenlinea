@@ -19,7 +19,7 @@ import ui from '../../components/ui/ui.module.css';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import styles from '../flota/flota.module.css';
 
-const NOMBRE_ROL: Record<string, string> = { cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', empresa: 'Administrador' };
+const NOMBRE_ROL: Record<string, string> = { cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', fiscal: 'Fiscal de línea', empresa: 'Administrador' };
 
 /** Personal de la empresa: cajeros, conductores y administradores. */
 export default function EmpresaPersonal() {
@@ -33,7 +33,7 @@ export default function EmpresaPersonal() {
     nombreCorto: '',
     username: '',
     password: '',
-    rol: 'cajero' as 'cajero' | 'chofer' | 'colector' | 'empresa',
+    rol: 'cajero' as 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa',
     taquillaId: '',
     cedula: '',
   });
@@ -47,7 +47,7 @@ export default function EmpresaPersonal() {
       nombreCorto: u.nombreCorto ?? '',
       username: u.username,
       password: '',
-      rol: (u.rol as 'cajero' | 'chofer' | 'colector' | 'empresa') ?? 'cajero',
+      rol: (u.rol as 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa') ?? 'cajero',
       taquillaId: u.taquillaId ?? '',
       cedula: u.cedula ?? '',
     });
@@ -224,7 +224,7 @@ export default function EmpresaPersonal() {
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div className={css.opciones} role="group" aria-label="Rol del usuario">
-                {(['cajero', 'chofer', 'colector', 'empresa'] as const).map((r) => (
+                {(['cajero', 'chofer', 'colector', 'fiscal', 'empresa'] as const).map((r) => (
                   <button key={r} aria-pressed={form.rol === r} className={`${ui.pill} ${form.rol === r ? ui.pillActive : ''}`} onClick={() => cambiarRol(r)}>
                     {NOMBRE_ROL[r]}
                   </button>

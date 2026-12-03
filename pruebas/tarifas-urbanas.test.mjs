@@ -138,6 +138,15 @@ test('tarifas de las rutas urbanas', async t => {
     await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
     assert.equal(await p.getByRole('button',{name:'Pagar con mi saldo'}).count(),0);
     assert.deepEqual(pagos.map(p => [p.turnoId,p.terminal]),[['turno-24',undefined]]);
+    await p.getByRole('button',{name:'Pagar otro pasaje'}).click();
+    const confirmar = p.getByRole('button',{name:'Pagar con mi saldo'});
+    await confirmar.waitFor();
+    assert.equal(pagos.length,1);
+    assert.equal(new URL(p.url()).search,'');
+    await confirmar.click();
+    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    assert.equal(pagos.length,2);
+    assert.notEqual(pagos[0].idempotencyKey,pagos[1].idempotencyKey);
   });
 
   await t.test('un nuevo escaneo recupera en otra pestaña el intento de la misma unidad', async t => {
