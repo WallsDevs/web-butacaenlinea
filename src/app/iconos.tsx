@@ -26,6 +26,7 @@ const TRAZOS: Record<string, React.ReactNode> = {
   reportes: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M8 8h8M8 12h8M8 16h5" /></>,
   cierre: <><rect x="4" y="5" width="16" height="14" rx="2" /><path d="M8 12l3 3 5-6" /></>,
   escaner: <><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3" /><path d="M4 12h16" /></>,
+  pagar: <><rect x="3" y="3" width="6.5" height="6.5" rx="1.3" /><rect x="14.5" y="3" width="6.5" height="6.5" rx="1.3" /><rect x="3" y="14.5" width="6.5" height="6.5" rx="1.3" /><path d="M14.5 17v-2.5h3M21 14.5V18h-3v3h-3.5M21 21h.01" /></>,
   manifiesto: <><rect x="5" y="3" width="14" height="18" rx="2" /><path d="M9 8h6M9 12h6M9 16h4" /></>,
   unidad: <><rect x="3" y="5" width="18" height="12" rx="3" /><path d="M3 11h18M7 17v2M17 17v2" /></>,
   cobros: <><circle cx="12" cy="12" r="8" /><path d="M12 8v8M9.5 10.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4" /></>,
@@ -45,7 +46,7 @@ const TRAZOS: Record<string, React.ReactNode> = {
 };
 
 /** Algunas entradas tienen como id su ruta ('/empresa'): el icono se busca entonces por la etiqueta. */
-const POR_ETIQUETA: Record<string, string> = { dashboard: 'dashboard', flota: 'flota', administracion: 'cuenta', 'metodos de pago': 'metodos', 'tarjetas nfc': 'metodos', 'mi saldo': 'wallet', saldo: 'wallet', saldos: 'wallet', 'mis boletos': 'boletos', 'cobros en vivo': 'cobros', 'mi unidad': 'unidad', 'mis ventas': 'ventas', 'pagos web': 'pagos', 'cierre de turno': 'cierre', 'escaner': 'escaner', inicio: 'dashboard', ciudades: 'busetas', 'salidas y rutas': 'ventas', personal: 'clientes', configuracion: 'sistema', 'reportes de turno': 'reportes', 'cobros urbanos': 'cobros' };
+const POR_ETIQUETA: Record<string, string> = { dashboard: 'dashboard', flota: 'flota', administracion: 'cuenta', 'metodos de pago': 'metodos', 'tarjetas nfc': 'metodos', 'mi saldo': 'wallet', saldo: 'wallet', saldos: 'wallet', 'mis boletos': 'boletos', 'cobros en vivo': 'cobros', 'mi unidad': 'unidad', 'mis ventas': 'ventas', 'pagos web': 'pagos', 'cierre de turno': 'cierre', 'escaner': 'escaner', inicio: 'dashboard', ciudades: 'busetas', rutas: 'busetas', despacho: 'flota', personal: 'clientes', configuracion: 'sistema', 'reportes de turno': 'reportes', 'cobros urbanos': 'cobros' };
 const normalizar = (t: string) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 export function IconoNav({ id, label, size = 22 }: { id: string; label?: string; size?: number }) {

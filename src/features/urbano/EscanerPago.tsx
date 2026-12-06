@@ -17,6 +17,7 @@ export default function EscanerPago() {
   useSeo('Pagar pasaje — Butaca En Línea', undefined, { noindex: true });
   const navigate = useNavigate();
   const [error, setError] = useState(false);
+  const [intentoCamara, setIntentoCamara] = useState(0);
   const pausado = useRef(false);
 
   const alLeer = (raw: string) => {
@@ -56,8 +57,13 @@ export default function EscanerPago() {
     <PaginaPasajero titulo="Pagar pasaje">
       <div className={css.columnas}>
         <div className={css.escaner}>
-          <ScannerView onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla"
-            sinCamaraHint="Cámara no disponible" />
+          <ScannerView key={intentoCamara} onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla"
+            sinCamaraHint={<>
+              <p role="status">No pudimos abrir la cámara. Revisa el permiso de cámara para Butaca en tu navegador.</p>
+              <button type="button" className={ui.btnSecondary} onClick={() => setIntentoCamara(i => i + 1)}>
+                Volver a abrir la cámara
+              </button>
+            </>} />
           {error && <p className={css.error} role="alert">Escanea un código de buseta o taquilla de Butaca.</p>}
         </div>
         <section className={css.panel}>

@@ -153,6 +153,36 @@ test('comprar desde la cuenta del pasajero', async (t) => {
   const navegador = await chromium.launch();
   t.after(() => navegador.close());
 
+  for (const ancho of [320, 1440]) {
+    await t.test('abre la cámara en un toque desde el menú del pasajero a ' + ancho + ' px', async t => {
+      const { pagina } = await abrirCuenta(t, navegador, origen, ancho);
+      const menu = pagina.getByRole(ancho === 320 ? 'navigation' : 'complementary', { name: 'Menú principal' });
+      const acceso = menu.getByRole('button', { name: 'Pagar pasaje', exact: true });
+      await acceso.waitFor();
+      if (ancho === 320) {
+        const caja = await acceso.boundingBox();
+        assert(Math.abs(caja.x + caja.width / 2 - ancho / 2) < 2, 'el acceso QR queda en el centro de la barra');
+        assert(await menu.evaluate(el => el.scrollWidth <= el.clientWidth), 'el menú cabe sin desplazarse');
+      }
+      await pagina.evaluate(() => {
+        window.solicitudesDeCamara = 0;
+        navigator.mediaDevices.getUserMedia = async ({ video }) => {
+          if (video) window.solicitudesDeCamara++;
+          throw new DOMException('Permiso de prueba denegado', 'NotAllowedError');
+        };
+      });
+      await acceso.click();
+      await pagina.waitForURL(origen + '/pagar');
+      await pagina.waitForFunction(() => window.solicitudesDeCamara > 0);
+      assert.equal(await acceso.getAttribute('aria-current'), 'page');
+      const reintentar = pagina.getByRole('button', { name: /volver a abrir la cámara/i });
+      await reintentar.waitFor();
+      const intentos = await pagina.evaluate(() => window.solicitudesDeCamara);
+      await reintentar.click();
+      await pagina.waitForFunction(previos => window.solicitudesDeCamara > previos, intentos);
+    });
+  }
+
   await t.test('en móvil separa las salidas por modalidad y lleva al escáner de la buseta', async t => {
     const { pagina, consultas, reservas, emisiones } = await abrirCuenta(t, navegador, origen, 390);
     await modalidades(pagina).waitFor();

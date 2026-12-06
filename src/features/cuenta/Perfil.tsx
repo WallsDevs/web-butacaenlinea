@@ -10,6 +10,7 @@ const ROL: Record<string, string> = { cliente: 'Pasajero', fiscal: 'Fiscal de l�
 const enlaces = [
   { id: 'boletos', nombre: 'Mis boletos', ruta: '/cuenta/boletos' },
   { id: 'wallet', nombre: 'Mi saldo', ruta: '/cuenta/saldo' },
+  { id: 'busetas', nombre: 'Busetas', ruta: '/busetas' },
   { id: 'metodos', nombre: 'Métodos de pago', ruta: '/cuenta/metodos' },
   { id: 'ayuda', nombre: 'Ayuda y tutoriales', ruta: '/ayuda' },
 ];
@@ -60,7 +61,7 @@ export default function Perfil() {
         {pasajero && (
           <nav className={css.enlaces} aria-label="Accesos de mi cuenta">
             {enlaces.map(enlace => (
-              <Link key={enlace.ruta} to={enlace.ruta}>
+              <Link key={enlace.ruta} to={enlace.ruta} data-guia={`perfil-${enlace.id}`}>
                 <IconoNav id={enlace.id} size={19} />{enlace.nombre}
                 <span aria-hidden="true">›</span>
               </Link>

@@ -47,9 +47,9 @@ export const GUIAS: Record<string, Guia> = {
     titulo: 'Pagar la buseta',
     pasos: [
       { ruta: '/cuenta/saldo', objetivo: 'wallet-saldo', titulo: 'Necesitas saldo', texto: 'El pasaje de la buseta se descuenta de tu saldo. Si no tienes, recarga primero.' },
-      { ruta: '/cuenta/saldo', objetivo: 'wallet-pagar', titulo: 'Toca «Pagar pasaje — escanear QR»', texto: 'Apunta la cámara al QR de la buseta: está pegado adentro o lo muestra el colector.' },
-      { ruta: '/cuenta/saldo', titulo: 'Dinos dónde te subes y te bajas', texto: 'Si la ruta cobra por tramos, elige tu parada de subida y de bajada; el precio sale de ahí. Confirma y listo: el colector ve tu pago al instante.' },
-      { ruta: '/cuenta/saldo', objetivo: 'nav-busetas', titulo: '¿Por dónde viene tu buseta?', texto: 'En «Busetas» ves en el mapa las busetas en servicio de cada ruta.' },
+      { ruta: '/cuenta/saldo', objetivo: 'nav-pagar', titulo: 'Toca «Pagar pasaje» en el menú', texto: 'Enfoca el QR impreso en la buseta o el que aparece en la pantalla del conductor.' },
+      { ruta: '/cuenta/saldo', titulo: 'Confirma el importe', texto: 'Según la ruta, podrás elegir pasaje corto o largo, o indicar dónde subes y bajas. Revisa el importe y confirma el pago.' },
+      { ruta: '/perfil', objetivo: 'perfil-busetas', titulo: '¿Por dónde viene tu buseta?', texto: 'Desde tu perfil, abre «Busetas» para ver en el mapa las rutas en servicio.' },
     ],
   },
 };

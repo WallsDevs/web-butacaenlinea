@@ -342,9 +342,28 @@ export interface DashboardEmpresa {
 }
 export const getDashboardEmpresa = () => api<DashboardEmpresa>('/api/empresa/dashboard');
 
+interface DesgloseAbordo {
+  clave: string;
+  pasajes: number;
+  cobradoBs: number;
+}
+
 export interface ReportesEmpresa {
   desde: string;
   hasta: string;
+  aBordo?: {
+    pasajes: number;
+    urbanos: number;
+    extraurbanos: number;
+    cobradoBs: number;
+    lineaBs: number;
+    conductorBs: number;
+    propietarioBs: number;
+    comisionBs: number;
+    porDia: DesgloseAbordo[];
+    porMetodo: DesgloseAbordo[];
+    porConductor: (DesgloseAbordo & { conductorId: number | null })[];
+  };
   totales: { boletos: number; anulados: number; totalUsd: number; comisionUsd: number };
   porDia: { clave: string; boletos: number; totalUsd: number }[];
   porCanal: { clave: string; boletos: number; totalUsd: number }[];

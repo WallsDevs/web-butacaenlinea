@@ -53,6 +53,7 @@ test('el catálogo permite reutilizar, editar y archivar lugares y rampas', asyn
       return responder([]);
     });
     await pagina.goto(origen + '/empresa/salidas?tab=lugares');
+    await pagina.waitForURL(origen + '/empresa/rutas?tab=lugares');
     await pagina.getByRole('button', { name: 'Nuevo lugar', exact: true }).click();
     const editor = pagina.getByRole('dialog', { name: 'Nuevo lugar de embarque' });
     await editor.getByLabel('Tipo de lugar').selectOption('terminal');

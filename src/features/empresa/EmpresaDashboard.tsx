@@ -75,7 +75,7 @@ export default function EmpresaDashboard() {
           {(conBoleteria || conUrbanas) && <section className={styles.panel} aria-labelledby="proximas-salidas">
             <header className={styles.cabeceraPanel}>
               <h2 id="proximas-salidas">Próximas salidas</h2>
-              <Link to="/empresa/salidas">Ver agenda <span aria-hidden="true">→</span></Link>
+              <Link to="/despacho">Ver agenda <span aria-hidden="true">→</span></Link>
             </header>
             {proximas.length ? (
               <table className={styles.tabla} aria-labelledby="proximas-salidas">

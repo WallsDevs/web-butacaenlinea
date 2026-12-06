@@ -78,6 +78,15 @@
   color: var(--scanner-hint);
   z-index: 2;
 }
+.visorSinCamara {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 38ch;
+  padding: 18px;
+  color: var(--scanner-hint);
+  text-align: center;
+}
 
 /* Resultado de validación */
 .resultado {

@@ -52,7 +52,7 @@ export function BarraInferior({ menu, pathname }: { menu: EntradaNav[]; pathname
             <button
               key={e.id}
               data-guia={`nav-${e.id}`}
-              className={`${styles.barraTab} ${on ? styles.barraTabActiva : ''}`}
+              className={`${styles.barraTab} ${on ? styles.barraTabActiva : ''} ${!esG && e.destacada ? styles.barraTabDestacada : ''}`}
               aria-current={!esG && on ? 'page' : undefined}
               aria-haspopup={esG ? 'menu' : undefined}
               aria-expanded={esG ? abierto === e.id : undefined}

@@ -10,6 +10,7 @@ export interface SeccionModulo {
   ruta: string;
   /** No va en la barra de abajo del teléfono (no cabe): se llega por otro lado. */
   soloEscritorio?: boolean;
+  destacada?: boolean;
   /**
    * Módulos contratables que dan sentido a la sección: se muestra si la línea
    * tiene AL MENOS uno. Sin esta propiedad, la sección es del núcleo y se ve
@@ -52,17 +53,19 @@ export const MENU_ADMIN: EntradaNav[] = [
  */
 export const MENU_FISCAL = [sec('Despacho', '/despacho')];
 
+const despachoLinea = sec('Despacho', '/despacho', ['flota', 'boleteria', 'urbano']);
+const rutasLinea = sec('Rutas', '/empresa/rutas', ['boleteria', 'urbano']);
+
 export const MENU_EMPRESA: EntradaNav[] = [
   sec('Inicio', '/empresa'),
-  sec('Despacho', '/despacho', ['flota']),
+  despachoLinea,
   // Una sola pantalla: unidades y mapa en vivo como pestañas (cualquiera de esos módulos la abre)
   sec('Flota', '/empresa/flota', ['flota', 'mantenimiento', 'urbano']),
   {
     id: 'ventas',
     label: 'Ventas',
     items: [
-      // Una sola pantalla con pestañas Salidas / Rutas (/empresa/rutas redirige a la pestaña)
-      sec('Salidas y rutas', '/empresa/salidas', ['boleteria', 'urbano']),
+      rutasLinea,
       sec('Boletos', '/empresa/boletos', ['boleteria']),
       sec('Pagos', '/empresa/pagos', ['boleteria']),
       sec('Reportes', '/empresa/reportes', ['boleteria', 'urbano']),
@@ -100,9 +103,10 @@ export const SECCIONES_CUENTA: SeccionModulo[] = [
   // Lo primero: buscar y comprar el pasaje (con el próximo viaje y el saldo)
   { id: 'viajar', label: 'Viajar', ruta: '/cuenta' },
   { id: 'boletos', label: 'Mis boletos', ruta: '/cuenta/boletos' },
+  { id: 'pagar', label: 'Pagar pasaje', ruta: '/pagar', destacada: true },
   { id: 'wallet', label: 'Mi saldo', ruta: '/cuenta/saldo' },
-  { id: 'busetas', label: 'Busetas', ruta: '/busetas' },
-  // En el teléfono no cabe en la barra de abajo: se llega desde Perfil y desde la wallet
+  // En el teléfono estos accesos están en Perfil.
+  { id: 'busetas', label: 'Busetas', ruta: '/busetas', soloEscritorio: true },
   { id: 'metodos', label: 'Métodos de pago', ruta: '/cuenta/metodos', soloEscritorio: true },
   // Tutoriales y preguntas frecuentes (en el teléfono, desde Perfil)
   { id: 'ayuda', label: 'Ayuda', ruta: '/ayuda', soloEscritorio: true },
@@ -166,7 +170,7 @@ export const LATERAL_EMPRESA: SeccionLateral[] = [
     id: 'ventas',
     label: 'Ventas',
     items: [
-      item('Salidas y rutas', '/empresa/salidas', 'ventas', ['boleteria', 'urbano']),
+      { ...rutasLinea, icono: 'busetas' },
       item('Boletos', '/empresa/boletos', 'boletos', ['boleteria']),
       item('Pagos', '/empresa/pagos', 'pagos', ['boleteria']),
       item('Reportes', '/empresa/reportes', 'reportes', ['boleteria', 'urbano']),
@@ -175,7 +179,7 @@ export const LATERAL_EMPRESA: SeccionLateral[] = [
   {
     id: 'operacion',
     label: 'Operación',
-    items: [item('Despacho', '/despacho', 'flota', ['flota']), item('Flota', '/empresa/flota', 'flota', ['flota', 'mantenimiento', 'urbano'])],
+    items: [{ ...despachoLinea, icono: 'flota' }, item('Flota', '/empresa/flota', 'flota', ['flota', 'mantenimiento', 'urbano'])],
   },
   {
     id: 'administracion',
