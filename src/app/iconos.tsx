@@ -4,6 +4,7 @@
  * su inicial en un círculo, para que ninguna pestaña quede sin dibujo.
  */
 const TRAZOS: Record<string, React.ReactNode> = {
+  volver: <path d="M19 12H5m6-6-6 6 6 6" />,
   telefono: <><rect x="6" y="2.5" width="12" height="19" rx="2.5" /><path d="M10 5h4M11 19h2" /></>,
   rayo: <path d="m13 2-9 12h7l-1 8 10-13h-7z" />,
   estrella: <path d="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3L3 9.6l6.2-.9z" />,

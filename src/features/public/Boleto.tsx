@@ -9,6 +9,7 @@ import { useAuth } from '../../stores/auth';
 import { useInstalacion } from '../../lib/instalacion';
 import { hora, fechaConAnio } from '../../lib/time';
 import { TicketCard } from '../../components/ticket/TicketCard';
+import { IconoNav } from '../../app/iconos';
 import { StatusChip } from '../../components/ui/StatusChip';
 import ui from '../../components/ui/ui.module.css';
 import styles from './Boleto.module.css';
@@ -108,8 +109,8 @@ export default function Boleto() {
 
   return (
     <main className={styles.pagina}>
-      <button type="button" className={`${ui.btnGhost} no-print`} onClick={volver} style={{ marginBottom: 8, paddingLeft: 0 }}>
-        ← {esCliente ? 'Mis boletos' : 'Volver'}
+      <button type="button" className={`${ui.volver} no-print`} onClick={volver} style={{ marginBottom: 8 }}>
+        <IconoNav id="volver" size={18} /> {esCliente ? 'Mis boletos' : 'Volver'}
       </button>
       <header className={styles.encabezado}>
         <h1>Tu boleto</h1>

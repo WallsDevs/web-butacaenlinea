@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { LogoLockup } from '../components/brand/LogoMark';
 import { PillTabs } from '../components/ui/PillTabs';
 import { NavPrincipal } from './NavPrincipal';
+import { IconoNav } from './iconos';
 import { BarraInferior } from './BarraInferior';
 import { BarraLateral } from './BarraLateral';
 import { useAuth } from '../stores/auth';
@@ -136,9 +137,9 @@ export function AppChrome() {
           className={styles.atras}
           aria-label="Volver"
           // Sin historial (se abrió el enlace directo) vuelve al inicio en vez de salir de la app
-          onClick={() => (location.key === 'default' ? navigate(nav?.home ?? '/') : navigate(-1))}
+          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(nav?.home ?? '/', { replace: true }))}
         >
-          ‹
+          <IconoNav id="volver" />
         </button>
       )}
       <button
@@ -173,26 +174,18 @@ export function AppChrome() {
               {iniciales}
             </button>
           ) : (
-            <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <a href="/pasajes" className={styles.enlacePasajes} style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', padding: '9px 10px' }} onClick={(e) => { e.preventDefault(); navigate('/pasajes'); }}>
+            <span className={styles.accionesPublicas}>
+              <a href="/pasajes" className={styles.enlacePasajes} onClick={(e) => { e.preventDefault(); navigate('/pasajes'); }}>
                 Pasajes
               </a>
               <button
-                style={{ fontSize: 14, fontWeight: 600, color: 'var(--text-muted)', padding: '9px 10px' }}
+                className={styles.ingresar}
                 onClick={() => navigate('/ingresar')}
               >
                 Ingresar
               </button>
               <button
-                style={{
-                  fontSize: 14,
-                  fontWeight: 700,
-                  color: '#fff',
-                  background: 'var(--blue-600)',
-                  padding: '9px 16px',
-                  borderRadius: 'var(--r-10)',
-                  whiteSpace: 'nowrap',
-                }}
+                className={styles.crearCuenta}
                 onClick={() => navigate('/registro')}
               >
                 Crear cuenta

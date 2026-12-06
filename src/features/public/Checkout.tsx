@@ -6,6 +6,7 @@ import { adjuntarComprobante, emitirBoletos, getDatosPago, getMapaAsientos, getW
 import { ApiError, esSinConexion } from '../../lib/api/client';
 import { hora, fechaConAnio } from '../../lib/time';
 import { Field } from '../../components/ui/Field';
+import { IconoNav } from '../../app/iconos';
 import { TicketCard } from '../../components/ticket/TicketCard';
 import { ReservationTimer } from '../../components/ui/ReservationTimer';
 import { useBooking } from './useBooking';
@@ -247,8 +248,8 @@ export default function Checkout() {
   return (
     <main className={`${styles.paginaCompra} ${styles.layoutCheckout}`}>
       <div>
-        <button className={ui.btnGhost} onClick={() => navigate(-1)}>
-          ← Regresar al mapa
+        <button className={ui.volver} onClick={() => navigate(-1)}>
+          <IconoNav id="volver" size={18} /> Regresar al mapa
         </button>
         <h2 className={styles.resultadosH2} style={{ margin: '10px 0 4px' }}>
           Datos de los pasajeros

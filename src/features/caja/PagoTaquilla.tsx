@@ -10,7 +10,7 @@ import { ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
-import { PaginaPasajero } from '../cuenta/CuentaLayout';
+import { PantallaPago } from '../cuenta/PantallaPago';
 import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
 
@@ -30,7 +30,7 @@ export default function PagoTaquilla() {
   const usuario = useAuth((s) => s.usuario);
   const [error, setError] = useState<string | null>(null);
 
-  const { data, isLoading, isError } = useQuery({
+  const { data, isLoading, isError, error: errorConsulta, refetch } = useQuery({
     queryKey: ['cobro-taquilla', taquillaId],
     queryFn: () => getCobroDeTaquilla(taquillaId!),
     enabled: Boolean(taquillaId),
@@ -38,13 +38,22 @@ export default function PagoTaquilla() {
     refetchInterval: 3000,
   });
   const { data: wallet } = useQuery({
-    queryKey: ['wallet'],
+    queryKey: ['wallet', usuario?.id],
     queryFn: getWallet,
-    enabled: Boolean(usuario),
+    enabled: usuario?.role?.type === 'cliente',
+    staleTime: 0,
+    refetchInterval: 20_000,
   });
 
   const pagar = useMutation({
-    mutationFn: (cobroId: string) => pagarCobroTaquilla(cobroId),
+    networkMode: 'always',
+    mutationFn: async (cobroId: string) => {
+      const recibo = await pagarCobroTaquilla(cobroId);
+      if (recibo?.pagado !== true || !Array.isArray(recibo.boletos) || !Number.isFinite(recibo.totalBs) || !Number.isFinite(recibo.saldoBs)) {
+        throw new ApiError(502, 'respuesta_no_confirmada');
+      }
+      return recibo;
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: ['mis-boletos'] });
@@ -59,23 +68,21 @@ export default function PagoTaquilla() {
         setError('Este cobro ya no está disponible. Pídele al cajero que lo publique de nuevo.');
         queryClient.invalidateQueries({ queryKey: ['cobro-taquilla', taquillaId] });
       } else {
-        setError('No se pudo procesar el pago. Intenta de nuevo.');
+        setError('No pudimos confirmar el pago. Revisa tus boletos antes de volver a intentarlo.');
       }
     },
   });
 
-  if (isLoading || isError || !data) {
-    return (
-      <PaginaPasajero titulo="Pagar en taquilla">
-        <p className={css.panel} role="status">{isLoading ? 'Cargando taquilla…' : 'Este código no corresponde a una taquilla activa.'}</p>
-      </PaginaPasajero>
-    );
+  if (pagar.isPending) {
+    return <PantallaPago titulo="Procesando tu pago" procesando>
+      <p className={css.panel} role="status">Confirmando el cobro de la taquilla…</p>
+    </PantallaPago>;
   }
 
   if (pagar.isSuccess) {
     const r = pagar.data;
     return (
-      <PaginaPasajero titulo="Pago realizado" sub={data.taquilla.linea + ' · ' + data.taquilla.nombre}>
+      <PantallaPago titulo="Pago realizado" sub={data && data.taquilla.linea + ' · ' + data.taquilla.nombre}>
         <div className={css.columnas}>
           <section className={css.panel}>
             <h2>Boletos emitidos</h2>
@@ -93,26 +100,47 @@ export default function PagoTaquilla() {
             <Link className={ui.btnSecondary} to="/cuenta/boletos">Ver mis boletos</Link>
           </section>
         </div>
-      </PaginaPasajero>
+      </PantallaPago>
+    );
+  }
+
+  if (!data || isError) {
+    const noExiste = errorConsulta instanceof ApiError && errorConsulta.status === 404;
+    return (
+      <PantallaPago titulo="Pagar en taquilla">
+        <div className={css.panel} role="status">
+          {isLoading ? 'Cargando taquilla…' : noExiste ? 'Este código no corresponde a una taquilla activa.' : 'No pudimos consultar la taquilla.'}
+          {isError && !noExiste && <button className={ui.btnSecondary} onClick={() => void refetch()}>Reintentar</button>}
+        </div>
+      </PantallaPago>
     );
   }
 
   const cobro = data.cobro;
   if (!cobro) {
     return (
-      <PaginaPasajero titulo="Pagar en taquilla" sub={data.taquilla.linea}>
+      <PantallaPago titulo="Pagar en taquilla" sub={data.taquilla.linea}>
         <div className={css.panel}>
           <h2>{data.taquilla.nombre}</h2>
           {data.taquilla.terminal && <p>{data.taquilla.terminal}</p>}
-          <p role="status">El importe aparecerá aquí cuando el cajero prepare tu cobro.</p>
+          {error ? <div role="alert">{error} <Link to="/cuenta/boletos">Ver mis boletos</Link></div> :
+            <p role="status">El importe aparecerá aquí cuando el cajero prepare tu cobro.</p>}
         </div>
-      </PaginaPasajero>
+      </PantallaPago>
     );
   }
 
   const res = cobro.resumen;
+  const saldoInsuficiente = wallet != null && wallet.saldoBs < cobro.totalBs;
+  const accion = !usuario ? (
+    <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(`/caja/${taquillaId}`)}`)}>Ingresar para pagar</button>
+  ) : usuario.role?.type === 'cliente' ? (
+    <button className={ui.btnPrimary} disabled={saldoInsuficiente} onClick={() => { setError(null); pagar.mutate(cobro.documentId); }}>
+      Pagar con mi saldo
+    </button>
+  ) : null;
   return (
-    <PaginaPasajero titulo="Pagar en taquilla" sub={res.lineaNombre + ' · ' + res.taquillaNombre}>
+    <PantallaPago accion={accion} titulo="Pagar en taquilla" sub={res.lineaNombre + ' · ' + res.taquillaNombre}>
       <div className={css.columnas}>
         <section className={css.panel}>
           <h2>{res.origen} → {res.destino}</h2>
@@ -124,19 +152,17 @@ export default function PagoTaquilla() {
         <section className={css.resumen}>
           <h2>Total a pagar</h2>
           <strong className={css.importe}>{bs(cobro.totalBs)}</strong>
-          {!usuario ? (
-            <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(`/caja/${taquillaId}`)}`)}>Ingresar para pagar</button>
-          ) : (
-            <>
-              {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
-              <button className={ui.btnPrimary} disabled={pagar.isPending} onClick={() => { setError(null); pagar.mutate(cobro.documentId); }}>
-                {pagar.isPending ? 'Pagando…' : 'Pagar con mi saldo'}
-              </button>
-              {error && <div className={css.error} role="alert">{error} <Link to="/cuenta/saldo">Ver mi saldo</Link></div>}
-            </>
-          )}
+          {usuario && usuario.role?.type !== 'cliente' && <p>Para pagar necesitas una cuenta de pasajero.</p>}
+          {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
+          {saldoInsuficiente && !error && <div className={css.error} role="status">
+            Tu saldo no alcanza para este pago. <Link to="/cuenta/saldo">Recargar</Link>
+          </div>}
+          {error && <div className={css.error} role="alert">{error}{' '}
+            {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente'
+              ? <Link to="/cuenta/saldo">Recargar</Link> : <Link to="/cuenta/boletos">Ver mis boletos</Link>}
+          </div>}
         </section>
       </div>
-    </PaginaPasajero>
+    </PantallaPago>
   );
 }

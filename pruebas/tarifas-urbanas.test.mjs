@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QRCodeSVG } from 'qrcode.react';
 
 const api = 'http://urbano.butaca.test';
 const linea = { documentId: 'linea-urbana', nombre: 'Línea de prueba', slug: 'linea-urbana' };
@@ -96,6 +99,70 @@ test('tarifas de las rutas urbanas', async t => {
     p.once('dialog', d => d.accept());
     await p.getByRole('button',{name:'Eliminar',exact:true}).click();
     await p.getByRole('alert').filter({hasText:'Cierra el turno desde la ficha de la unidad'}).waitFor();
+  });
+
+  await t.test('la confirmación ocupa la pantalla y permite salir sin cobrar ni reabrir la cámara', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'});
+    const destino = '/pagar/unidad-24?turno=turno-24&terminal=00000000-0000-4000-8000-000000000000';
+    const svg = renderToStaticMarkup(createElement(QRCodeSVG, {xmlns: 'http://www.w3.org/2000/svg', value: origen + destino, size: 400, marginSize: 4}));
+    await p.addInitScript(svg => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const imagen = new Image();
+        imagen.src = 'data:image/svg+xml,' + encodeURIComponent(svg);
+        await imagen.decode();
+        const lienzo = document.createElement('canvas');
+        lienzo.width = lienzo.height = 400;
+        const dibujar = () => lienzo.getContext('2d').drawImage(imagen, 0, 0);
+        const flujo = lienzo.captureStream(10);
+        const intervalo = setInterval(() => {
+          if (!flujo.active) clearInterval(intervalo);
+          else dibujar();
+        }, 80);
+        dibujar();
+        return flujo;
+      };
+    }, svg);
+    await p.goto(origen + '/pagar');
+    await p.waitForURL(origen + destino);
+    await p.setViewportSize({width:320,height:568});
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).waitFor();
+    const salir = p.getByRole('link',{name:'Salir',exact:true});
+    const caja = await salir.boundingBox();
+    assert(caja && caja.y >= 0 && caja.y + caja.height <= 568);
+    assert.equal(await p.getByRole('navigation',{name:'Menú principal'}).count(),0);
+    assert(await p.locator('main').evaluate(el => el.clientWidth === window.innerWidth && el.clientHeight >= window.innerHeight));
+    await salir.click();
+    await p.waitForURL(origen + '/cuenta');
+    assert.equal(pagos.length,0);
+  });
+
+  await t.test('con saldo por debajo de la tarifa puede recargar o salir antes del cobro', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica',tarifaBs:200});
+    await p.getByRole('status').filter({hasText:'Tu saldo no alcanza'}).waitFor();
+    assert(await p.getByRole('button',{name:'Pagar con mi saldo'}).isDisabled());
+    await p.getByRole('link',{name:'Recargar',exact:true}).click();
+    const resumen = p.getByRole('region',{name:'Saldo disponible'});
+    const tarjeta = await resumen.boundingBox();
+    const recargar = await resumen.getByRole('button',{name:'Recargar saldo'}).boundingBox();
+    assert(tarjeta && recargar && Math.abs(tarjeta.x + tarjeta.width / 2 - recargar.x - recargar.width / 2) < 1);
+    assert.equal(await resumen.getByRole('link').count(),0);
+    assert.equal(pagos.length,0);
+  });
+
+  await t.test('el QR de taquilla ofrece salir sin aceptar el cobro publicado', async t => {
+    const {p} = await abrir(t,navegador,origen,'cliente',rutaInicial);
+    let cobros = 0;
+    await p.route(api + '/api/cobros-taquilla/venta-1/pagar', r => { cobros++; return r.abort(); });
+    await p.route(api + '/api/cobros-taquilla/taquilla/ventanilla-1', r => r.fulfill({json:{data:{
+      taquilla:{nombre:'Ventanilla 1',linea:'Línea urbana'},
+      cobro:{documentId:'venta-1',totalBs:12,resumen:{lineaNombre:'Línea urbana',taquillaNombre:'Ventanilla 1',
+        origen:'Centro',destino:'Mercado',fechaHoraSalida:'2026-11-25T13:30:00Z',pasajeros:[]}}
+    }}}));
+    await p.goto(origen + '/caja/ventanilla-1');
+    await p.getByRole('button',{name:'Pagar con mi saldo'}).waitFor();
+    await p.getByRole('link',{name:'Salir',exact:true}).click();
+    await p.waitForURL(origen + '/cuenta');
+    assert.equal(cobros,0);
   });
 
   await t.test('el QR espera la elección, actualiza el precio y confirma el cobro largo', async t => {

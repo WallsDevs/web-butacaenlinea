@@ -4,6 +4,8 @@ import { accesoPlataforma } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
 import { useAuth } from '../../stores/auth';
 import { Isotipo } from '../../components/brand/LogoMark';
+import { IconoNav } from '../../app/iconos';
+import ui from '../../components/ui/ui.module.css';
 import { useSeo } from '../../lib/seo';
 import css from '../public/acceso.module.css';
 
@@ -133,9 +135,9 @@ export default function AccesoPlataforma() {
               <button
                 type="button"
                 onClick={() => { setPaso('credenciales'); setCodigo(''); setError(null); }}
-                style={{ alignSelf: 'flex-start', border: 'none', background: 'transparent', padding: 0, fontFamily: 'inherit', fontSize: 15, fontWeight: 600, color: '#2563EB', cursor: 'pointer' }}
+                className={ui.volver}
               >
-                ← Cambiar usuario
+                <IconoNav id="volver" size={18} /> Cambiar usuario
               </button>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, letterSpacing: '-0.04em', lineHeight: 1.05 }}>Confirma que eres tú</h1>

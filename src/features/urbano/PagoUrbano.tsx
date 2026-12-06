@@ -8,7 +8,7 @@ import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
 import { bolivares as bs, modoTarifaDe, precioTramo, type TipoPasaje } from '../../lib/urbano';
 import { Letrero } from '../../components/ui/Letrero';
-import { PaginaPasajero } from '../cuenta/CuentaLayout';
+import { PantallaPago } from '../cuenta/PantallaPago';
 import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
 
@@ -61,6 +61,11 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   const [intento, setIntento] = useState<Intento | null>(() => leerPendiente(clavePendiente, unidadId, claveAnterior));
   const consultaImporte = !intento && !reciboEnHistorial?.pagado;
   const enviando = useRef(false);
+  const enPantalla = useRef(false);
+  useEffect(() => {
+    enPantalla.current = true;
+    return () => { enPantalla.current = false; };
+  }, []);
   const [qrCaducado, setQrCaducado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -89,6 +94,8 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
     queryKey: ['wallet', usuario?.id],
     queryFn: getWallet,
     enabled: usuario?.role?.type === 'cliente' && consultaImporte,
+    staleTime: 0,
+    refetchInterval: 20_000,
   });
 
   // Con tarifa por tramos el pasajero dice desde dónde hasta dónde va; el precio sale de ahí
@@ -111,6 +118,8 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   if (ruta && porTramos) precioBs = tramoListo
     ? precioTramo(ruta.tramos, ruta.tarifaBs, ruta.paradas.map(p => p.orden), desde!, hasta!, Boolean(ruta.circuito)) : null;
   if (ruta && modo === 'corto_largo') precioBs = tipo === 'corto' ? ruta.tarifaCortaBs ?? null : tipo === 'largo' ? ruta.tarifaLargaBs ?? null : null;
+
+  const saldoInsuficiente = wallet != null && precioBs != null && wallet.saldoBs < precioBs;
 
   // Si la respuesta se pierde, incluso el reintento manual repite la misma operación.
   function guardarIntento(pago: Intento) {
@@ -201,12 +210,13 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
       pagar.mutate(intento);
       return;
     }
-    if (!info?.enServicio || !info.turnoId || !ruta || precioBs == null || precioBs <= 0) return;
+    if (!info?.enServicio || !info.turnoId || !ruta || precioBs == null || precioBs <= 0 || saldoInsuficiente) return;
     const seleccion = { turnoId: turnoQr ?? info.turnoId,
       ...(terminal !== null ? { terminal } : {}), montoEsperadoBs: precioBs, rutaId: ruta.documentId,
       ...(modo === 'corto_largo' && tipo ? { tipoPasaje: tipo } : {}),
       ...(porTramos && desde !== null && hasta !== null ? { desdeOrden: desde, hastaOrden: hasta } : {}) };
     const preparar = () => {
+      if (!enPantalla.current) return;
       const previo = leerPendiente(clavePendiente, unidadId, claveAnterior);
       if (previo) {
         setIntento(previo);
@@ -228,7 +238,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   const r = pagar.data ?? reciboEnHistorial;
   if (r?.pagado) {
     return (
-      <PaginaPasajero titulo="Pasaje pagado">
+      <PantallaPago titulo="Pasaje pagado">
         <div className={css.columnas}>
           <section className={css.confirmado} aria-label="Comprobante del pasaje">
             <strong className={css.importe}>{bs(r.tarifaBs)}</strong>
@@ -249,14 +259,14 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
             <Link className={ui.btnSecondary} to="/cuenta/saldo">Ver mi saldo</Link>
           </section>
         </div>
-      </PaginaPasajero>
+      </PantallaPago>
     );
   }
 
   if (intento) {
     const vencido = Date.now() - intento.creadoEn >= VIGENCIA_REINTENTO;
     return (
-      <PaginaPasajero titulo={pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}>
+      <PantallaPago procesando={pagar.isPending} titulo={pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}>
         <div className={css.panel}>
           <strong>Pasaje{intento.seleccion.tipoPasaje ? ' ' + intento.seleccion.tipoPasaje : ''} · {bs(intento.seleccion.montoEsperadoBs)}</strong>
           {!pagar.isPending && error && <p role="alert">{error}</p>}
@@ -266,48 +276,51 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
           </button>
           {!pagar.isPending && !vencido && <Link className={ui.btnSecondary} to="/cuenta/saldo">Consultar mis movimientos</Link>}
         </div>
-      </PaginaPasajero>
+      </PantallaPago>
     );
   }
 
   if (qrCaducado || (terminal !== null && (!terminal || !turnoQr)) || turnoQr === '' ||
       (turnoQr && info?.turnoId !== undefined && info.turnoId !== turnoQr)) {
-    return <PaginaPasajero titulo="Escanea el QR vigente"><div className={css.panel}>
+    return <PantallaPago titulo="Escanea el QR vigente"><div className={css.panel}>
       <p>Este código ya no permite pagar. Pide al conductor el QR actual de la unidad.</p>
       <Link className={ui.btnPrimary} to="/pagar">Escanear otro código</Link>
-    </div></PaginaPasajero>;
+    </div></PantallaPago>;
   }
 
   if (!info) {
     const noExiste = errorInfo instanceof ApiError && errorInfo.status === 404;
     return (
-      <PaginaPasajero titulo="Pagar pasaje">
+      <PantallaPago titulo="Pagar pasaje">
         <div className={css.panel} role="status">
           {!enLinea ? 'Necesitas conexión a internet para consultar y pagar el pasaje.' : isLoading ? 'Cargando unidad…'
             : noExiste ? 'Este código no corresponde a una buseta activa. Pide ayuda al colector.' : 'No pudimos consultar la unidad. Vuelve a intentar.'}
           {enLinea && isError && !noExiste && <button className={ui.btnPrimary} onClick={() => void reintentarInfo()}>Intentar de nuevo</button>}
         </div>
-      </PaginaPasajero>
+      </PantallaPago>
     );
   }
 
-  const mapa = info.ruta?.documentId && info.ruta.tipoViaje !== 'extraurbano' && (
-    <Link className={ui.btnSecondary} to={`/mapa/${info.ruta.documentId}`}>Ver recorrido</Link>
-  );
-
   if (!info.enServicio || !info.turnoId || !info.ruta) {
     return (
-      <PaginaPasajero titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre} acciones={mapa}>
+      <PantallaPago titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre}>
         <div className={css.panel}>
           <h2>Buseta fuera de servicio</h2>
           <p>Podrás pagar cuando el conductor inicie el turno de su salida programada.</p>
         </div>
-      </PaginaPasajero>
+      </PantallaPago>
     );
   }
 
+  const accion = !usuario ? (
+    <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(location.pathname + location.search)}`)}>Ingresar para pagar</button>
+  ) : usuario.role?.type === 'cliente' ? (
+    <button className={ui.btnPrimary} disabled={!enLinea || pagar.isPending || precioBs == null || precioBs <= 0 || saldoInsuficiente} onClick={confirmarPago}>
+      {enLinea ? 'Pagar con mi saldo' : 'Conéctate para pagar'}
+    </button>
+  ) : null;
   return (
-    <PaginaPasajero titulo="Pagar pasaje" acciones={mapa}>
+    <PantallaPago accion={accion} titulo="Pagar pasaje">
       <div className={css.columnas}>
         <section className={css.panel}>
           <h2>{info.ruta.nombre}</h2>
@@ -347,23 +360,16 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
           <h2>Total a pagar</h2>
           {porTramos && tramoListo && <p>{nombreParada(desde)} → {nombreParada(hasta)}</p>}
           <strong className={css.importe}>{precioBs != null ? bs(precioBs) : '—'}</strong>
-          {!usuario ? (
-            <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(location.pathname + location.search)}`)}>Ingresar para pagar</button>
-          ) : usuario.role?.type !== 'cliente' ? (
-            <p>Para pagar necesitas una cuenta de pasajero.</p>
-          ) : (
-            <>
-              {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
-              <button className={ui.btnPrimary} disabled={!enLinea || pagar.isPending || precioBs == null || precioBs <= 0} onClick={confirmarPago}>
-                {enLinea ? 'Pagar con mi saldo' : 'Conéctate para pagar'}
-              </button>
-              {error && <div className={css.error} role="alert">{error}{' '}
-                {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente' && <Link to="/cuenta/saldo">Recargar</Link>}
-              </div>}
-            </>
-          )}
+          {usuario && usuario.role?.type !== 'cliente' && <p>Para pagar necesitas una cuenta de pasajero.</p>}
+          {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
+          {saldoInsuficiente && !error && <div className={css.error} role="status">
+            Tu saldo no alcanza para este pasaje. <Link to="/cuenta/saldo">Recargar</Link>
+          </div>}
+          {error && <div className={css.error} role="alert">{error}{' '}
+            {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente' && <Link to="/cuenta/saldo">Recargar</Link>}
+          </div>}
         </section>
       </div>
-    </PaginaPasajero>
+    </PantallaPago>
   );
 }
