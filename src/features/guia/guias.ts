@@ -37,7 +37,7 @@ export const GUIAS: Record<string, Guia> = {
     pasos: [
       { ruta: '/cuenta/saldo', objetivo: 'wallet-saldo', titulo: 'Este es tu saldo', texto: 'Con él pagas las busetas escaneando su QR, y también tus pasajes.' },
       { ruta: '/cuenta/saldo', objetivo: 'wallet-metodos', titulo: 'La primera vez, guarda tu Pago Móvil', texto: 'En «Mis métodos de pago» guardas el Pago Móvil desde el que vas a pagar. Solo se hace una vez.' },
-      { ruta: '/cuenta/saldo', objetivo: 'wallet-recargar', titulo: 'Toca «Recargar»', texto: 'Verás la cuenta de Butaca para el Pago Móvil, con botones para copiar el teléfono y la cédula.' },
+      { ruta: '/cuenta/saldo', objetivo: 'wallet-recargar', titulo: 'Toca «Recargar saldo»', texto: 'Verás la cuenta de Butaca para el Pago Móvil, con botones para copiar el teléfono y la cédula.' },
       { ruta: '/cuenta/saldo', titulo: 'Haz el Pago Móvil y repórtalo', texto: 'Desde tu banco envía el monto. Luego escribe el monto y la referencia, adjunta la captura y toca reportar.' },
       { ruta: '/cuenta/saldo', objetivo: 'wallet-movimientos', titulo: 'Aquí ves tu recarga', texto: 'Aparece como «Por confirmar» hasta que verificamos el pago; entonces se suma a tu saldo.' },
     ],

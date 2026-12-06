@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { ScannerView } from '../chofer/ScannerView';
 import { useSeo } from '../../lib/seo';
 import { PaginaPasajero } from '../cuenta/CuentaLayout';
@@ -19,59 +19,53 @@ export default function EscanerPago() {
   const [error, setError] = useState(false);
   const [intentoCamara, setIntentoCamara] = useState(0);
   const pausado = useRef(false);
+  useEffect(() => {
+    if (!error) return;
+    const temporizador = window.setTimeout(() => setError(false), 2500);
+    return () => window.clearTimeout(temporizador);
+  }, [error]);
 
   const alLeer = (raw: string) => {
     if (pausado.current) return;
-    // QR de buseta (/pagar/<id>), QR de taquilla (/caja/<id>) o documentId pelado
-    const porCaja = raw.match(/\/caja\/([A-Za-z0-9]+)/);
-    if (porCaja) {
-      pausado.current = true;
-      navigate(`/caja/${porCaja[1]}`);
+    const codigo = raw.trim();
+    let ruta: string | null = null;
+    if (/^[A-Za-z0-9]{16,40}$/.test(codigo)) {
+      ruta = `/pagar/${codigo}`;
+    } else {
+      try {
+        const url = new URL(codigo, window.location.origin);
+        const destino = url.pathname.match(/^\/(pagar|caja)\/([A-Za-z0-9_-]+)\/?$/);
+        if (destino) {
+          const params = new URLSearchParams();
+          if (destino[1] === 'pagar') {
+            for (const campo of ['turno', 'terminal']) {
+              const valor = url.searchParams.get(campo);
+              if (valor !== null) params.set(campo, valor);
+            }
+          }
+          ruta = `/${destino[1]}/${destino[2]}${params.size ? '?' + params : ''}`;
+        }
+      } catch { /* El lector también puede encontrar códigos que no son enlaces. */ }
+    }
+    if (!ruta) {
+      setError(true);
       return;
     }
-    const porUrl = raw.match(/\/pagar\/([A-Za-z0-9]+)/);
-    const id = porUrl?.[1] ?? (/^[A-Za-z0-9]{16,40}$/.test(raw.trim()) ? raw.trim() : null);
-    if (id) {
-      pausado.current = true;
-      let params = '';
-      if (porUrl) {
-        try {
-          const origen = new URL(raw, window.location.origin).searchParams;
-          const destino = new URLSearchParams();
-          for (const campo of ['turno', 'terminal']) if (origen.has(campo)) destino.set(campo, origen.get(campo)!);
-          if (destino.size) params = '?' + destino.toString();
-        } catch {
-          setError(true);
-          pausado.current = false;
-          return;
-        }
-      }
-      navigate(`/pagar/${id}${params}`);
-    } else {
-      setError(true);
-      setTimeout(() => setError(false), 2500);
-    }
+    pausado.current = true;
+    navigate(ruta, { replace: true });
   };
 
   return (
     <PaginaPasajero titulo="Pagar pasaje">
-      <div className={css.columnas}>
-        <div className={css.escaner}>
-          <ScannerView key={intentoCamara} onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla"
-            sinCamaraHint={<>
-              <p role="status">No pudimos abrir la cámara. Revisa el permiso de cámara para Butaca en tu navegador.</p>
-              <button type="button" className={ui.btnSecondary} onClick={() => setIntentoCamara(i => i + 1)}>
-                Volver a abrir la cámara
-              </button>
-            </>} />
-          {error && <p className={css.error} role="alert">Escanea un código de buseta o taquilla de Butaca.</p>}
-        </div>
-        <section className={css.panel}>
-          <h2>Escanear para pagar</h2>
-          <p>Enfoca el código de la unidad o de la taquilla. Podrás revisar el importe antes de confirmar el pago.</p>
-          <p>También puedes abrir el código directamente con la cámara de tu teléfono.</p>
-          <Link to="/cuenta/saldo" className={ui.btnSecondary}>Ver mi saldo</Link>
-        </section>
+      <div className={css.escaner}>
+        <ScannerView key={intentoCamara} onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla"
+          sinCamaraHint={<>
+            <p role="status">No pudimos abrir la cámara. Revisa el permiso de cámara para Butaca en tu navegador.</p>
+            <button type="button" className={ui.btnSecondary} onClick={() => setIntentoCamara(i => i + 1)}>
+              Volver a abrir la cámara
+            </button>
+          </>} />
+        {error && <p className={css.error} role="alert">Escanea un código de buseta o taquilla de Butaca.</p>}
       </div>
     </PaginaPasajero>
   );

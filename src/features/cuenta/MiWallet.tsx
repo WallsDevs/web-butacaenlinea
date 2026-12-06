@@ -120,8 +120,7 @@ export default function MiWallet() {
               setRecargando(true);
               setAviso(null);
               setError(null);
-            }}>Recargar</button>
-            <Link data-guia="wallet-pagar" className={css.pagar} to="/pagar">Pagar pasaje — escanear QR</Link>
+            }}>Recargar saldo</button>
           </div>
         </section>
 

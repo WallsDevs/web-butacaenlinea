@@ -125,6 +125,18 @@
   font-weight: 600;
   padding: 0;
 }
+.volver {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+}
+.volver:hover { color: var(--blue-700); }
+.volver:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
 /* Botón de campaña sobre navy: bloque recto con regla (BRAND.md) */
 .btnCampaign {
   background: #fff;

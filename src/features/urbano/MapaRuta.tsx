@@ -75,7 +75,7 @@ export default function MapaRuta() {
     return mejor;
   }, [yo, mapa]);
 
-  const volver = <Link className={css.volver} to="/busetas"><span aria-hidden="true">←</span> Otras busetas</Link>;
+  const volver = <Link className={css.volver} to="/busetas"><IconoNav id="volver" size={18} /> Otras busetas</Link>;
   if (!mapa) {
     return (
       <main className={css.pagina}>

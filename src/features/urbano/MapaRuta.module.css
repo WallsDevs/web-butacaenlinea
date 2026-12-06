@@ -9,12 +9,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 42px;
+  min-height: 44px;
   color: var(--text-muted);
   font-size: 14px;
   font-weight: 600;
 }
-.volver span { font-size: 19px; }
 .volver:hover, .salto:hover { color: var(--blue-700); text-decoration: underline; }
 .volver:focus-visible, .salto:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
 

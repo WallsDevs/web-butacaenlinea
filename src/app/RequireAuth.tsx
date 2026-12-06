@@ -56,7 +56,7 @@ export function RequireAuth({ roles, children }: { roles: string[]; children: Re
 
   if (autorizado) return <>{children}</>;
   if (DEMO_MODE && !fallo) {
-    return <PantallaCarga mensaje={cargando ? 'Iniciando sesión de demostración…' : 'Preparando el módulo…'} />;
+    return <PantallaCarga mensaje={cargando ? 'Iniciando sesión…' : 'Preparando el módulo…'} />;
   }
   // Con sesión de OTRO rol: a su propio panel (mandarlo al login sería un bucle)
   if (jwt && usuario) {

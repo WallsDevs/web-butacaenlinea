@@ -124,6 +124,14 @@ function EnlaceAnteriorDeSalidas() {
 
 export const router = createBrowserRouter([
   {
+    element: <Suspense fallback={<PantallaCarga />}><Outlet /></Suspense>,
+    errorElement: <ErrorPantalla />,
+    children: [
+      { path: '/pagar/:unidadId', element: <PagoUrbano /> },
+      { path: '/caja/:taquillaId', element: <PagoTaquilla /> },
+    ],
+  },
+  {
     element: <AppLayout />,
     errorElement: <ErrorPantalla />,
     children: [
@@ -140,9 +148,8 @@ export const router = createBrowserRouter([
       { path: '/ingresar', element: <Acceso modo="login" /> },
       { path: '/plataforma', element: <AccesoPlataforma /> },
       { path: '/registro', element: <Acceso modo="registro" /> },
-      // Pasaje urbano: escáner del pasajero + la página del QR pegado en la buseta
+      // Escáner del pasajero
       { path: '/pagar', element: <EscanerPago /> },
-      { path: '/pagar/:unidadId', element: <PagoUrbano /> },
       { path: '/mapa/:rutaId', element: <MapaRuta /> },
       // El que ESPERA en la parada: llega sin escanear ningún QR
       { path: '/busetas', element: <Busetas /> },
@@ -157,8 +164,6 @@ export const router = createBrowserRouter([
       { path: '/terminales/:slug', element: <PaginaTerminal /> },
       { path: '/pasajes/:ciudad', element: <Pasajes /> },
       { path: '/pasajes/:origen/:destino', element: <Pasajes /> },
-      // QR fijo de la taquilla: el pasajero paga la venta en curso con su wallet
-      { path: '/caja/:taquillaId', element: <PagoTaquilla /> },
       // QR que muestra el conductor para cobrar la pieza de equipaje extra
       { path: '/equipaje/:token', element: <PagoEquipaje /> },
       {

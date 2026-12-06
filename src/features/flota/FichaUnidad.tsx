@@ -9,6 +9,7 @@ import {
   getUnidad,
 } from '../../lib/api/endpoints';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
+import { IconoNav } from '../../app/iconos';
 import { capacidadPiso } from '../../lib/asientos';
 import { ApiError } from '../../lib/api/client';
 import { fechaCorta, hora } from '../../lib/time';
@@ -88,7 +89,7 @@ export default function FichaUnidad() {
 
   const volverAMantenimiento = enMantenimiento || (!conFlota && conMant);
   const volver = <Link className={css.volver} to={'/empresa/flota?tab=' + (volverAMantenimiento ? 'mantenimiento' : 'unidades')}>
-    <span aria-hidden="true">←</span> {volverAMantenimiento ? 'Mantenimiento de flota' : 'Todas las unidades'}
+    <IconoNav id="volver" size={18} /> {volverAMantenimiento ? 'Mantenimiento de flota' : 'Todas las unidades'}
   </Link>;
 
   if (!unidad) return (

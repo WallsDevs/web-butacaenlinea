@@ -20,7 +20,6 @@ export function ScannerView({
   sinCamaraHint?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const controlsRef = useRef<IScannerControls | null>(null);
   const [sinCamara, setSinCamara] = useState(false);
   const onDecodeRef = useRef(onDecode);
   onDecodeRef.current = onDecode;
@@ -28,22 +27,33 @@ export function ScannerView({
   pausadoRef.current = pausado;
 
   useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
     let cancelado = false;
+    let controles: IScannerControls | undefined;
+    let camara: MediaStream | undefined;
     const lector = new BrowserCodeReader(new LectorQr(), undefined, { delayBetweenScanAttempts: 300 });
-    (async () => {
+    const detenerCamara = () => camara?.getTracks().forEach(pista => pista.stop());
+
+    async function iniciar(visor: HTMLVideoElement) {
       try {
-        const controles = await lector.decodeFromVideoDevice(undefined, videoRef.current!, (result) => {
+        camara = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        // Si el usuario ya salió, nunca conectar esta solicitud al visor de una lectura posterior.
+        if (cancelado) { detenerCamara(); return; }
+        controles = await lector.decodeFromStream(camara, visor, (result) => {
           if (!cancelado && result && !pausadoRef.current) onDecodeRef.current(result.getText());
         });
         if (cancelado) controles.stop();
-        else controlsRef.current = controles;
       } catch {
+        detenerCamara();
         if (!cancelado) setSinCamara(true);
       }
-    })();
+    }
+    void iniciar(video);
     return () => {
       cancelado = true;
-      controlsRef.current?.stop();
+      controles?.stop();
+      detenerCamara();
     };
   }, []);
 

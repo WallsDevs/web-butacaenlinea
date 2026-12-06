@@ -407,7 +407,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       assert.equal(emisiones[0].reservaToken, 'reserva-prueba');
       assert.deepEqual(emisiones[0].pasajeros.map(({ asientoId, nombre, documento }) => ({ asientoId, nombre, documento })),
         [{ asientoId: '02', nombre: pasajero.nombreCorto, documento: 'QA-000001' }]);
-      await pagina.getByRole('button', { name: /← Mis boletos/ }).click();
+      await pagina.getByRole('main').getByRole('button', { name: 'Mis boletos', exact: true }).click();
       const boleto = pagina.getByRole('link', { name: /Ver boleto QA-00021/ });
       await boleto.waitFor();
       const fila = pagina.getByRole('table', { name: 'Próximos viajes' }).locator('tbody tr').first();

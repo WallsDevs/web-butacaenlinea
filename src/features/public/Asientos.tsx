@@ -1,4 +1,5 @@
 import { PuntoSalida } from '../../components/ui/PuntoSalida';
+import { IconoNav } from '../../app/iconos';
 import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { soloPagoABordo } from '../../seo/contenido.mjs';
 import { useMemo, useState } from 'react';
@@ -93,8 +94,8 @@ export default function Asientos() {
   return (
     <main className={`${styles.paginaCompra} ${styles.layoutAsientos}`}>
       <div>
-        <button className={ui.btnGhost} onClick={() => navigate(-1)}>
-          ← Regresar a las salidas
+        <button className={ui.volver} onClick={() => navigate(-1)}>
+          <IconoNav id="volver" size={18} /> Regresar a las salidas
         </button>
         <div style={{ marginTop: 10 }}>
           <h2 className={styles.resultadosH2}>Escoge tu puesto</h2>
