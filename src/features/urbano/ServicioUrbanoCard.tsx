@@ -180,13 +180,13 @@ export function ServicioUrbanoCard({
       {conRutasUrbanas && <div style={{ marginTop: 16 }}>
         <span className={ui.fieldLabel}>Rutas urbanas asignadas a la unidad</span>
         <div style={{ fontSize: 13, color: 'var(--text-soft)', margin: '4px 0 10px' }}>
-          Guarda las rutas de esta unidad y programa su salida en <Link to="/empresa/salidas">Salidas y rutas</Link>.
+          Guarda las rutas de esta unidad y programa su salida en <Link to="/despacho">Despacho</Link>.
           El conductor abre el turno de esa salida y cobra la tarifa de su ruta.
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {(rutas ?? []).length === 0 && (
             <div style={{ fontSize: 13, color: 'var(--text-faint)' }}>
-              Esta empresa todavía no tiene rutas urbanas. Créalas en Salidas y rutas.
+              Esta empresa todavía no tiene rutas urbanas. <Link to="/empresa/rutas">Ir al catálogo de rutas</Link>.
             </div>
           )}
           {(rutas ?? []).map((r) => {

@@ -8,6 +8,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
 const api = 'http://salidas.butaca.test';
+const accionProgramar = /^\+?\s*Programar salidas?$/;
 const linea = { documentId: 'linea-1', slug: 'linea-prueba', nombre: 'Línea de prueba' };
 const ciudades = ['Barinas', 'Socopó', 'Mérida', 'Maracay'].map((nombre, i) => ({ id: i + 1, nombre }));
 const rutaNacional = {
@@ -33,16 +34,16 @@ async function elegirLugar(pagina, editor, etiqueta, nombre) {
   await lista.getByRole('button', { name: new RegExp('^' + nombre) }).click();
 }
 
-async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'boleteria', 'flota'], integracionActiva = false, salidas = []) {
+async function prepararPanel(t, navegador, origen, ancho, modulos = ['urbano', 'boleteria', 'flota'], integracionActiva = false, salidas = [], rol = 'empresa') {
   const pagina = await navegador.newPage({ viewport: { width: ancho, height: 850 }, timezoneId: 'America/Caracas', serviceWorkers: 'block' });
   t.after(() => pagina.close());
   pagina.setDefaultTimeout(6000);
   await pagina.clock.setFixedTime(new Date('2027-02-01T14:00:00Z'));
-  await pagina.addInitScript(linea => {
-    const usuario = { id: 11, username: 'prueba', nombreCorto: 'Ana', role: { type: 'empresa' }, linea };
+  await pagina.addInitScript(({ linea, rol }) => {
+    const usuario = { id: 11, username: 'prueba', nombreCorto: 'Ana', role: { type: rol }, linea };
     const jwt = 'prueba.' + btoa('{"exp":4102444800}') + '.prueba';
     localStorage.setItem('bel-auth', JSON.stringify({ state: { usuario, jwt }, version: 0 }));
-  }, linea);
+  }, { linea, rol });
 
   const rutas = [{ ...rutaNacional }], altas = [], series = [], cambiosRampa = [], rutasUrbanas = [urbana], altasUrbanas = [];
   const lugares = [
@@ -133,17 +134,29 @@ async function abrirEmpresa(t, navegador, origen, ancho, modulos = ['urbano', 'b
       case '/api/ciudades': return responder(ciudades);
       case '/api/rutas': return responder(rutas);
       case '/api/rutas-urbanas': return responder(rutasUrbanas);
-      case '/api/salidas': return responder(salidas);
+      case '/api/salidas': {
+        const desde = u.searchParams.get('filters[fechaHoraSalida][$gte]');
+        const hasta = u.searchParams.get('filters[fechaHoraSalida][$lte]');
+        return responder(salidas.filter(s =>
+          (!desde || Date.parse(s.fechaHoraSalida) >= Date.parse(desde))
+          && (!hasta || Date.parse(s.fechaHoraSalida) <= Date.parse(hasta))
+        ));
+      }
       case '/api/unidades': return responder(buses);
       default: return responder([]);
     }
   });
-  await pagina.goto(origen + '/empresa/salidas');
-  await pagina.getByRole('button', { name: /Programar salidas/ }).click();
   return { pagina, altas, series, cambiosRampa, altasUrbanas };
 }
 
-test('la línea programa cada modalidad desde su catálogo', async t => {
+async function abrirEmpresa(t, navegador, origen, ancho, modulos, integrada, salidas) {
+  const panel = await prepararPanel(t, navegador, origen, ancho, modulos, integrada, salidas);
+  await panel.pagina.goto(origen + '/despacho');
+  await panel.pagina.getByRole('button', { name: accionProgramar }).click();
+  return panel;
+}
+
+test('la línea programa cada modalidad desde Despacho', async t => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'butaca-salidas-'));
   const vite = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)), cacheDir, logLevel: 'error',
@@ -155,6 +168,59 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
   const origen = 'http://127.0.0.1:' + vite.httpServer.address().port;
   const navegador = await chromium.launch();
   t.after(() => navegador.close());
+
+  for (const [ancho, modulo] of [[1366, 'boleteria'], [390, 'urbano']]) {
+    await t.test('agenda única y catálogo en el menú de una línea con ' + modulo, async t => {
+      const { pagina } = await prepararPanel(t, navegador, origen, ancho, [modulo]);
+      await pagina.goto(origen + '/empresa/salidas');
+      await pagina.waitForURL(origen + '/despacho');
+      const agenda = pagina.getByRole('region', { name: 'Agenda de salidas' });
+      const programar = pagina.getByRole('button', { name: accionProgramar });
+      await agenda.waitFor();
+      await programar.waitFor();
+      if (ancho === 1366) {
+        const periodo = agenda.getByRole('group', { name: 'Período' });
+        const restablecer = agenda.getByRole('button', { name: 'Restablecer filtros' });
+        assert.equal(await periodo.getByRole('button', { name: 'Hoy' }).getAttribute('aria-pressed'), 'true');
+        assert.equal(await restablecer.count(), 0);
+        await periodo.getByRole('button', { name: '7 días' }).click();
+        await restablecer.click();
+        assert.equal(await periodo.getByRole('button', { name: 'Hoy' }).getAttribute('aria-pressed'), 'true');
+      }
+      const menu = pagina.getByRole(ancho === 390 ? 'navigation' : 'complementary', { name: 'Menú principal' });
+      if (ancho === 390) {
+        await menu.getByRole('button', { name: 'Ventas', exact: true }).click();
+        await pagina.getByRole('menuitem', { name: /Rutas/ }).click();
+      } else {
+        await menu.locator('[data-guia="nav-/empresa/rutas"]').click();
+      }
+      await pagina.waitForURL(origen + '/empresa/rutas');
+      await pagina.getByRole('button', { name: 'Lugares de embarque', exact: true }).waitFor();
+      assert.equal(await agenda.count(), 0);
+      assert.equal(await programar.count(), 0);
+      await menu.getByRole('button', { name: 'Despacho', exact: true }).click();
+      await pagina.waitForURL(origen + '/despacho');
+      await programar.click();
+      await pagina.getByRole('dialog', { name: 'Programar salidas' }).waitFor();
+    });
+  }
+
+  await t.test('el fiscal programa desde la misma agenda', async t => {
+    const { pagina } = await prepararPanel(t, navegador, origen, 1366, ['urbano', 'flota'], false, [], 'fiscal');
+    await pagina.goto(origen + '/despacho');
+    await pagina.getByRole('region', { name: 'Agenda de salidas' }).waitFor();
+    await pagina.getByRole('button', { name: accionProgramar }).click();
+    const dialogo = pagina.getByRole('dialog', { name: 'Programar salidas' });
+    await dialogo.getByRole('option', { name: urbana.nombre }).waitFor({ state: 'attached' });
+    assert.equal(await dialogo.getByRole('button', { name: 'Crear ruta urbana' }).count(), 0);
+  });
+
+  await t.test('la agenda de boletería integrada mantiene la programación externa', async t => {
+    const { pagina } = await prepararPanel(t, navegador, origen, 1366, ['boleteria'], true);
+    await pagina.goto(origen + '/despacho');
+    await pagina.getByRole('region', { name: 'Agenda de salidas' }).waitFor();
+    assert.equal(await pagina.getByRole('button', { name: accionProgramar }).count(), 0);
+  });
 
   for (const [ancho, modulos, cantidad, integrada] of [
     [1366, ['urbano', 'boleteria', 'flota'], 4, false],
@@ -191,17 +257,17 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
       assert.equal(series[0].unidadId, bus.documentId);
       assert.equal(Object.hasOwn(series[0], 'choferId'), false);
       if (bus.choferAsignado) await ficha.getByText(bus.choferAsignado.nombre, { exact: true }).waitFor();
-      else assert.equal(await ficha.getByRole('link', { name: 'Asignar en Flota' }).getAttribute('href'), '/empresa/flota/' + bus.documentId);
+      else assert.equal(await ficha.getByRole('link', { name: 'Asignar conductor' }).getAttribute('href'), '/despacho?tab=conductores&unidad=' + bus.documentId);
       assert.equal(await ficha.getByText(/^llega /).count(), 0);
       assert.equal(altas.length, 0);
       assert.deepEqual(series.map(s => s.salidas), [[{ rutaUrbanaId: urbana.documentId, fechaHoraSalida: '2027-02-04T13:30:00.000Z' }]]);
     });
   }
 
-  await t.test('reasignar una salida a una buseta sin conductor avisa y abre su ficha de Flota', async t => {
+  await t.test('reasignar una salida a una buseta sin conductor avisa y abre su asignación en Despacho', async t => {
     const [anterior, nueva] = buses;
     const salida = {
-      documentId: 'salida-reasignada', ruta: rutaNacional, fechaHoraSalida: '2027-02-04T13:30:00.000Z',
+      documentId: 'salida-reasignada', ruta: rutaNacional, fechaHoraSalida: '2027-02-01T15:30:00.000Z',
       estado: 'programada', vendidos: 0, unidad: anterior, chofer: anterior.choferAsignado,
     };
     const { pagina } = await abrirEmpresa(t, navegador, origen, 1366, ['boleteria', 'flota'], false, [salida]);
@@ -217,24 +283,19 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
       salida.chofer = salida.unidad?.choferAsignado ?? null;
       await r.fulfill({ json: { data: salida } });
     });
-    await pagina.route(api + '/api/unidades/' + nueva.documentId + '?**', r =>
-      r.fulfill({ json: { data: { ...nueva, kilometraje: 2000 } } }));
-    await pagina.route(api + '/api/unidades/' + nueva.documentId + '/reparto-abordo', r =>
-      r.fulfill({ json: { data: { repartoUrbano: { conductorPct: 0, lineaPct: 100, propietarioPct: 0 }, propietarioUsuarioId: null } } }));
-
     await pagina.getByRole('dialog', { name: 'Programar salidas' }).getByRole('button', { name: 'Cancelar' }).click();
     const ficha = pagina.getByRole('region', { name: 'Agenda de salidas' }).getByRole('article');
     await ficha.getByText(anterior.choferAsignado.nombre, { exact: true }).waitFor();
     await ficha.getByRole('button', { name: /Bus U-01/ }).click();
     const asignacion = pagina.getByRole('dialog', { name: 'Asignar unidad' });
     await asignacion.getByRole('radio', { name: /U-02/ }).click();
-    await asignacion.getByRole('status').filter({ hasText: /U-02 está sin conductor.*Flota.*iniciar el turno/ }).waitFor();
+    await asignacion.getByRole('status').filter({ hasText: /U-02 está sin conductor.*iniciar el turno/ }).waitFor();
     await asignacion.getByRole('button', { name: 'Guardar cambios' }).click();
     await ficha.getByText('Sin conductor', { exact: true }).waitFor();
     assert.deepEqual(solicitudes, [{ metodo: 'PUT', body: { unidadId: nueva.documentId } }]);
     assert.equal(await ficha.getByText(anterior.choferAsignado.nombre, { exact: true }).count(), 0);
-    await ficha.getByRole('link', { name: 'Asignar en Flota' }).click();
-    await pagina.waitForURL(origen + '/empresa/flota/' + nueva.documentId);
+    await ficha.getByRole('link', { name: 'Asignar conductor' }).click();
+    await pagina.waitForURL(origen + '/despacho?tab=conductores&unidad=' + nueva.documentId);
     const conductor = pagina.getByRole('combobox', { name: 'Conductor asignado' });
     await conductor.waitFor();
     assert.equal(await conductor.inputValue(), '');
@@ -256,8 +317,9 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
   });
 
   await t.test('el editor conserva las paradas entre tours y extraurbanas y pide el terminal al cambiar de modalidad', async t => {
-    const { pagina } = await abrirEmpresa(t, navegador, origen, 1366);
+    const { pagina } = await prepararPanel(t, navegador, origen, 1366);
     await pagina.goto(origen + '/empresa/salidas?tab=rutas');
+    await pagina.waitForURL(origen + '/empresa/rutas');
     // La misma regla se aplica a una ruta ya guardada y a una recién creada.
     for (const editar of [true, false]) {
       if (editar) await pagina.getByRole('button', { name: 'Editar', exact: true }).first().click();
@@ -403,8 +465,7 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
       assert.equal(await ruta.locator('option[value="ruta-2"]').count(), 0);
       await tipos.getByRole('button', { name: modalidad }).click();
       await ruta.selectOption('ruta-2');
-      assert.equal(await programar.getByRole('radio', { name: tipo === 'tours' ? 'Una vez' : 'Semanal' }).getAttribute('aria-checked'), 'true');
-      await programar.getByRole('radio', { name: 'Una vez' }).click();
+      assert.equal(await programar.getByRole('radio', { name: 'Una vez' }).getAttribute('aria-checked'), 'true');
       await programar.getByLabel('Fecha', { exact: true }).fill('2027-02-04');
       await programar.getByLabel('Salida: hora 1').fill('09:30');
       await programar.getByRole('button', { name: crear, exact: true }).click();
@@ -420,8 +481,9 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
       assert.equal(series.length, 1);
       assert.deepEqual(series[0].salidas, [{ rutaId: 'ruta-2', fechaHoraSalida: '2027-02-04T13:30:00.000Z' }]);
       if (tipo === 'tours') {
-        const pestana = nombre => pagina.getByRole('button', {name:nombre, exact:true});
-        await pestana('Rutas').click();
+        const menu = pagina.getByRole('complementary', {name:'Menú principal'});
+        const pestana = nombre => pagina.locator('header').getByRole('button', {name:nombre, exact:true});
+        await menu.locator('[data-guia="nav-/empresa/rutas"]').click();
         await pagina.getByRole('row').filter({hasText:nombreParada}).waitFor();
         await pestana('Lugares de embarque').click();
         await pagina.getByRole('row').filter({hasText:nombreParada}).getByRole('button', {name:'Editar'}).click();
@@ -431,7 +493,8 @@ test('la línea programa cada modalidad desde su catálogo', async t => {
         await editar.waitFor({state:'hidden'});
         await pestana('Rutas').click();
         await pagina.getByRole('row').filter({hasText:'Plaza nueva del tour'}).waitFor();
-        await pestana('Salidas').click();
+        await menu.getByRole('button', {name:'Despacho', exact:true}).click();
+        await pagina.getByRole('group', {name:'Período'}).getByRole('button', {name:'7 días'}).click();
         await ficha.getByText(nombreParada, {exact:true}).waitFor();
       }
     });

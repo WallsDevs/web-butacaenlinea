@@ -51,8 +51,7 @@ function Horas({ valor, onCambio, etiqueta }: { valor: string[]; onCambio: (h: s
   );
 }
 
-export function ModalProgramar({ rutas, tipos, tipoInicial, despacho = false, cargaViajes, cargaUrbanas, flota, onCerrar, onListo }: {
-  despacho?: boolean;
+export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUrbanas, flota, onCerrar, onListo }: {
   rutas: RutaProgramable[];
   tipos: TipoSalida[];
   tipoInicial: TipoSalida;
@@ -77,14 +76,13 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, despacho = false, ca
   const unidad = flota.data?.find(u => u.documentId === unidadId);
   const [rutaId, setRutaId] = useState('');
   const [sentido, setSentido] = useState<'ida' | 'vuelta'>('ida');
-  const [cuandoElegido, setCuando] = useState<Cuando | null>(null);
-  const cuando = cuandoElegido ?? (despacho || tipo === 'tours' ? 'una' : 'semanal');
+  const [cuando, setCuando] = useState<Cuando>('una');
   const [primeraHora] = useState(() => new Date(Date.now() + 5 * 60000));
-  const [dia, setDia] = useState(despacho ? isoDia(primeraHora) : hoyISO());
+  const [dia, setDia] = useState(isoDia(primeraHora));
   const [marcados, setMarcados] = useState<string[]>([]);
   const [mes, setMes] = useState(() => ({ anio: new Date().getFullYear(), mes: new Date().getMonth() }));
   // Horas: generales (una vez y calendario), por día marcado (si se cambian) y por día de la semana
-  const [generales, setGenerales] = useState<string[]>([despacho ? horaDe(primeraHora.toISOString()) : '06:00']);
+  const [generales, setGenerales] = useState<string[]>([horaDe(primeraHora.toISOString())]);
   const [porDia, setPorDia] = useState<Record<string, string[]>>({});
   const [porSemana, setPorSemana] = useState<Record<number, string[]>>({ 1: ['06:00'], 3: ['06:00'], 5: ['06:00'] });
   const [desde, setDesde] = useState(hoyISO());

@@ -169,6 +169,16 @@
   color: var(--lat-suave);
 }
 .itemActivo .itemIcono { color: #fff; }
+.itemDestacado {
+  min-height: 44px;
+  margin-block: 4px;
+  background: var(--blue-600);
+  color: #fff;
+  font-weight: 700;
+}
+.itemDestacado .itemIcono { color: inherit; }
+.itemDestacado:hover { background: var(--blue-700); }
+.itemDestacado[aria-current="page"] { box-shadow: inset 0 0 0 2px #b7d7ff; }
 .itemTexto {
   flex: 1;
   min-width: 0;

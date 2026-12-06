@@ -1,17 +1,16 @@
 import { useState } from 'react';
-import { Cargando } from '../../components/ui/PantallaCarga';
 import { useQuery } from '@tanstack/react-query';
-import { getReportesEmpresa } from '../../lib/api/endpoints';
+import { getReportesEmpresa, type ReportesEmpresa } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
-import { fechaParaInput, hoyISO } from '../../lib/time';
+import { bolivares } from '../../lib/urbano';
+import { useAuth } from '../../stores/auth';
+import { Cargando } from '../../components/ui/PantallaCarga';
 import { Field } from '../../components/ui/Field';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
-
 import { StatusChip } from '../../components/ui/StatusChip';
-import ui from '../../components/ui/ui.module.css';
+import { EstadoFinanzas } from './EstadoFinanzas';
 import styles from '../flota/flota.module.css';
 import css from './FinanzasLinea.module.css';
-import { EstadoFinanzas } from './EstadoFinanzas';
 
 const NOMBRE_CLAVE: Record<string, string> = {
   web: 'Venta web',
@@ -24,54 +23,153 @@ const NOMBRE_CLAVE: Record<string, string> = {
   punto_venta: 'Punto de venta',
   tarjeta_cop: 'Pesos COP',
   zelle: 'Zelle',
+  qr: 'Código QR',
+  nfc: 'Tarjeta NFC',
 };
 
-function Tabla({ titulo, filas }: { titulo: string; filas: { clave: string; boletos: number; totalUsd: number }[] }) {
+const diaCaracas = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Caracas' });
+const decimales = new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dolares = (monto: number) => '$ ' + decimales.format(monto);
+const etiqueta = (clave: string) => NOMBRE_CLAVE[clave] ?? clave;
+
+type Abordo = NonNullable<ReportesEmpresa['aBordo']>;
+type Fila = ReportesEmpresa['porDia'][number] | Abordo['porDia'][number] | Abordo['porConductor'][number];
+
+function Tabla({ titulo, filas, nombre }: {
+  titulo: string;
+  filas: Fila[];
+  nombre?: (clave: string) => string;
+}) {
   return (
-    <section className={css.panel}>
-      <div className={css.cabecera}><h2>{titulo}</h2></div>
+    <div className={css.panel}>
+      <div className={css.cabecera}><h3 className={css.titulo}>{titulo}</h3></div>
       <table aria-label={titulo} className={css.tabla}>
         <tbody>
           {filas.map((f) => (
-            <tr key={f.clave}>
-              <td>{NOMBRE_CLAVE[f.clave] ?? f.clave}</td>
-              <td style={{ color: 'var(--text-soft)' }}>{f.boletos} {f.boletos === 1 ? 'boleto' : 'boletos'}</td>
-              <td style={{ textAlign: 'right', fontWeight: 700 }}>
-                $ {f.totalUsd.toLocaleString('es-VE', { minimumFractionDigits: 2 })}
-              </td>
+            <tr key={'conductorId' in f ? f.conductorId ?? 'sin-identificar' : f.clave}>
+              <td>{nombre ? nombre(f.clave) : f.clave}</td>
+              <td>{'pasajes' in f ? `${f.pasajes} ${f.pasajes === 1 ? 'pasaje' : 'pasajes'}` : `${f.boletos} ${f.boletos === 1 ? 'boleto' : 'boletos'}`}</td>
+              <td className={css.importe}><strong>{'cobradoBs' in f ? bolivares(f.cobradoBs) : dolares(f.totalUsd)}</strong></td>
             </tr>
           ))}
-          {!filas.length && (
-            <tr>
-              <td colSpan={3} style={{ color: 'var(--text-soft)', textAlign: 'center', padding: 18 }}>Sin ventas en el período.</td>
-            </tr>
-          )}
+          {!filas.length && <tr><td colSpan={3}>Sin ventas en el período.</td></tr>}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function ReporteAbordo({ datos, reintentar }: { datos?: Abordo; reintentar: () => void }) {
+  return (
+    <section aria-labelledby="titulo-pasajes-abordo" className={css.grupoReporte}>
+      <div className={css.panel}>
+        <header className={css.cabecera}><h2 id="titulo-pasajes-abordo">Pasajes a bordo</h2></header>
+        {!datos ? <EstadoFinanzas icono="reportes" mensaje="El detalle de cobros a bordo aún no está disponible." reintentar={reintentar} /> :
+          datos.pasajes === 0 ? <EstadoFinanzas icono="flota" mensaje="Sin pasajes a bordo en el período." /> : (
+            <>
+              <dl className={css.cifrasReporte}>
+                <div>
+                  <dt>Pasajes cobrados</dt><dd>{datos.pasajes}</dd>
+                  <dd className={css.detalleCantidad}>
+                    {`${datos.urbanos} ${datos.urbanos === 1 ? 'urbano' : 'urbanos'} · ${datos.extraurbanos} ${datos.extraurbanos === 1 ? 'extraurbano' : 'extraurbanos'}`}
+                  </dd>
+                </div>
+                <div><dt>Total cobrado</dt><dd>{bolivares(datos.cobradoBs)}</dd></div>
+                <div><dt>Acreditado a la línea</dt><dd>{bolivares(datos.lineaBs)}</dd></div>
+              </dl>
+              <dl className={css.repartoReporte}>
+                <div><dt>Al conductor</dt><dd>{bolivares(datos.conductorBs)}</dd></div>
+                <div><dt>Al propietario</dt><dd>{bolivares(datos.propietarioBs)}</dd></div>
+                <div><dt>Comisión Butaca</dt><dd>{bolivares(datos.comisionBs)}</dd></div>
+              </dl>
+            </>
+          )}
+      </div>
+      {datos && datos.pasajes > 0 && (
+        <div className={css.desglosesAbordo}>
+          <Tabla titulo="Por día" filas={datos.porDia} />
+          <Tabla titulo="Por método de pago" filas={datos.porMetodo} nombre={etiqueta} />
+          <Tabla titulo="Por conductor" filas={datos.porConductor} />
+        </div>
+      )}
     </section>
   );
 }
 
-/** Reportes de la empresa: ventas por período + liquidaciones de comisión. */
-export default function EmpresaReportes() {
-  const [desde, setDesde] = useState(() => {
-    const d = new Date(Date.now() - 6 * 24 * 3600 * 1000);
-    return fechaParaInput(d);
-  });
-  const [hasta, setHasta] = useState(hoyISO());
+function ReporteBoletos({ datos }: { datos: ReportesEmpresa }) {
+  const { totales, liquidaciones } = datos;
+  return (
+    <section aria-labelledby="titulo-boletos-viaje" className={css.grupoReporte}>
+      <div className={css.panel}>
+        <header className={css.cabecera}><h2 id="titulo-boletos-viaje">Boletos de viaje</h2></header>
+        {totales.boletos || totales.anulados ? (
+          <dl className={css.cifrasReporte}>
+            <div><dt>Boletos vendidos</dt><dd>{totales.boletos}</dd></div>
+            <div><dt>Ventas de boletos</dt><dd>{dolares(totales.totalUsd)}</dd></div>
+            <div><dt>Anulaciones</dt><dd>{totales.anulados}</dd></div>
+            <div><dt>Comisión Butaca</dt><dd>{dolares(totales.comisionUsd)}</dd></div>
+          </dl>
+        ) : <EstadoFinanzas icono="boletos" mensaje="Sin boletos de viaje vendidos en el período." />}
+      </div>
 
+      {totales.boletos > 0 && (
+        <div className={css.informes}>
+          <Tabla titulo="Por día" filas={datos.porDia} />
+          <Tabla titulo="Por canal" filas={datos.porCanal} nombre={etiqueta} />
+          <Tabla titulo="Por método de pago" filas={datos.porMetodo} nombre={etiqueta} />
+          <Tabla titulo="Por cajero" filas={datos.porCajero} />
+        </div>
+      )}
+
+      {(totales.boletos > 0 || liquidaciones.length > 0) && (
+        <section className={css.panel}>
+          <div className={css.cabecera}><h3 className={css.titulo}>Liquidaciones de comisión de boletos</h3></div>
+          <table className={`${css.tabla} ${css.fichas}`} aria-label="Liquidaciones de comisión de boletos">
+            <thead>
+              <tr><th>Fecha</th><th>Boletos</th><th>Ventas</th><th>Comisión</th><th>Estado</th></tr>
+            </thead>
+            <tbody>
+              {liquidaciones.map((l) => (
+                <tr key={l.documentId}>
+                  <td data-label="Fecha">{l.fecha}</td>
+                  <td data-label="Boletos">{l.boletos}</td>
+                  <td data-label="Ventas">{dolares(l.ventasUsd)}</td>
+                  <td data-label="Comisión">{dolares(l.comisionUsd)}</td>
+                  <td data-label="Estado">
+                    {l.estado === 'cobrada' ? (
+                      <StatusChip tono="ok" size="sm">Cobrada</StatusChip>
+                    ) : l.estado === 'retenida' ? (
+                      <StatusChip tono="ok" size="sm">Retenida por Butaca</StatusChip>
+                    ) : (
+                      <StatusChip tono="warn" size="sm">Pendiente</StatusChip>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!liquidaciones.length && <tr><td colSpan={5}>Sin liquidaciones en el período.</td></tr>}
+            </tbody>
+          </table>
+        </section>
+      )}
+    </section>
+  );
+}
+
+export default function EmpresaReportes() {
+  const usuario = useAuth(s => s.usuario);
+  const [desde, setDesde] = useState(() => diaCaracas.format(Date.now() - 6 * 24 * 3600 * 1000));
+  const [hasta, setHasta] = useState(() => diaCaracas.format(Date.now()));
   const periodoValido = Boolean(desde && hasta && desde <= hasta);
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['empresa-reportes', desde, hasta],
+  const { data, isPending, isPaused, error, refetch } = useQuery({
+    queryKey: ['empresa-reportes', usuario?.id, usuario?.linea?.documentId, desde, hasta],
     queryFn: () => getReportesEmpresa(desde, hasta),
     retry: 1,
     enabled: periodoValido,
   });
-  const codigo = error instanceof ApiError ? `${error.status || 'sin conexión'} · ${error.code}` : error ? String(error) : null;
 
   return (
     <div className={`${styles.contenido} ${css.superficie}`}>
-      <EncabezadoPantalla titulo="Reportes" descripcion="Revisa las ventas y la comisión de la línea para el período que elijas." />
+      <EncabezadoPantalla titulo="Reportes" descripcion="Consulta los pasajes a bordo y los boletos de viaje vendidos en el período que elijas." />
       <section className={css.panel} aria-label="Período del reporte">
         <div className={css.filtros}>
           <Field label="Desde" type="date" max={hasta || undefined} value={desde} onChange={(e) => setDesde(e.target.value)} />
@@ -79,83 +177,17 @@ export default function EmpresaReportes() {
         </div>
         {!periodoValido && <EstadoFinanzas icono="reportes" mensaje="Elige un período válido." detalle="La fecha final debe ser igual o posterior a la inicial." />}
       </section>
-      {!periodoValido ? null : error ? (
-        <div className={ui.card} style={{ padding: 28, textAlign: 'center' }}>
-          <div style={{ fontWeight: 700 }}>No se pudo calcular el reporte</div>
-          <div style={{ fontSize: 13, color: 'var(--text-soft)', marginTop: 6 }}>
-            {error instanceof ApiError && error.status === 401
-              ? 'Tu sesión venció: vuelve a entrar.'
-              : error instanceof ApiError && error.code === 'modulo_no_contratado'
-                ? 'Tu contrato no incluye reportes de venta.'
-                : `El servidor respondió: ${codigo}.`}
-          </div>
-          <button className={ui.btnSecondary} style={{ marginTop: 14 }} onClick={() => refetch()}>Reintentar</button>
-        </div>
-      ) : isLoading || !data ? (
-        <Cargando mensaje="Calculando el reporte…" />
-      ) : (
+      {!periodoValido ? null : error || isPaused ? (
+        <EstadoFinanzas icono="reportes" mensaje="No se pudo calcular el reporte."
+          detalle={error instanceof ApiError && error.status === 401 ? 'Tu sesión venció. Vuelve a ingresar.'
+            : error instanceof ApiError && error.code === 'modulo_no_contratado' ? 'Tu contrato no incluye reportes de venta.'
+            : isPaused || error instanceof ApiError && error.status === 0 ? 'Revisa tu conexión e inténtalo de nuevo.'
+            : `Error del servidor (${error instanceof ApiError ? error.code : String(error)}).`}
+          reintentar={() => void refetch()} />
+      ) : isPending || !data ? <Cargando mensaje="Calculando el reporte…" /> : (
         <>
-          <dl className={css.metricas}>
-            {[
-              { n: String(data.totales.boletos), label: 'Boletos vendidos' },
-              { n: `$ ${data.totales.totalUsd.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`, label: 'Ventas del período' },
-              { n: String(data.totales.anulados), label: 'Anulaciones' },
-              { n: `$ ${data.totales.comisionUsd.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`, label: 'Comisión de plataforma' },
-            ].map((c) => (
-              <div key={c.label}>
-                <dt>{c.label}</dt>
-                <dd>{c.n}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className={css.informes}>
-            <Tabla titulo="Por día" filas={data.porDia} />
-            <Tabla titulo="Por canal" filas={data.porCanal} />
-            <Tabla titulo="Por método de pago" filas={data.porMetodo} />
-            <Tabla titulo="Por cajero" filas={data.porCajero} />
-          </div>
-
-          <section className={css.panel}>
-            <div className={css.cabecera}><h2>Liquidaciones de comisión</h2></div>
-            <table className={`${css.tabla} ${css.fichas}`} aria-label="Liquidaciones de comisión">
-              <thead>
-                <tr>
-                  <th>Fecha</th>
-                  <th>Boletos</th>
-                  <th>Ventas</th>
-                  <th>Comisión</th>
-                  <th>Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.liquidaciones.map((l) => (
-                  <tr key={l.documentId}>
-                    <td data-label="Fecha">{l.fecha}</td>
-                    <td data-label="Boletos">{l.boletos}</td>
-                    <td data-label="Ventas">$ {l.ventasUsd.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
-                    <td data-label="Comisión">$ {l.comisionUsd.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</td>
-                    <td data-label="Estado">
-                      {l.estado === 'cobrada' ? (
-                        <StatusChip tono="ok" size="sm">Cobrada</StatusChip>
-                      ) : l.estado === 'retenida' ? (
-                        <StatusChip tono="ok" size="sm">Retenida por Butaca</StatusChip>
-                      ) : (
-                        <StatusChip tono="warn" size="sm">Pendiente</StatusChip>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {!data.liquidaciones.length && (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-soft)', padding: 20 }}>
-                      Sin liquidaciones en el período.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </section>
+          <ReporteAbordo datos={data.aBordo} reintentar={() => void refetch()} />
+          <ReporteBoletos datos={data} />
         </>
       )}
     </div>

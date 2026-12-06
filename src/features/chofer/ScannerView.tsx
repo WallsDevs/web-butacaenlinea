@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserCodeReader, type IScannerControls } from '@zxing/browser';
 import { LectorQr } from '../../lib/lector-qr';
 import styles from './chofer.module.css';
@@ -17,7 +17,7 @@ export function ScannerView({
   onDecode: (raw: string) => void;
   pausado: boolean;
   hint?: string;
-  sinCamaraHint?: string;
+  sinCamaraHint?: ReactNode;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls | null>(null);
@@ -33,7 +33,7 @@ export function ScannerView({
     (async () => {
       try {
         const controles = await lector.decodeFromVideoDevice(undefined, videoRef.current!, (result) => {
-          if (result && !pausadoRef.current) onDecodeRef.current(result.getText());
+          if (!cancelado && result && !pausadoRef.current) onDecodeRef.current(result.getText());
         });
         if (cancelado) controles.stop();
         else controlsRef.current = controles;
@@ -49,13 +49,17 @@ export function ScannerView({
 
   return (
     <div className={styles.visor}>
-      {!sinCamara && <video ref={videoRef} className={styles.visorVideo} muted playsInline />}
-      <div className={styles.marcoEscaneo}>
-        <div className={styles.lineaEscaneo} />
-      </div>
-      <div className={styles.visorHint}>
-        {sinCamara ? sinCamaraHint : hint}
-      </div>
+      {sinCamara ? (
+        <div className={styles.visorSinCamara}>{sinCamaraHint}</div>
+      ) : (
+        <>
+          <video ref={videoRef} className={styles.visorVideo} muted playsInline />
+          <div className={styles.marcoEscaneo}>
+            <div className={styles.lineaEscaneo} />
+          </div>
+          <div className={styles.visorHint}>{hint}</div>
+        </>
+      )}
     </div>
   );
 }

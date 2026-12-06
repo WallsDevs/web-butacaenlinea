@@ -57,7 +57,7 @@ async function abrir(t, navegador, origen, rol, ruta, alPagar) {
     }
     return responder([]);
   });
-  await p.goto(origen + (rol === 'empresa' ? '/empresa/salidas?tab=rutas' : '/pagar/' + unidad.documentId));
+  await p.goto(origen + (rol === 'empresa' ? '/empresa/rutas' : '/pagar/' + unidad.documentId));
   return { p, pagos, cambios };
 }
 

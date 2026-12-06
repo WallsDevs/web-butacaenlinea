@@ -94,7 +94,7 @@ export default function Despacho() {
       pestanas={modulos && activa ? { items, value: activa, onChange: tab => setParams({ tab }, { replace: true }) } : undefined} />
     {errorConsulta && modulos === null ? <p role="alert">No se pudo cargar el despacho. <button type="button" className={ui.btnGhost} onClick={reintentar}>Reintentar</button></p>
       : modulos === null ? <p role="status">Consultando módulos de la línea…</p>
-      : activa === 'agenda' ? <EmpresaSalidas despacho abrirProgramar={programar} />
+      : activa === 'agenda' ? <EmpresaSalidas abrirProgramar={programar} />
       : activa === 'conductores' ? <Conductores conHistorial={agenda || gps} />
       : activa === 'vivo' ? <FlotaEnVivo /> : <p>El despacho requiere un módulo de flota activo.</p>}
   </div></div>;

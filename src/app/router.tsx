@@ -60,7 +60,7 @@ const TasasPos = lazy(() => import('../features/pos/TasasPos'));
 const EmpresaLayout = lazy(() => import('../features/empresa/EmpresaLayout'));
 const EmpresaDashboard = lazy(() => import('../features/empresa/EmpresaDashboard'));
 const Despacho = lazy(() => import('../features/empresa/Despacho'));
-const EmpresaProgramacion = lazy(() => import('../features/empresa/EmpresaProgramacion'));
+const CatalogoRutas = lazy(() => import('../features/empresa/CatalogoRutas'));
 const EmpresaPersonal = lazy(() => import('../features/empresa/EmpresaPersonal'));
 const EmpresaBoletos = lazy(() => import('../features/empresa/EmpresaBoletos'));
 const EmpresaReportes = lazy(() => import('../features/empresa/EmpresaReportes'));
@@ -111,6 +111,15 @@ function AppLayout() {
 function EnlaceAnteriorDeSaldo({ a }: { a: string }) {
   const { search, hash, state } = useLocation();
   return <Navigate to={{ pathname: a, search, hash }} state={state} replace />;
+}
+
+function EnlaceAnteriorDeSalidas() {
+  const { search, hash, state } = useLocation();
+  const params = new URLSearchParams(search);
+  const tab = params.get('tab');
+  const pathname = tab === 'rutas' || tab === 'lugares' ? '/empresa/rutas' : '/despacho';
+  if (tab !== 'lugares') params.delete('tab');
+  return <Navigate to={{ pathname, search: params.toString(), hash }} state={state} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -280,8 +289,8 @@ export const router = createBrowserRouter([
         ),
         children: [
           { index: true, element: <EmpresaDashboard /> },
-          { path: 'salidas', element: <EmpresaProgramacion /> },
-          { path: 'rutas', element: <Navigate to="/empresa/salidas?tab=rutas" replace /> },
+          { path: 'salidas', element: <EnlaceAnteriorDeSalidas /> },
+          { path: 'rutas', element: <CatalogoRutas /> },
           { path: 'flota', element: <EmpresaFlota /> },
           { path: 'flota/:unidadId', element: <FichaUnidad /> },
           // Rutas anteriores de la flota: siguen funcionando

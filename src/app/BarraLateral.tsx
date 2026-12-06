@@ -129,7 +129,7 @@ export function BarraLateral({ secciones, titulo, home, pathname }: { secciones:
                   <button
                     type="button"
                     data-guia={`nav-${i.id}`}
-                    className={`${styles.item} ${esActivo ? styles.itemActivo : ''}`}
+                    className={`${styles.item} ${esActivo ? styles.itemActivo : ''} ${i.destacada ? styles.itemDestacado : ''}`}
                     aria-current={esActivo ? 'page' : undefined}
                     title={plegada && !flotante ? i.label : undefined}
                     onClick={() => {
