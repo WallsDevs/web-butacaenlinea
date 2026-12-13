@@ -6,12 +6,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { marcarPuntoEnMapa, simularGoogleMaps } from './google-maps-falso.mjs';
 
 test('el catálogo permite reutilizar, editar y archivar lugares y rampas', async t => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'butaca-lugares-'));
   const api = 'http://lugares.butaca.test';
   const vite = await createServer({ root: fileURLToPath(new URL('../', import.meta.url)), cacheDir, logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, hmr: false }, define: { 'import.meta.env.VITE_API_URL': JSON.stringify(api) } });
+    server: { host: '127.0.0.1', port: 0, hmr: false }, define: {
+      'import.meta.env.VITE_API_URL': JSON.stringify(api),
+      'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify('clave-de-prueba'),
+    } });
   t.after(async () => { await vite.close(); await rm(cacheDir, { recursive: true, force: true }); });
   await vite.listen();
   const origen = 'http://127.0.0.1:' + vite.httpServer.address().port;
@@ -52,6 +56,7 @@ test('el catálogo permite reutilizar, editar y archivar lugares y rampas', asyn
       }
       return responder([]);
     });
+    await simularGoogleMaps(pagina);
     await pagina.goto(origen + '/empresa/salidas?tab=lugares');
     await pagina.waitForURL(origen + '/empresa/rutas?tab=lugares');
     await pagina.getByRole('button', { name: 'Nuevo lugar', exact: true }).click();
@@ -60,6 +65,14 @@ test('el catálogo permite reutilizar, editar y archivar lugares y rampas', asyn
     await editor.getByRole('combobox', { name: 'Ciudad' }).fill('mer');
     await editor.getByRole('option', { name: 'Mérida' }).click();
     await editor.getByLabel('Nombre del terminal').fill('Terminal del Valle');
+    const mapa = editor.locator('[data-mapa-google=listo]');
+    await mapa.waitFor();
+    await t.waitFor(async () => assert.deepEqual(JSON.parse(await mapa.getAttribute('data-centro')), { lat: 8.59, lng: -71.14 }));
+    const medidas = await mapa.boundingBox();
+    assert(medidas.height > 300);
+    if (width > 1000) assert(medidas.width > 560);
+    await marcarPuntoEnMapa(mapa, [8.5912, -71.1414]);
+    await editor.getByText('Ubicación marcada', { exact: true }).waitFor();
     await editor.getByRole('button', { name: 'Guardar lugar' }).click();
     const fila = pagina.getByRole('row').filter({ hasText: 'Terminal del Valle' });
     await fila.getByRole('button', { name: 'Rampas (0)' }).click();
@@ -93,7 +106,7 @@ test('el catálogo permite reutilizar, editar y archivar lugares y rampas', asyn
     assert.equal(await editor.getByRole('button', { name: 'Guardar lugar' }).isDisabled(), true);
     await editor.getByRole('button', { name: 'Cancelar' }).click();
     assert.equal(lugares.length, 1);
-    assert.equal(lugares[0].lat, null);
+    assert.deepEqual([lugares[0].lat, lugares[0].lng], [8.5912, -71.1414]);
     assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     assert.deepEqual(errores, []);
   });

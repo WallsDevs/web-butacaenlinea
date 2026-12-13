@@ -9,10 +9,19 @@ export async function simularGoogleMaps(pagina) {
   return solicitudes;
 }
 
+export async function marcarPuntoEnMapa(mapa, punto) {
+  await mapa.evaluate((el, p) => { el.dataset.puntoPrueba = JSON.stringify(p); }, punto);
+  await mapa.click();
+}
+
 function instalar(callback) {
   let instancias = 0;
   class Escuchable {
-    addListener() { return { remove() {} }; }
+    escuchas = {};
+    addListener(nombre, escuchar) {
+      this.escuchas[nombre] = escuchar;
+      return { remove: () => { delete this.escuchas[nombre]; } };
+    }
   }
   class LatLngBounds {
     puntos = [];
@@ -29,6 +38,13 @@ function instalar(callback) {
       el.dataset.instanciaMapa = String(++instancias);
       el.dataset.gestos = opciones.gestureHandling;
       el.dataset.zoom = String(opciones.zoomControl);
+      this.setCenter(opciones.center);
+      el.addEventListener('click', () => {
+        if (!el.dataset.puntoPrueba) return;
+        const [lat, lng] = JSON.parse(el.dataset.puntoPrueba);
+        delete el.dataset.puntoPrueba;
+        this.escuchas.click?.({ latLng: { lat: () => lat, lng: () => lng } });
+      });
     }
     fitBounds(b) { this.el.dataset.encuadre = JSON.stringify(b.puntos); }
     getBounds() { return new LatLngBounds(); }

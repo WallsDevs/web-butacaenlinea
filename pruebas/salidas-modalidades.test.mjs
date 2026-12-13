@@ -6,11 +6,17 @@ import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { marcarPuntoEnMapa, simularGoogleMaps } from './google-maps-falso.mjs';
 
 const api = 'http://salidas.butaca.test';
 const accionProgramar = /^\+?\s*Programar salidas?$/;
 const linea = { documentId: 'linea-1', slug: 'linea-prueba', nombre: 'Línea de prueba' };
-const ciudades = ['Barinas', 'Socopó', 'Mérida', 'Maracay'].map((nombre, i) => ({ id: i + 1, nombre }));
+const ciudades = [
+  { id: 1, nombre: 'Barinas' },
+  { id: 2, nombre: 'Socopó' },
+  { id: 3, nombre: 'Mérida', lat: 8.59, lng: -71.14 },
+  { id: 4, nombre: 'Maracay', lat: 10.24, lng: -67.59 },
+];
 const rutaNacional = {
   id: 1, documentId: 'ruta-nacional', origen: 'Mérida', destino: 'Maracay', codigo: 'N01',
   activa: true, duracionMin: 240, tarifas: [{ claseServicio: 'estandar', precioUsd: 18 }],
@@ -146,7 +152,8 @@ async function prepararPanel(t, navegador, origen, ancho, modulos = ['urbano', '
       default: return responder([]);
     }
   });
-  return { pagina, altas, series, cambiosRampa, altasUrbanas };
+  const cargasMapa = await simularGoogleMaps(pagina);
+  return { pagina, altas, series, cambiosRampa, altasUrbanas, cargasMapa };
 }
 
 async function abrirEmpresa(t, navegador, origen, ancho, modulos, integrada, salidas) {
@@ -161,7 +168,10 @@ test('la línea programa cada modalidad desde Despacho', async t => {
   const vite = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)), cacheDir, logLevel: 'error',
     server: { host: '127.0.0.1', port: 0, hmr: false },
-    define: { 'import.meta.env.VITE_API_URL': JSON.stringify(api) },
+    define: {
+      'import.meta.env.VITE_API_URL': JSON.stringify(api),
+      'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify('clave-de-prueba'),
+    },
   });
   t.after(async () => { await vite.close(); await rm(cacheDir, { recursive: true, force: true }); });
   await vite.listen();
@@ -354,6 +364,77 @@ test('la línea programa cada modalidad desde Despacho', async t => {
     }
   });
 
+  for (const ancho of [1366, 390]) await t.test('ubica el terminal de la vuelta en el borrador de ruta a ' + ancho + ' px', async t => {
+    const { pagina, altas, cargasMapa } = await prepararPanel(t, navegador, origen, ancho);
+    const errores = [];
+    const consultasDireccion = [];
+    pagina.on('pageerror', e => errores.push(e.message));
+    pagina.on('request', solicitud => {
+      if (new URL(solicitud.url()).pathname === '/api/lugares/en') consultasDireccion.push(solicitud.url());
+    });
+    await pagina.route(api + '/api/empresa/lugares', ruta => {
+      if (ruta.request().method() === 'POST' && ruta.request().postDataJSON().lat === 8.59) {
+        return ruta.fulfill({ status: 400, json: { error: { message: 'lugar_lejos_de_ciudad' } } });
+      }
+      return ruta.fallback();
+    });
+    await pagina.goto(origen + '/empresa/rutas');
+    await pagina.getByRole('button', { name: /Nueva ruta/ }).click();
+    const editor = pagina.getByRole('dialog', { name: 'Nueva ruta nacional' });
+    const mapa = editor.locator('[data-mapa-google=listo]');
+    await mapa.waitFor();
+    const instancia = await mapa.getAttribute('data-instancia-mapa');
+    for (const [campo, ciudad] of [['Ciudad de origen', 'Mérida'], ['Ciudad de destino', 'Maracay']]) {
+      await editor.getByRole('combobox', { name: campo }).fill(ciudad);
+      await editor.getByRole('option', { name: ciudad }).click();
+    }
+    await elegirLugar(pagina, editor, 'Terminal de salida', 'Terminal de Mérida');
+    const codigo = editor.getByLabel('Código (opcional)', { exact: true });
+    const precio = editor.getByLabel('Todos los puestos: precio de ida');
+    await codigo.fill('205');
+    await precio.fill('17');
+    const etiqueta = 'Terminal de salida de la vuelta';
+    const selector = editor.getByRole('button', { name: etiqueta, exact: true });
+    const alta = editor.getByRole('region', { name: 'Nuevo lugar de embarque' });
+    const abrirAlta = async () => {
+      await selector.click();
+      await pagina.getByRole('dialog', { name: etiqueta, exact: true }).getByRole('button', { name: 'Crear terminal' }).click();
+      await alta.waitFor();
+      assert.equal(await pagina.getByRole('dialog').count(), 1);
+      assert.equal(await mapa.getAttribute('data-instancia-mapa'), instancia);
+    };
+    await abrirAlta();
+    await alta.getByRole('button', { name: 'Volver a la ruta' }).click();
+    await t.waitFor(async () => assert(await selector.evaluate(el => el === document.activeElement)));
+    assert.equal(await codigo.inputValue(), '205');
+    assert.equal(await precio.inputValue(), '17');
+    await abrirAlta();
+    await t.waitFor(async () => assert.deepEqual(JSON.parse(await mapa.getAttribute('data-centro')), { lat: 10.24, lng: -67.59 }));
+    const nombre = alta.getByLabel('Nombre del terminal');
+    await nombre.fill('Terminal de la vuelta');
+    const guardar = alta.getByRole('button', { name: 'Guardar lugar' });
+    await marcarPuntoEnMapa(mapa, [8.59, -71.14]);
+    await guardar.click();
+    await alta.getByRole('alert').filter({ hasText: 'El punto marcado está lejos' }).waitFor();
+    assert.equal(await nombre.inputValue(), 'Terminal de la vuelta');
+    await marcarPuntoEnMapa(mapa, [10.24123, -67.59321]);
+    await alta.getByText('Ubicación marcada', { exact: true }).waitFor();
+    await guardar.click();
+    await alta.waitFor({ state: 'hidden' });
+    assert.match(await selector.innerText(), /Terminal de la vuelta/);
+    assert.equal(await codigo.inputValue(), '205');
+    assert.equal(await precio.inputValue(), '17');
+    assert.equal(altas.length, 0);
+    await editor.getByRole('button', { name: 'Guardar ruta', exact: true }).click();
+    await editor.waitFor({ state: 'hidden' });
+    assert.equal(altas[0].origenLugarId, 1);
+    assert.equal(altas[0].destinoLugarId, 9);
+    assert.deepEqual(altas[0].destinoLugar, { nombre: 'Terminal de la vuelta', lat: 10.24123, lng: -67.59321 });
+    assert.equal(cargasMapa.length, 1);
+    assert.deepEqual(consultasDireccion, []);
+    assert.deepEqual(errores, []);
+  });
+
   await t.test('completar una ruta nacional antigua y programar el regreso desde su terminal', async t => {
     const { pagina, altas, series, cambiosRampa } = await abrirEmpresa(t, navegador, origen, 390);
     const modal = pagina.getByRole('dialog', { name: 'Programar salidas' });
@@ -440,7 +521,7 @@ test('la línea programa cada modalidad desde Despacho', async t => {
       if (tipo === 'tours') {
         await editor.getByRole('button', {name:'Parada de salida', exact:true}).click();
         await pagina.getByRole('dialog', {name:'Parada de salida', exact:true}).getByRole('button', {name:'Crear parada'}).click();
-        const alta = pagina.getByRole('dialog', {name:'Nuevo lugar de embarque'});
+        const alta = editor.getByRole('region', {name:'Nuevo lugar de embarque'});
         await alta.getByLabel('Nombre de la parada').fill('Plaza del tour');
         await alta.getByRole('button', {name:'Guardar lugar'}).click();
       } else {

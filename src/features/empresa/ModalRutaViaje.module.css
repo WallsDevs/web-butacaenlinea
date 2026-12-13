@@ -73,6 +73,7 @@
   flex-direction: column;
   gap: 22px;
 }
+.columnaLado[hidden] { display: none; }
 .seccion { display: flex; flex-direction: column; gap: 10px; }
 .rotulo {
   font-size: 11px;
