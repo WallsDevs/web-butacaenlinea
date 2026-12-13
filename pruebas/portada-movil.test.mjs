@@ -100,4 +100,36 @@ test('portada y aviso de instalación en pantallas de distintos tamaños', async
     await pagina.getByRole('group', { name: 'Tipo de viaje' }).waitFor();
     assert.equal(await pagina.getByRole('dialog').count(), 0);
   });
+
+  await t.test('en la tarjeta urbana el estado, el precio y el mapa quedan claros en pantallas estrechas', async t => {
+    const pagina = await paginaDePrueba(t, { viewport: { width: 393, height: 852 } });
+    await pagina.addInitScript(() => sessionStorage.setItem('bel-aviso-instalar-cerrado', '1'));
+    const ruta = {
+      documentId: 'barrio-obrero', nombre: 'Barrio Obrero', linea: 'Expresos Barlovento', origen: 'Parada 1',
+      destino: 'Parada 4', paradas: 4, busetasEnCamino: 0, tarifaBs: 200, modoTarifa: 'tramos',
+    };
+    await pagina.route('http://api.butaca.test/api/urbano/rutas?*', r => r.fulfill({ json: { data: [
+      ruta, { ...ruta, documentId: 'segunda', nombre: 'Segunda ruta', busetasEnCamino: 1, modoTarifa: 'corto_largo',
+        tarifaCortaBs: 150, tarifaLargaBs: 230 },
+    ] } }));
+    await pagina.goto(origen);
+    await pagina.getByRole('button', { name: 'Urbano', exact: true }).click();
+    const tarjeta = pagina.getByRole('listitem').filter({ has: pagina.getByRole('heading', { name: 'Barrio Obrero', exact: true }) });
+    const estado = tarjeta.getByText('Sin busetas en vivo', { exact: true });
+    const monto = tarjeta.getByText('Bs 200,00', { exact: true });
+    const mapa = tarjeta.getByRole('link', { name: 'Ver recorrido de Barrio Obrero' });
+    await estado.waitFor();
+    assert.equal(await mapa.getAttribute('href'), '/mapa/barrio-obrero');
+    for (const width of [393, 320]) {
+      await pagina.setViewportSize({ width, height: 852 });
+      const [e, p, m] = await Promise.all([estado.boundingBox(), monto.boundingBox(), mapa.boundingBox()]);
+      assert(e.height < 30, 'el estado cabe en una línea');
+      assert(e.y + e.height < m.y && m.height >= 44, 'el estado queda encima del acceso al mapa');
+      assert(p.x + p.width <= m.x && p.y < m.y + m.height, 'el precio y el acceso comparten fila sin superponerse');
+      assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
+    await pagina.getByText('1 buseta en vivo', { exact: true }).waitFor();
+    await pagina.getByText('Bs 150,00', { exact: true }).waitFor();
+    await pagina.getByText('Bs 230,00', { exact: true }).waitFor();
+  });
 });

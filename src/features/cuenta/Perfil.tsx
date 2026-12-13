@@ -8,7 +8,7 @@ import css from './perfil.module.css';
 
 const ROL: Record<string, string> = { cliente: 'Pasajero', fiscal: 'Fiscal de línea', empresa: 'Administrador de la línea', cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', superadmin: 'Operador de la plataforma' };
 const enlaces = [
-  { id: 'boletos', nombre: 'Mis boletos', ruta: '/cuenta/boletos' },
+  { id: 'boletos', nombre: 'Mis pasajes', ruta: '/cuenta/boletos' },
   { id: 'wallet', nombre: 'Mi saldo', ruta: '/cuenta/saldo' },
   { id: 'busetas', nombre: 'Busetas', ruta: '/busetas' },
   { id: 'metodos', nombre: 'Métodos de pago', ruta: '/cuenta/metodos' },

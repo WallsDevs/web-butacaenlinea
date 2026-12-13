@@ -37,10 +37,11 @@ const Salidas = lazy(() => import('../features/public/Salidas'));
 const Asientos = lazy(() => import('../features/public/Asientos'));
 const Checkout = lazy(() => import('../features/public/Checkout'));
 const Boleto = lazy(() => import('../features/public/Boleto'));
+const SeguimientoNacional = lazy(() => import('../features/public/SeguimientoNacional'));
 const Acceso = lazy(() => import('../features/public/Acceso'));
 const NoEncontrada = lazy(() => import('../features/public/NoEncontrada'));
 const Perfil = lazy(() => import('../features/cuenta/Perfil'));
-const MisBoletos = lazy(() => import('../features/cuenta/MisBoletos'));
+const MisPasajes = lazy(() => import('../features/cuenta/MisPasajes'));
 const CuentaViajar = lazy(() => import('../features/cuenta/CuentaViajar'));
 const Ayuda = lazy(() => import('../features/public/Ayuda'));
 const RecuperarBoletos = lazy(() => import('../features/public/RecuperarBoletos'));
@@ -144,6 +145,7 @@ export const router = createBrowserRouter([
       { path: '/salidas/:id/asientos', element: <Asientos /> },
       { path: '/checkout', element: <Checkout /> },
       { path: '/boleto/:codigo', element: <Boleto /> },
+      { path: '/seguimiento/:rutaId/:salidaId/:firma', element: <SeguimientoNacional /> },
       { path: '/recuperar-boletos', element: <RecuperarBoletos /> },
       { path: '/ingresar', element: <Acceso modo="login" /> },
       { path: '/plataforma', element: <AccesoPlataforma /> },
@@ -212,7 +214,7 @@ export const router = createBrowserRouter([
         path: '/cuenta/boletos',
         element: (
           <RequireAuth roles={['cliente']}>
-            <MisBoletos />
+            <MisPasajes />
           </RequireAuth>
         ),
       },

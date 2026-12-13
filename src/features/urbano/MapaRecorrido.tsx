@@ -51,6 +51,7 @@ export function MapaRecorrido({
   zoomEn = 'topleft',
   rutaFondo = [],
   enfocar = null,
+  seguir = null,
   ajustarCada = '',
 }: {
   puntos: [number, number][];
@@ -72,6 +73,8 @@ export function MapaRecorrido({
   rutaFondo?: [number, number][];
   /** Centrar aquí (zoom 15) cada vez que cambie `clave`. */
   enfocar?: { lat: number; lng: number; clave: string } | null;
+  /** Desplaza el mapa si la unidad sale del área visible, conservando el zoom. */
+  seguir?: { lat: number; lng: number } | null;
   /** Cuando cambie, encuadra todo lo dibujado (ruta, trazo, buses). Para cambiar de unidad o de ruta. */
   ajustarCada?: string;
 }) {
@@ -250,6 +253,11 @@ export function MapaRecorrido({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ajustarCada, puntos.length, rutaFondo.length]);
 
+  useEffect(() => {
+    if (!seguir || vistaPrevia) return;
+    mapaRef.current?.panInside([seguir.lat, seguir.lng], { padding: [50, 50], animate: false });
+  }, [seguir, vistaPrevia]);
+
   // Buses: azul con señal, gris en su última posición conocida; la elegida resaltada
   useEffect(() => {
     const capa = capaBusesRef.current;
@@ -258,18 +266,23 @@ export function MapaRecorrido({
     for (const b of buses) {
       const fondo = b.apagado ? '#94a3b8' : '#0f2557';
       const borde = b.resaltado ? 'border:2px solid #fff;box-shadow:0 0 0 3px #2563EB,0 2px 8px rgba(0,0,0,.35)' : 'box-shadow:0 2px 8px rgba(0,0,0,.35)';
+      const pin = document.createElement('div');
+      pin.style.cssText = `background:${fondo};color:#fff;border-radius:12px;padding:3px 8px;font:700 ${b.resaltado ? 13 : 12}px system-ui;white-space:nowrap;${borde}`;
+      pin.textContent = `🚌 ${b.numero}`;
       const marcador = L.marker([b.lat, b.lng], {
         ...(vistaPrevia && MARCADOR_FIJO),
         icon: L.divIcon({
           className: '',
-          html: `<div style="background:${fondo};color:#fff;border-radius:12px;padding:3px 8px;font:700 ${b.resaltado ? 13 : 12}px system-ui;white-space:nowrap;${borde}">🚌 ${b.numero}</div>`,
+          html: pin,
           iconSize: [0, 0],
           iconAnchor: [24, 12],
         }),
         zIndexOffset: b.resaltado ? 1000 : b.apagado ? 0 : 100,
       }).addTo(capa);
       if (!vistaPrevia) {
-        marcador.bindTooltip(b.apagado ? `Unidad ${b.numero} · última posición conocida` : `Unidad ${b.numero}`, { direction: 'top', offset: [0, -14] });
+        const etiqueta = document.createElement('span');
+        etiqueta.textContent = b.apagado ? `Unidad ${b.numero} · última posición conocida` : `Unidad ${b.numero}`;
+        marcador.bindTooltip(etiqueta, { direction: 'top', offset: [0, -14] });
       }
     }
   }, [buses, vistaPrevia]);

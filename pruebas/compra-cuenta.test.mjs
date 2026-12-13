@@ -64,6 +64,7 @@ async function abrirCuenta(t, navegador, origen, ancho, rutasAdicionales = []) {
       if (ruta === '/api/tasas/vigentes') return respuesta(tasas);
       if (ruta === '/api/wallet') return respuesta({ saldoBs: 2000, movimientos: [] });
       if (ruta === '/api/mis-boletos') return respuesta(boleto ? [boleto] : []);
+      if (ruta === '/api/mis-pasajes') return respuesta({ boletos: boleto ? [boleto] : [], abordo: [], siguientePagina: null });
       if (ruta === '/api/ajustes/datos-pago') return respuesta({});
       if (ruta === '/api/urbano/rutas') {
         if (parametros.get('vista') !== 'catalogo') return respuesta([rutaUrbana]);
@@ -175,13 +176,102 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       await pagina.waitForURL(origen + '/pagar');
       await pagina.waitForFunction(() => window.solicitudesDeCamara > 0);
       assert.equal(await acceso.getAttribute('aria-current'), 'page');
+      const saldo = pagina.getByRole('link', { name: /Mi saldo Bs 2\.000,00/i });
+      await saldo.waitFor();
+      assert.equal(await saldo.getAttribute('href'), '/cuenta/saldo');
       const reintentar = pagina.getByRole('button', { name: /volver a abrir la cámara/i });
       await reintentar.waitFor();
+      if (ancho === 320) {
+        await pagina.setViewportSize({ width: 320, height: 480 });
+        const [balance, boton, barra] = await Promise.all([saldo.boundingBox(), reintentar.boundingBox(), menu.boundingBox()]);
+        assert(Math.abs(balance.x + balance.width / 2 - 160) < 2, 'el saldo queda centrado');
+        assert(boton.y + boton.height < barra.y, 'el reintento queda por encima del menú inferior');
+        assert(await pagina.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight), 'la pantalla cabe sin scroll');
+      }
       const intentos = await pagina.evaluate(() => window.solicitudesDeCamara);
       await reintentar.click();
       await pagina.waitForFunction(previos => window.solicitudesDeCamara > previos, intentos);
     });
   }
+
+  await t.test('el saldo y la cámara activa caben por encima de la barra con distintas alturas', async t => {
+    const { pagina } = await abrirCuenta(t, navegador, origen, 360);
+    await pagina.evaluate(() => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const canvas = document.createElement('canvas');
+        canvas.getContext('2d').fillRect(0, 0, canvas.width, canvas.height);
+        return canvas.captureStream(12);
+      };
+    });
+    const menu = pagina.getByRole('navigation', { name: 'Menú principal' });
+    await menu.getByRole('button', { name: 'Pagar pasaje' }).click();
+    const camara = pagina.locator('main video');
+    await camara.waitFor();
+    const saldo = pagina.getByRole('link', { name: /Mi saldo Bs 2\.000,00/i });
+    await saldo.waitFor();
+
+    for (const [width, height] of [[390, 760], [360, 540], [667, 320]]) {
+      await pagina.setViewportSize({ width, height });
+      const [balance, visor, barra] = await Promise.all([saldo.boundingBox(), camara.boundingBox(), menu.boundingBox()]);
+      assert(Math.abs(balance.x + balance.width / 2 - width / 2) < 2);
+      assert(balance.y + balance.height <= visor.y);
+      assert(visor.height > 0 && visor.y + visor.height < barra.y, 'toda la cámara queda encima del menú');
+      assert(await pagina.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight));
+    }
+  });
+
+  await t.test('Mis pasajes reúne boletos y cobros a bordo y permite filtrar por tipo', async t => {
+    const { pagina } = await abrirCuenta(t, navegador, origen, 320);
+    const boletos = salidas.map(salida => ({
+      salida, qrId: salida.documentId, folio: 'Folio ' + salida.ruta.tipoViaje,
+      estado: 'emitido', estadoPago: 'verificado', pasajeroNombre: 'Ana', asientoId: '01', linea: salida.linea,
+    }));
+    const urbano = { documentId: 'urbano-tarjeta', tipoViaje: 'urbano', medio: 'nfc', ruta: 'Barrio Obrero',
+      fecha: reloj, unidad: '23', linea: 'Busetas de Prueba', montoBs: 200, origen: 'Centro', destino: 'Terminal' };
+    const extraurbano = { ...urbano, documentId: 'extraurbano-qr', tipoViaje: 'extraurbano', medio: 'qr', ruta: 'La Fría' };
+    const anterior = { ...urbano, documentId: 'urbano-anterior', ruta: 'Ruta anterior' };
+
+    await pagina.route(api + '/api/mis-pasajes?*', r => {
+      const params = new URL(r.request().url()).searchParams;
+      const tipo = params.get('tipo');
+      if (params.get('pagina') === '2') return r.fulfill({ json: { data: {
+        boletos: [], abordo: [anterior], siguientePagina: null,
+      } } });
+      return r.fulfill({ json: { data: {
+        boletos: boletos.filter(b => !tipo || b.salida.ruta.tipoViaje === tipo),
+        abordo: [urbano, extraurbano].filter(p => !tipo || p.tipoViaje === tipo),
+        siguientePagina: !tipo || tipo === 'urbano' ? 2 : null,
+      } } });
+    });
+    await pagina.getByRole('navigation', { name: 'Menú principal' }).getByRole('button', { name: 'Mis pasajes' }).click();
+    await pagina.getByRole('heading', { name: 'Mis pasajes', exact: true }).waitFor();
+    const filtros = pagina.getByRole('group', { name: 'Tipo de pasaje' });
+    const abordo = pagina.getByRole('table', { name: 'Pasajes a bordo' });
+    const electronicos = pagina.getByRole('table', { name: 'Próximos viajes' });
+    await abordo.getByText('Tarjeta Butaca', { exact: true }).waitFor();
+    await abordo.getByText('QR', { exact: true }).waitFor();
+    assert.equal(await electronicos.getByRole('link', { name: /Ver boleto/ }).count(), 3);
+    assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await filtros.getByRole('button', { name: 'Urbanos', exact: true }).click();
+    await abordo.getByRole('rowheader', { name: /^Barrio Obrero/ }).waitFor();
+    assert.equal(await abordo.getByRole('rowheader', { name: /^La Fría/ }).count(), 0);
+    assert.equal(await electronicos.count(), 0);
+    await pagina.getByRole('button', { name: 'Ver más pasajes' }).click();
+    await abordo.getByRole('rowheader', { name: /^Ruta anterior/ }).waitFor();
+    assert.equal(await abordo.getByRole('rowheader', { name: /^Barrio Obrero/ }).count(), 1);
+
+    await filtros.getByRole('button', { name: 'Extraurbanos', exact: true }).click();
+    await abordo.getByRole('rowheader', { name: /^La Fría/ }).waitFor();
+    await electronicos.getByRole('link', { name: /Ver boleto Folio extraurbano/ }).waitFor();
+    assert.equal(await abordo.getByRole('rowheader', { name: /^Barrio Obrero/ }).count(), 0);
+    for (const [nombre, tipo] of [['Nacionales', 'nacional'], ['Tours', 'tours']]) {
+      await filtros.getByRole('button', { name: nombre, exact: true }).click();
+      await electronicos.getByRole('link', { name: new RegExp('Ver boleto Folio ' + tipo) }).waitFor();
+      assert.equal(await electronicos.getByRole('link', { name: /Ver boleto/ }).count(), 1);
+      assert.equal(await abordo.count(), 0);
+    }
+  });
 
   await t.test('en móvil separa las salidas por modalidad y lleva al escáner de la buseta', async t => {
     const { pagina, consultas, reservas, emisiones } = await abrirCuenta(t, navegador, origen, 390);
@@ -235,11 +325,14 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     await elegirCiudad(pagina, 'Desde', segundaUrbana.origen);
     await elegirCiudad(pagina, 'Hasta', segundaUrbana.destino);
     await pagina.getByRole('heading', { name: segundaUrbana.nombre }).waitFor();
-    assert.match(await pagina.getByRole('listitem').filter({ hasText: segundaUrbana.nombre }).innerText(), /Parada de salida · El Valle/);
+    const tarjetaUrbana = pagina.getByRole('listitem').filter({ hasText: segundaUrbana.nombre });
+    assert.equal(await tarjetaUrbana.locator('dt').first().innerText(), 'Desde');
+    assert.equal(await tarjetaUrbana.locator('dd').first().innerText(), 'El Valle');
     assert.equal(await pagina.getByRole('heading', { name: rutaUrbana.nombre }).count(), 0);
     assert.equal(await pagina.getByRole('button', { name: /Ver puestos/i }).count(), 0);
-    const escanear = pagina.getByRole('link', { name: 'Escanear QR para pagar', exact: true });
-    assert.equal(await escanear.getAttribute('href'), '/pagar');
+    assert.equal(await pagina.getByRole('heading', { name: 'Pagar al subir', exact: true }).count(), 0);
+    const menu = pagina.getByRole('navigation', { name: 'Menú principal' });
+    const escanear = menu.getByRole('button', { name: 'Pagar pasaje', exact: true });
     await escanear.click();
     await pagina.waitForURL(origen + '/pagar');
     await pagina.getByRole('heading', { name: 'Pagar pasaje' }).waitFor();
@@ -407,7 +500,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       assert.equal(emisiones[0].reservaToken, 'reserva-prueba');
       assert.deepEqual(emisiones[0].pasajeros.map(({ asientoId, nombre, documento }) => ({ asientoId, nombre, documento })),
         [{ asientoId: '02', nombre: pasajero.nombreCorto, documento: 'QA-000001' }]);
-      await pagina.getByRole('main').getByRole('button', { name: 'Mis boletos', exact: true }).click();
+      await pagina.getByRole('main').getByRole('button', { name: 'Mis pasajes', exact: true }).click();
       const boleto = pagina.getByRole('link', { name: /Ver boleto QA-00021/ });
       await boleto.waitFor();
       const fila = pagina.getByRole('table', { name: 'Próximos viajes' }).locator('tbody tr').first();

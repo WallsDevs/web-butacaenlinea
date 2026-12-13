@@ -33,7 +33,7 @@ const TUTORIALES: Tutorial[] = [
       { titulo: 'Escoge la salida', texto: 'Toca la que te sirva: se abre el mapa del bus con los puestos libres.' },
       { titulo: 'Toca tus puestos', texto: 'Elige uno por pasajero y toca «Pagar boleto». Los puestos quedan apartados para ti durante 5 minutos mientras pagas.' },
       { titulo: 'Escribe los datos y paga', texto: 'Pon el nombre y la cédula de cada pasajero y paga con Pago Móvil, Zelle o tu saldo de Butaca.' },
-      { titulo: 'Guarda tu boleto', texto: 'Tu boleto con QR queda en «Mis boletos». Al abordar, muéstralo en el teléfono: lo escanean en la puerta.' },
+      { titulo: 'Guarda tu boleto', texto: 'Tu boleto con QR queda en «Mis pasajes». Al abordar, muéstralo en el teléfono: lo escanean en la puerta.' },
     ],
     ir: { texto: 'Buscar salidas', ruta: '/cuenta', conCuenta: true },
   },
@@ -68,7 +68,7 @@ const TUTORIALES: Tutorial[] = [
 ];
 
 const PREGUNTAS: { p: string; r: string }[] = [
-  { p: '¿Necesito una cuenta para comprar?', r: 'No: puedes comprar sin cuenta. Con una cuenta tus boletos quedan guardados en «Mis boletos», puedes pagar con tu saldo y pagar las busetas con QR.' },
+  { p: '¿Necesito una cuenta para comprar?', r: 'No: puedes comprar sin cuenta. Con una cuenta tus boletos quedan guardados en «Mis pasajes», puedes pagar con tu saldo y pagar las busetas con QR.' },
   { p: '¿Cuánto tiempo tengo para pagar?', r: 'Los puestos quedan apartados 5 minutos desde que tocas «Pagar boleto». Si no terminas a tiempo se liberan y tienes que escogerlos de nuevo.' },
   { p: 'Mi boleto dice «Pago por verificar»', r: 'Butaca está confirmando tu pago (o tu recarga) contra su banco. Tu puesto ya está apartado; cuando lo confirme, el boleto cambia a «Pagado». Con la captura del pago es más rápido.' },
   { p: '¿A quién le pago mi pasaje?', r: 'Siempre a Butaca En Línea. Con cuenta pagas con tu saldo. Si te falta dinero, puedes recargar durante la compra. Sin cuenta pagas por Pago Móvil, transferencia o Zelle a las cuentas de Butaca que aparecen al pagar. Nunca le transfieras a una persona.' },

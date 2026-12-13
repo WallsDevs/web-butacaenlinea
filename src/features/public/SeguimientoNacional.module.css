@@ -1,0 +1,22 @@
+.pagina { width: min(100%, 960px); margin-inline: auto; padding: clamp(14px, 3vw, 32px) clamp(14px, 3.5vw, 32px) 44px; }
+.viaje {
+  margin-bottom: 14px;
+  padding: clamp(16px, 4vw, 32px);
+  border-radius: var(--r-18);
+  color: white;
+  background: linear-gradient(110deg, var(--navy), var(--navy-mid) 68%, var(--blue-700));
+  box-shadow: var(--shadow-panel);
+}
+.cabecera { display: flex; gap: 4px 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.viaje p { font-size: 15px; font-weight: 600; }
+.viaje h1 { margin-block: 8px 14px; font-size: clamp(26px, 5vw, 40px); letter-spacing: -.04em; line-height: 1.13; overflow-wrap: anywhere; }
+.datos { display: flex; flex-wrap: wrap; gap: 10px clamp(20px, 5vw, 40px); padding-top: 12px; border-top: 1px solid #ffffff45; }
+.datos dt { color: #d2e0ff; font-size: 13px; }
+.datos dd { margin: 2px 0 0; font-weight: 700; overflow-wrap: anywhere; }
+.panel { padding: clamp(14px, 3vw, 20px); border: 1px solid var(--border); border-radius: var(--r-18); background: var(--surface); box-shadow: var(--shadow-card); }
+.panel h2 { color: var(--navy); font-size: clamp(19px, 4vw, 23px); letter-spacing: -.03em; line-height: 1.2; }
+.panel p { margin-block: 9px; color: var(--text-muted); font-size: 14px; }
+.lectura { font-variant-numeric: tabular-nums; }
+.centrar { min-height: 44px; color: var(--blue-700); font-size: 14px; font-weight: 700; }
+.compartir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 14px; color: var(--text-muted); font-size: 14px; }
+.copiar { min-height: 44px; }

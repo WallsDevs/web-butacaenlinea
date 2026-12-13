@@ -17,6 +17,7 @@ import type {
   MapaAsientos,
   MetodoPago,
   OrdenMantenimientoDto,
+  PaginaMisPasajes,
   PasajeroEmision,
   PuntoEmbarqueDto,
   RespuestaValidacion,
@@ -24,6 +25,7 @@ import type {
   ResultadoEmision,
   ResumenMantenimiento,
   SalidaDto,
+  SeguimientoNacional,
   TasasVigentes,
   TipoSalida,
   TipoViaje,
@@ -73,6 +75,9 @@ export const getSalidas = (params?: {
 
 export const getSalida = (documentId: string) =>
   api<SalidaDto>(`/api/salidas/${documentId}?populate[ruta]=true&populate[unidad]=true`);
+
+export const getSeguimientoNacional = (rutaId: string, salidaId: string, firma: string, signal?: AbortSignal) =>
+  api<SeguimientoNacional>(`/api/seguimiento/${[rutaId, salidaId, firma].map(encodeURIComponent).join('/')}`, { auth: false, signal });
 
 export const getOcupacionSalidas = (ids: string[]) =>
   api<Record<string, number>>(`/api/salidas/ocupacion?ids=${ids.join(',')}`);
@@ -145,6 +150,11 @@ export const registrarCliente = (datos: { username: string; email: string; passw
 
 // ── Cuenta del cliente ───────────────────────────────────────────────────────
 export const getMisBoletos = () => api<import('./types').BoletoMio[]>('/api/mis-boletos');
+export const getMisPasajes = (pagina: number, tipo?: TipoSalida, signal?: AbortSignal) => {
+  const params = new URLSearchParams({ pagina: String(pagina) });
+  if (tipo) params.set('tipo', tipo);
+  return api<PaginaMisPasajes>(`/api/mis-pasajes?${params}`, { signal });
+};
 export const getMetodosPago = () =>
   api<import('./types').MetodoPagoCliente[]>('/api/metodos-pago');
 export const guardarMetodoPago = (m: Partial<import('./types').MetodoPagoCliente>) =>
@@ -1116,7 +1126,6 @@ export interface MapaRutaUrbana extends TarifaUrbana {
   recorrido: [number, number][];
   /** Dónde para la buseta: la primera es el origen y la última el destino. */
   paradas?: { nombre: string; orden: number; lat: number; lng: number }[];
-  unidades: { documentId: string; numero: string; lat: number; lng: number; hora: string }[];
 }
 /** Ruta urbana en el listado público: lo que ve quien espera en la parada. */
 export interface RutaUrbanaPublica extends TarifaUrbana {
@@ -1164,6 +1173,19 @@ export async function getCatalogoRutasUrbanas(signal?: AbortSignal) {
 
 export const getMapaRutaUrbana = (rutaId: string) =>
   api<MapaRutaUrbana>(`/api/urbano/rutas/${rutaId}/mapa`, { auth: false });
+
+export interface BusetaCercana {
+  numero: string;
+  ruta: string;
+  rutaId: string;
+  distanciaMaximaMetros: number;
+  parada?: string;
+}
+
+export const getBusetasCercanas = (punto: { lat: number; lng: number }, rutaId?: string, paradaOrden?: number, signal?: AbortSignal) =>
+  api<BusetaCercana[]>('/api/urbano/busetas-cercanas', {
+    method: 'POST', auth: false, body: { ...punto, rutaId, paradaOrden }, signal,
+  });
 
 // Rutas urbanas (empresa)
 /** Parada de una ruta urbana: la primera es el origen y la última el destino. */

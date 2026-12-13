@@ -240,7 +240,7 @@ export default function MarketplaceHome() {
                   <Isotipo size={20} trazo={6} contorno="#FFFFFF" acento="#9FC0FF" />Instalar en mi teléfono
                 </button>
               )}
-              <a href="/cuenta" style={{ height: 52, padding: '0 22px', borderRadius: 14, border: '1.5px solid rgba(255,255,255,.5)', color: '#FFFFFF', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center' }}>Ver mis boletos</a>
+              <a href="/cuenta" style={{ height: 52, padding: '0 22px', borderRadius: 14, border: '1.5px solid rgba(255,255,255,.5)', color: '#FFFFFF', fontSize: 15, fontWeight: 700, display: 'flex', alignItems: 'center' }}>Ver mis pasajes</a>
             </div>
           </div>
 
@@ -257,7 +257,7 @@ export default function MarketplaceHome() {
             </div>
             <div style={{ flex: '2 1 560px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(130px,1fr))', gap: 32 }}>
               {[
-                ['Viajar', [['Pasajes por ciudad', '/pasajes'], ['Destinos', '#destinos'], ['Todas las salidas', '/salidas'], ['Mis boletos', '/cuenta/boletos'], ['Recuperar boletos', '/recuperar-boletos'], ['Ayuda', '/ayuda'], ['Horarios', '#salidas']]],
+                ['Viajar', [['Pasajes por ciudad', '/pasajes'], ['Destinos', '#destinos'], ['Todas las salidas', '/salidas'], ['Mis pasajes', '/cuenta/boletos'], ['Recuperar boletos', '/recuperar-boletos'], ['Ayuda', '/ayuda'], ['Horarios', '#salidas']]],
                 ['Kilómetros', [['Cómo funcionan', '#kilometros'], ['Niveles', '#kilometros'], ['Canjear premios', '#kilometros']]],
                 ['Empresa', [['Quiénes somos', '#nosotros'], ['Líneas afiliadas', '/pasajes'], ['Afiliar mi línea', AFILIAR]]],
               ].map(([titulo, links]) => (

@@ -28,7 +28,7 @@ export const GUIAS: Record<string, Guia> = {
       { ruta: '/cuenta', objetivo: 'buscar-pasajeros', titulo: '¿Cuántos viajan?', texto: 'Escoges un puesto por cada pasajero.' },
       { ruta: '/cuenta', objetivo: 'buscar-salidas', titulo: 'Toca la salida que te sirva', texto: 'Se abre el mapa del bus: toca tus puestos libres y luego «Pagar boleto». Quedan apartados para ti 5 minutos mientras pagas.' },
       { ruta: '/cuenta', titulo: 'Paga', texto: 'Revisa los datos de los pasajeros. Puedes pagar con tu saldo o recargar lo que falte durante la compra.' },
-      { ruta: '/cuenta', objetivo: 'nav-boletos', titulo: 'Tu boleto queda aquí', texto: 'En «Mis boletos» está tu boleto con su QR. Al abordar lo muestras en el teléfono, aunque no tengas señal.' },
+      { ruta: '/cuenta', objetivo: 'nav-boletos', titulo: 'Tu boleto queda aquí', texto: 'En «Mis pasajes» está tu boleto con su QR. Al abordar lo muestras en el teléfono, aunque no tengas señal.' },
     ],
   },
   recargar: {

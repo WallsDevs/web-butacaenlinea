@@ -181,7 +181,7 @@ export function textosCiudad(ciudad, estado, { desde = [], hacia = [] } = {}) {
       : `Todavía ninguna línea afiliada a ${MARCA} vende pasajes de autobús desde o hacia ${donde}. Cuando alguna publique su ruta, aparecerá aquí con sus horarios y precios.`,
     preguntas: [
       ...(desde.length || hacia.length
-        ? [{ p: `¿Cómo compro un pasaje a ${ciudad}?`, r: `Busca tu salida en ${MARCA}: elige desde dónde sales, ${ciudad} como destino y el día. Toca la salida, escoge tu puesto y paga. El boleto queda en «Mis boletos».` }]
+        ? [{ p: `¿Cómo compro un pasaje a ${ciudad}?`, r: `Busca tu salida en ${MARCA}: elige desde dónde sales, ${ciudad} como destino y el día. Toca la salida, escoge tu puesto y paga. El boleto queda en «Mis pasajes».` }]
         : []),
       { p: `¿Qué rutas salen de ${ciudad}?`, r: destinos.length ? `Desde ${ciudad} hay salidas a ${destinos.join(', ')}. Los horarios y precios de cada línea están en su página.` : `Las líneas afiliadas publican sus salidas desde ${ciudad} con anticipación. Si no ves la tuya, escríbenos por WhatsApp y te avisamos.` },
       ...PREGUNTAS_COMPRA,

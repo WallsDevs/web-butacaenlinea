@@ -30,8 +30,6 @@
 .error { color: var(--bad-text); font-size: 14px; }
 .error a { font-weight: 700; }
 .resumen button { white-space: normal; }
-.escaner { display: grid; gap: 12px; width: min(100%, 580px); margin-inline: auto; }
-.escaner > div:first-child { width: 100%; aspect-ratio: 1; }
 .lista { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
 .lista li { padding-block: 8px; border-top: 1px solid var(--border); }
 .lista a { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; min-height: 38px; }

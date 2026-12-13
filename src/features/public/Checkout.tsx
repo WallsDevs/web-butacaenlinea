@@ -202,6 +202,7 @@ export default function Checkout() {
       }
       if (esCliente) {
         void queryClient.invalidateQueries({ queryKey: ['mis-boletos'] });
+        void queryClient.invalidateQueries({ queryKey: ['mis-pasajes'] });
         void queryClient.invalidateQueries({ queryKey: ['wallet'] });
       }
       reiniciar();

@@ -5,6 +5,7 @@ import { IconoNav } from '../../app/iconos';
 import { getRutasUrbanasPublicas, type RutaUrbanaPublica } from '../../lib/api/endpoints';
 import { useSeo } from '../../lib/seo';
 import { textoTarifa } from '../../lib/urbano';
+import { BusetasCercanas } from './BusetasCercanas';
 import css from './Busetas.module.css';
 
 const palabras = (texto: string) =>
@@ -24,7 +25,7 @@ function FilaRuta({ ruta, porCercania }: { ruta: RutaUrbanaPublica; porCercania:
         <Link className={css.enlace} to={`/mapa/${ruta.documentId}`}>{ruta.nombre}</Link>
         {recorrido && palabras(recorrido) !== palabras(ruta.nombre) && <span className={css.detalle}>{recorrido}</span>}
         {!!letreros?.length && <span className={css.cartel}>Letrero · {letreros.join(' / ')}</span>}
-        {ruta.busetasEnCamino > 0 && <span className={css.enCamino}>{ruta.busetasEnCamino} en camino</span>}
+        {ruta.busetasEnCamino > 0 && <span className={css.enServicio}>En servicio</span>}
       </th>
       <td className={css.linea}>{ruta.linea || '—'}</td>
       <td className={css.paradas}>
@@ -38,11 +39,9 @@ function FilaRuta({ ruta, porCercania }: { ruta: RutaUrbanaPublica; porCercania:
 }
 
 export default function Busetas() {
-  useSeo('Busetas en vivo — Butaca En Línea', 'Mira por dónde viene tu buseta antes de salir a la parada.');
+  useSeo('Busetas en vivo — Butaca En Línea', 'Consulta las busetas cerca de ti y las paradas de cada ruta urbana.');
   const [buscar, setBuscar] = useState('');
   const [punto, setPunto] = useState<{ lat: number; lng: number } | null>(null);
-  const [ubicando, setUbicando] = useState(false);
-  const [avisoUbic, setAvisoUbic] = useState('');
   const filtro = buscar.trim();
 
   const { data: rutas, isError, isLoading, refetch } = useQuery({
@@ -51,46 +50,17 @@ export default function Busetas() {
     refetchInterval: 15_000,
   });
 
-  function cambiarCercania() {
-    setAvisoUbic('');
-    if (punto) {
-      setPunto(null);
-      return;
-    }
-    if (!navigator.geolocation) {
-      setAvisoUbic('Este navegador no admite la ubicación.');
-      return;
-    }
-    setUbicando(true);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setPunto({ lat: coords.latitude, lng: coords.longitude });
-        setUbicando(false);
-      },
-      () => {
-        setAvisoUbic('No pudimos ubicarte. Revisa el permiso de ubicación del navegador.');
-        setUbicando(false);
-      },
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60_000 }
-    );
-  }
-
   return (
     <main className={css.pagina}>
       <header className={css.cabecera}>
         <h1>Busetas en vivo</h1>
-        <div className={css.herramientas}>
-          <label className={css.buscador}>
-            <IconoNav id="viajar" size={20} />
-            <input type="search" aria-label="Buscar ruta, empresa o sector" placeholder="Buscar ruta, empresa o sector"
-              value={buscar} onChange={evento => setBuscar(evento.target.value)} />
-          </label>
-          <button className={css.ubicacion} type="button" onClick={cambiarCercania} disabled={ubicando} aria-pressed={!!punto}>
-            <IconoNav id="busetas" size={18} /> {ubicando ? 'Ubicando…' : 'Cerca de mí'}
-          </button>
-        </div>
+        <label className={css.buscador}>
+          <IconoNav id="viajar" size={20} />
+          <input type="search" aria-label="Buscar ruta, empresa o sector" placeholder="Buscar ruta, empresa o sector"
+            value={buscar} onChange={evento => setBuscar(evento.target.value)} />
+        </label>
       </header>
-      {avisoUbic && <p className={css.aviso} role="status">{avisoUbic}</p>}
+      <BusetasCercanas onUbicacion={setPunto} />
 
       <section className={css.directorio} aria-labelledby="titulo-rutas">
         <div className={css.encabezado}>

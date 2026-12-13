@@ -1,6 +1,5 @@
-import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import { soloPagoABordo } from '../../seo/contenido.mjs';
-import { textoTarifa } from '../../lib/urbano';
+import { bolivares, modoTarifaDe } from '../../lib/urbano';
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -59,6 +58,13 @@ function EstadoBusqueda({ modalidad, titulo, detalle, acciones, error, sinPasaje
 
 function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
   const activas = ruta.busetasEnCamino;
+  const modo = modoTarifaDe(ruta);
+  const { tarifaCortaBs, tarifaLargaBs } = ruta;
+  const tarifas = modo === 'corto_largo'
+    ? (tarifaCortaBs != null && tarifaLargaBs != null
+      ? [{ etiqueta: 'Corto', monto: tarifaCortaBs }, { etiqueta: 'Largo', monto: tarifaLargaBs }]
+      : [])
+    : [{ etiqueta: modo === 'tramos' ? 'Desde' : '', monto: ruta.tarifaBs }];
   return (
     <li className={formulario.rutaUrbana}>
       <div className={formulario.identidadRuta}>
@@ -68,22 +74,29 @@ function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
           {ruta.linea && <p>{ruta.linea}</p>}
         </div>
       </div>
-      <div className={formulario.trayectoRuta}>
-        <PuntoSalida punto={ruta.puntoEmbarque ?? { tipo: 'parada', nombre: ruta.origen, lat: null, lng: null }} />
-        {ruta.destino && <span>Hasta {ruta.destino}</span>}
-        {ruta.paradas > 0 && <small>{ruta.paradas} {ruta.paradas === 1 ? 'parada' : 'paradas'}</small>}
-      </div>
+      <dl className={formulario.trayectoRuta}>
+        <dt>Desde</dt><dd>{ruta.puntoEmbarque?.nombre || ruta.origen || 'Por confirmar'}</dd>
+        {ruta.destino && <><dt>Hasta</dt><dd>{ruta.destino}</dd></>}
+      </dl>
       <div className={formulario.servicioRuta}>
         <span className={formulario.busetasActivas} data-activa={activas > 0}>
-          {activas > 0 ? `${activas} ${activas === 1 ? 'buseta' : 'busetas'} en servicio` : 'Sin busetas en servicio'}
+          {activas > 0 ? `${activas} ${activas === 1 ? 'buseta' : 'busetas'} en vivo` : 'Sin busetas en vivo'}
         </span>
-        <span className={formulario.tarifaRuta}>
-          <strong>{textoTarifa(ruta)}</strong>
-        </span>
+        {ruta.paradas > 0 && <small>{ruta.paradas} {ruta.paradas === 1 ? 'parada' : 'paradas'}</small>}
       </div>
-      <Link className={formulario.mapaRuta} to={`/mapa/${ruta.documentId}`} aria-label={`Ver recorrido de ${ruta.nombre}`}>
-        <IconoNav id="busetas" size={18}/> Ver recorrido
-      </Link>
+      <div className={formulario.pieRuta}>
+        <div className={formulario.tarifaRuta}>
+          {tarifas.length > 0 ? tarifas.map(({ etiqueta, monto }) => (
+            <div key={etiqueta}>
+              {etiqueta && <small>{etiqueta}</small>}
+              <strong>{bolivares(monto).replace(' ', '\u00a0')}</strong>
+            </div>
+          )) : <small>Tarifa por confirmar</small>}
+        </div>
+        <Link className={formulario.mapaRuta} to={`/mapa/${ruta.documentId}`} aria-label={`Ver recorrido de ${ruta.nombre}`}>
+          <IconoNav id="busetas" size={16}/> Ver recorrido
+        </Link>
+      </div>
     </li>
   );
 }
