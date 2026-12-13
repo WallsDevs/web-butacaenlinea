@@ -290,9 +290,10 @@ test('comprar desde la cuenta del pasajero', async (t) => {
       estado: 'emitido', estadoPago: 'verificado', pasajeroNombre: 'Ana', asientoId: '01', linea: salida.linea,
     }));
     const urbano = { documentId: 'urbano-tarjeta', tipoViaje: 'urbano', medio: 'nfc', ruta: 'Barrio Obrero',
-      fecha: reloj, unidad: '23', linea: 'Busetas de Prueba', montoBs: 200, origen: 'Centro', destino: 'Terminal' };
-    const extraurbano = { ...urbano, documentId: 'extraurbano-qr', tipoViaje: 'extraurbano', medio: 'qr', ruta: 'La Fría' };
-    const anterior = { ...urbano, documentId: 'urbano-anterior', ruta: 'Ruta anterior' };
+      fecha: reloj, unidad: '23', linea: 'Busetas de Prueba', montoBs: 200, origen: 'Centro', destino: 'Terminal',
+      lugarPago: { lat: 7.76, lng: -72.23, paradaCercana: 'Plaza Sucre' } };
+    const extraurbano = { ...urbano, documentId: 'extraurbano-qr', tipoViaje: 'extraurbano', medio: 'qr', ruta: 'La Fría', lugarPago: null };
+    const anterior = { ...urbano, documentId: 'urbano-anterior', ruta: 'Ruta anterior', lugarPago: null };
 
     await pagina.route(api + '/api/mis-pasajes?*', r => {
       const params = new URL(r.request().url()).searchParams;
@@ -313,6 +314,9 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     const electronicos = pagina.getByRole('table', { name: 'Próximos viajes' });
     await abordo.getByText('Tarjeta Butaca', { exact: true }).waitFor();
     await abordo.getByText('QR', { exact: true }).waitFor();
+    const lugarPago = abordo.getByRole('link', { name: 'Cerca de Plaza Sucre' });
+    assert.equal(await lugarPago.getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=7.76,-72.23');
+    assert.equal(await abordo.getByText(/Bs 200|Importe/).count(), 0);
     assert.equal(await electronicos.getByRole('link', { name: /Ver boleto/ }).count(), 3);
     assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
 
@@ -322,11 +326,13 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     assert.equal(await electronicos.count(), 0);
     await pagina.getByRole('button', { name: 'Ver más pasajes' }).click();
     await abordo.getByRole('rowheader', { name: /^Ruta anterior/ }).waitFor();
+    await abordo.getByText('Sin ubicación registrada', { exact: true }).waitFor();
     assert.equal(await abordo.getByRole('rowheader', { name: /^Barrio Obrero/ }).count(), 1);
 
     await filtros.getByRole('button', { name: 'Extraurbanos', exact: true }).click();
     await abordo.getByRole('rowheader', { name: /^La Fría/ }).waitFor();
     await electronicos.getByRole('link', { name: /Ver boleto Folio extraurbano/ }).waitFor();
+    assert.equal(await abordo.getByText('Lugar de pago', { exact: true }).count(), 0);
     assert.equal(await abordo.getByRole('rowheader', { name: /^Barrio Obrero/ }).count(), 0);
     for (const [nombre, tipo] of [['Nacionales', 'nacional'], ['Tours', 'tours']]) {
       await filtros.getByRole('button', { name: nombre, exact: true }).click();

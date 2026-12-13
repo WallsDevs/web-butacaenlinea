@@ -348,13 +348,13 @@ export interface PasajeAbordoMio {
   documentId: string;
   tipoViaje: 'urbano' | 'extraurbano';
   fecha: string | null;
-  montoBs: number;
   ruta: string | null;
   unidad: string | null;
   linea: string | null;
   medio: 'qr' | 'nfc';
   origen: string | null;
   destino: string | null;
+  lugarPago?: { lat: number; lng: number; paradaCercana: string | null } | null;
 }
 
 export interface PaginaMisPasajes {
