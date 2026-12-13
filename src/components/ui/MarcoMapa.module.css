@@ -24,6 +24,19 @@
   pointer-events: none;
 }
 .arriba > * { pointer-events: auto; }
+.marco > [hidden] { display: none; }
+.arriba .indicacionLugar {
+  margin: 0;
+  padding: .5rem .75rem;
+  border-radius: var(--r-12);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--navy);
+  font-size: .875rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-panel);
+  pointer-events: none;
+}
 
 /* A · Salida / B · Llegada: qué punta marca el próximo toque */
 .puntas {

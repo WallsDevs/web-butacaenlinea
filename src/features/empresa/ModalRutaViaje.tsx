@@ -1,8 +1,12 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { Ciudad } from '../../lib/api/endpoints';
 import type { LugarRuta, ParadaRuta, TipoViaje } from '../../lib/api/types';
 import { MapaTrayecto, type Punta, type TrazadoTrayecto } from './MapaTrayecto';
 import { SelectorLugar } from '../../components/ui/SelectorLugar';
+import { EditorLugar, type DatosEditorLugar } from '../../components/ui/EditorLugar';
+import {
+  centroDeLugar, conPuntoDeLugar, puntoDeLugar, ubicacionInicialLugar, type SeleccionLugarMapa, type UbicacionLugar,
+} from '../../components/ui/ubicacionLugar';
 import { SelectorCiudad } from '../../components/ui/SelectorCiudad';
 import { etiquetaPuntoEmbarque } from '../../lib/embarque';
 import { Field } from '../../components/ui/Field';
@@ -77,6 +81,23 @@ export function ModalRutaViaje({
   const [trazado, setTrazado] = useState<TrazadoTrayecto | null>(null);
   // Qué punta marca el próximo toque del mapa: la que se tocó en el formulario o la que falta
   const [marcando, setMarcando] = useState<Punta>(form.origen && !form.destino ? 'destino' : 'origen');
+  const [edicionLugar, setEdicionLugar] = useState<{ datos: DatosEditorLugar; ubicacion: UbicacionLugar } | null>(null);
+  const cuerpo = useRef<HTMLDivElement>(null);
+  const lado = useRef<HTMLDivElement>(null);
+  const desplazamiento = useRef({ cuerpo: 0, lado: 0 });
+  const editandoLugar = Boolean(edicionLugar);
+
+  function editarEnRuta(datos: DatosEditorLugar) {
+    desplazamiento.current = { cuerpo: cuerpo.current?.scrollTop ?? 0, lado: lado.current?.scrollTop ?? 0 };
+    setEdicionLugar({ datos, ubicacion: ubicacionInicialLugar(datos) });
+  }
+  function cambiarUbicacion(ubicacion: UbicacionLugar) {
+    setEdicionLugar(edicion => edicion && { ...edicion, ubicacion });
+  }
+  useLayoutEffect(() => {
+    if (cuerpo.current) cuerpo.current.scrollTop = editandoLugar ? 0 : desplazamiento.current.cuerpo;
+    if (!editandoLugar && lado.current) lado.current.scrollTop = desplazamiento.current.lado;
+  }, [editandoLugar]);
   useEffect(() => {
     if (!trazado?.sobreCalles) return;
     // En una ruta nueva se llena solo lo que está vacío; lo escrito no se toca
@@ -123,18 +144,28 @@ export function ModalRutaViaje({
   const usadas = new Set(tarifas.map((t) => t.claseServicio));
   const nombreTipo = { nacional: 'ruta nacional', extraurbano: 'ruta extraurbana', tours: 'tour' }[form.tipoViaje];
   const titulo = (form.documentId ? 'Editar ' : form.tipoViaje === 'tours' ? 'Nuevo ' : 'Nueva ') + nombreTipo;
+  const ciudadEmbarque = edicionLugar ? ciudadOficial(edicionLugar.ubicacion.ciudad) : null;
+  const seleccionLugar: SeleccionLugarMapa | undefined = edicionLugar ? {
+    centro: centroDeLugar(ciudades.find(c => c.nombre === ciudadEmbarque), ubicacionInicialLugar(edicionLugar.datos)),
+    punto: puntoDeLugar(edicionLugar.ubicacion),
+    cambiar: punto => setEdicionLugar(edicion => edicion && {
+      ...edicion, ubicacion: conPuntoDeLugar(edicion.ubicacion, punto),
+    }),
+  } : undefined;
 
   return (
     <div className={styles.panel} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={titulo}>
       <div className={styles.cabecera}>
         <h2 className={styles.titulo}>{titulo}</h2>
-        {selectorTipo}
-        <button type="button" className={styles.cerrar} disabled={guardando} onClick={onCancelar} aria-label="Cerrar">
-          ✕
-        </button>
+        {!editandoLugar && <>
+          {selectorTipo}
+          <button type="button" className={styles.cerrar} disabled={guardando} onClick={onCancelar} aria-label="Cerrar">
+            ✕
+          </button>
+        </>}
       </div>
 
-      <div className={styles.cuerpo}>
+      <div className={styles.cuerpo} ref={cuerpo}>
         <div className={styles.columnaMapa}>
           <MapaTrayecto
             ciudades={ciudades}
@@ -147,10 +178,11 @@ export function ModalRutaViaje({
             onMarcando={setMarcando}
             onElegir={(punta, e) => cambiar({ [punta]: e.ciudad, [`${punta}Lugar`]: e.lugar, [`${punta}LugarId`]: null })}
             onTrazado={setTrazado}
+            seleccionLugar={seleccionLugar}
           />
         </div>
 
-        <div className={styles.columnaLado}>
+        <div className={styles.columnaLado} ref={lado} hidden={editandoLugar}>
         {/* El trayecto de arriba abajo, A → B como en el mapa; el sentido va sobre la línea que las une */}
         <section className={styles.seccion}>
           <div className={styles.rotulo}>Trayecto</div>
@@ -177,6 +209,7 @@ export function ModalRutaViaje({
                       etiqueta={esOrigen ? etiquetaSalida : form.idaYVuelta ? `${etiquetaSalida} de la vuelta` : 'Lugar de llegada (opcional)'}
                       tipo={form.tipoViaje === 'nacional' ? 'terminal' : 'parada'} ciudad={esOrigen ? origen : destino}
                       lugarId={form[`${p}LugarId`]} nombreActual={form[`${p}Lugar`]?.nombre} inicial={form[`${p}Lugar`] ?? undefined}
+                      editarEnRuta={editarEnRuta}
                       onCambio={lugar => cambiar({
                         [`${p}LugarId`]: lugar?.id ?? null,
                         [`${p}Lugar`]: lugar ? { nombre: lugar.nombre, lat: lugar.lat, lng: lugar.lng } : null,
@@ -220,7 +253,7 @@ export function ModalRutaViaje({
         {extraurbana && <section className={styles.seccion} aria-label="Paradas intermedias">
           <div className={styles.rotulo}>Paradas intermedias</div>
           {form.paradas.map((p, i) => <div className={styles.parada} key={i}>
-            <SelectorLugar etiqueta={`Parada ${i + 1}`} tipo="parada" lugarId={p.lugarId ?? null} nombreActual={p.nombre}
+            <SelectorLugar etiqueta={`Parada ${i + 1}`} tipo="parada" lugarId={p.lugarId ?? null} nombreActual={p.nombre} editarEnRuta={editarEnRuta}
               onCambio={lugar => cambiar({ paradas: form.paradas.map((actual, j) => j === i ? {
                 ...actual, lugarId: lugar?.id ?? null, nombre: lugar?.nombre ?? '', ciudad: lugar?.ciudad ?? null,
               } : actual) })} />
@@ -339,9 +372,24 @@ export function ModalRutaViaje({
           </div>
         </section>}
         </div>
+        {edicionLugar && <div className={styles.columnaLado}>
+          <EditorLugar {...edicionLugar.datos} mapaDeRuta={{ ubicacion: edicionLugar.ubicacion, cambiar: cambiarUbicacion }}
+            cerrar={() => {
+              edicionLugar.datos.cerrar();
+              setEdicionLugar(null);
+            }}
+            guardado={lugar => {
+              edicionLugar.datos.guardado(lugar);
+              setEdicionLugar(null);
+            }}
+            usar={lugar => {
+              edicionLugar.datos.usar?.(lugar);
+              setEdicionLugar(null);
+            }}/>
+        </div>}
       </div>
 
-      <div className={styles.pie}>
+      {!editandoLugar && <div className={styles.pie}>
         <div className={styles.resumen}>
           {origen && destino ? (
             <>
@@ -364,7 +412,7 @@ export function ModalRutaViaje({
         <button type="button" className={ui.btnPrimary} disabled={!listo || guardando} onClick={onGuardar}>
           {guardando ? 'Guardando…' : form.documentId ? 'Guardar cambios' : 'Guardar ruta'}
         </button>
-      </div>
+      </div>}
     </div>
   );
 }

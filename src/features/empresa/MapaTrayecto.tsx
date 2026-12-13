@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { BuscadorSitios } from '../../components/ui/BuscadorSitios';
 import { MapaGoogle, type Coordenadas, type MarcaGoogle } from '../../components/ui/MapaGoogle';
+import { seleccionLugarEnMapa, type SeleccionLugarMapa } from '../../components/ui/ubicacionLugar';
 import { coordenadasGoogle } from '../../lib/google-maps';
 import { lugarEn, type Ciudad, type LugarMapa } from '../../lib/api/endpoints';
 import type { LugarRuta, TipoViaje } from '../../lib/api/types';
@@ -42,6 +43,7 @@ export function MapaTrayecto({
   onTrazado,
   marcando,
   onMarcando,
+  seleccionLugar,
 }: {
   ciudades: Ciudad[];
   tipoViaje: TipoViaje;
@@ -54,11 +56,19 @@ export function MapaTrayecto({
   /** Qué punta marca el próximo toque o búsqueda (la controla el formulario). */
   marcando: Punta;
   onMarcando: (p: Punta) => void;
+  seleccionLugar?: SeleccionLugarMapa;
 }) {
   const [geometria, setGeometria] = useState<{ puntos: Coordenadas[]; sobreCalles: boolean } | null>(null);
   const setMarcando = onMarcando;
   const [aviso, setAviso] = useState<string | null>(null);
   const [ubicando, setUbicando] = useState(false);
+  const consultaPunto = useRef(0);
+  const marcandoLugar = Boolean(seleccionLugar);
+  useEffect(() => {
+    if (!marcandoLugar) return;
+    consultaPunto.current += 1;
+    setUbicando(false);
+  }, [marcandoLugar]);
 
   const centroDe = (nombre: string | null): [number, number] | null => {
     const c = nombre ? ciudades.find((x) => x.nombre === nombre) : null;
@@ -88,13 +98,15 @@ export function MapaTrayecto({
   };
 
   const tocar = async (lat: number, lng: number, punta: Punta = marcando) => {
+    const consulta = ++consultaPunto.current;
     setUbicando(true);
     try {
-      elegir(await lugarEn(Number(lat.toFixed(6)), Number(lng.toFixed(6))), punta);
+      const lugar = await lugarEn(Number(lat.toFixed(6)), Number(lng.toFixed(6)));
+      if (consulta === consultaPunto.current) elegir(lugar, punta);
     } catch {
-      setAviso('No se pudo saber qué hay en ese punto. Revisa la conexión e intenta de nuevo.');
+      if (consulta === consultaPunto.current) setAviso('No se pudo saber qué hay en ese punto. Revisa la conexión e intenta de nuevo.');
     } finally {
-      setUbicando(false);
+      if (consulta === consultaPunto.current) setUbicando(false);
     }
   };
   const claveA = puntoA?.join(',');
@@ -140,16 +152,20 @@ export function MapaTrayecto({
     }),
     ...extremos,
   ];
+  const modoLugar = seleccionLugar ? seleccionLugarEnMapa(seleccionLugar) : null;
 
   return (
     <div className={styles.marco}>
-      <MapaGoogle className={styles.mapa} style={{ position: 'absolute', inset: 0 }} etiqueta="Mapa para programar el trayecto"
+      <MapaGoogle className={styles.mapa} style={{ position: 'absolute', inset: 0 }}
+        etiqueta={modoLugar ? 'Mapa para marcar el lugar de embarque' : 'Mapa para programar el trayecto'}
         centro={{ lat: 8.4, lng: -66 }} zoom={6}
-        encuadre={extremos} claveEncuadre={[claveA, claveB].join('/')}
-        marcas={marcas} lineas={[{ puntos: geometria?.puntos.map(coordenadasGoogle) ?? extremos, opacidad: geometria?.sobreCalles ? 0.85 : 0.45 }]}
-        onToque={p => { void tocar(p.lat, p.lng); }} />
+        encuadre={modoLugar ? [] : extremos} claveEncuadre={[claveA, claveB].join('/')}
+        enfocar={modoLugar?.enfocar}
+        marcas={modoLugar?.marcas ?? marcas}
+        lineas={modoLugar ? [] : [{ puntos: geometria?.puntos.map(coordenadasGoogle) ?? extremos, opacidad: geometria?.sobreCalles ? 0.85 : 0.45 }]}
+        onToque={modoLugar?.onToque ?? (p => { void tocar(p.lat, p.lng); })} />
 
-      <div className={styles.arriba}>
+      <div className={styles.arriba} hidden={marcandoLugar}>
         <BuscadorSitios
           modo="pais"
           ciudades={ciudades}
@@ -175,7 +191,10 @@ export function MapaTrayecto({
         </div>
       </div>
 
-      <div className={styles.abajo} aria-live="polite">
+      {marcandoLugar && <div className={styles.arriba}>
+        <p className={styles.indicacionLugar}>Toca el punto de embarque. Arrastra el pin para ajustarlo.</p>
+      </div>}
+      <div className={styles.abajo} hidden={marcandoLugar} aria-live="polite">
         {aviso ? (
           <span className={styles.avisoMapa}>{aviso}</span>
         ) : ubicando ? (
