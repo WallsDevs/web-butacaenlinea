@@ -1,10 +1,10 @@
 import { ApiError, esSinConexion } from '../../lib/api/client';
-import { fechaCorta, hora } from '../../lib/time';
+import { fechaCorta, hora, horaLimiteVenezuela } from '../../lib/time';
 
 type Detalles = {
   faltantes?: string[];
   afectados?: number;
-  conflicto?: { fechaHoraSalida?: string; destino?: string };
+  conflicto?: { fechaHoraSalida?: string | null; hasta?: string | null; turnoAbierto?: boolean; ruta?: string | null; destino?: string | null };
   ubicacion?: string;
   llegaAlli?: string;
   origenRuta?: string;
@@ -45,7 +45,17 @@ export function explicarSalida(codigo: string, d: Detalles = {}): string {
     case 'estado_invalido':
       return 'Ya partió, terminó o estaba cancelada.';
     case 'unidad_ocupada':
-      return `Ese bus ya tiene un viaje ${cuando(d.conflicto?.fechaHoraSalida)}${d.conflicto?.destino ? ` hacia ${d.conflicto.destino}` : ''} y estará ocupado a esa hora.`;
+    case 'conductor_ocupado': {
+      const conductor = codigo === 'conductor_ocupado';
+      const recurso = conductor ? 'El conductor' : 'La unidad';
+      const conflicto = d.conflicto;
+      const inicio = conflicto?.fechaHoraSalida ? ` del ${horaLimiteVenezuela(conflicto.fechaHoraSalida)}` : '';
+      const ruta = conflicto?.ruta ?? conflicto?.destino;
+      const salida = `la salida${ruta ? ` de ${ruta}` : ''}${inicio}`;
+      const motivo = conflicto?.turnoAbierto ? `sigue en turno por ${salida}` : `ya tiene asignada ${salida}`;
+      const hasta = conflicto?.hasta ? ` Horario ocupado hasta el ${horaLimiteVenezuela(conflicto.hasta)}.` : '';
+      return `${recurso} ${motivo}.${hasta} Cambia el horario o elige ${conductor ? 'otro conductor' : 'otra unidad'}.`;
+    }
     case 'unidad_en_otra_ciudad':
       return `A esa hora el bus estará en ${d.ubicacion}${d.llegaAlli ? ` (llega ${cuando(d.llegaAlli)})` : ''}, así que no puede salir desde ${d.origenRuta}.`;
     case 'descuadra_itinerario':
@@ -54,6 +64,10 @@ export function explicarSalida(codigo: string, d: Detalles = {}): string {
       return 'El conductor se asigna en la ficha de la unidad, en Flota.';
     case 'salida_con_turno_abierto':
       return 'Esta salida tiene un turno abierto. El conductor debe cerrarlo antes de cambiar la unidad.';
+    case 'unidad_con_turno_abierto':
+      return 'El conductor debe cerrar el turno de esta unidad antes del relevo.';
+    case 'chofer_invalido':
+      return 'Elige un conductor de tu línea.';
     case 'turno_ya_iniciado':
       return 'Cierra el turno activo para cambiar su horario.';
     case 'turno_nacional_cierre_manual':
@@ -62,8 +76,6 @@ export function explicarSalida(codigo: string, d: Detalles = {}): string {
       return 'Revisa la duración del turno. El mínimo es un minuto.';
     case 'salida_de_otra_unidad':
       return 'La unidad de esta salida cambió. Actualiza la agenda para ver la asignación vigente.';
-    case 'conductor_ocupado':
-      return `Ese conductor ya tiene un viaje ${cuando(d.conflicto?.fechaHoraSalida)}.`;
     case 'unidad_fuera_de_servicio':
       return 'Ese bus está fuera de servicio.';
     case 'unidad_sin_cupo':
@@ -84,7 +96,8 @@ export function mensajeDeError(e: unknown): string {
   if (esSinConexion(e) || !(e instanceof ApiError)) return 'Sin conexión con el servidor.';
   const d = (e.details ?? {}) as Detalles;
   if (e.code === 'serie_invalida' && d.motivo) {
-    return `La salida del ${cuando(d.fechaHoraSalida).replace(/^el /, '')} no se puede: ${explicarSalida(d.motivo, d.detalles)} No se programó ninguna; corrige esa y vuelve a intentar.`;
+    const fecha = d.fechaHoraSalida ? ` del ${horaLimiteVenezuela(d.fechaHoraSalida)}` : '';
+    return `Corrige la salida${fecha} para guardar la programación. ${explicarSalida(d.motivo, d.detalles)}`;
   }
   return explicarSalida(e.code, d);
 }

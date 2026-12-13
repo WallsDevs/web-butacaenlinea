@@ -277,6 +277,43 @@ test('la línea programa cada modalidad desde Despacho', async t => {
     });
   }
 
+  await t.test('un cruce de horarios muestra la salida ocupada y permite guardar sin asignar unidad', async t => {
+    const [bus] = buses;
+    const primera = {
+      documentId: 'turno-1633', ruta: { ...urbana, tipoViaje: 'urbano' },
+      unidad: bus, chofer: bus.choferAsignado, estado: 'programada',
+      fechaHoraSalida: '2027-02-01T20:33:00.000Z', venceTurnoEn: '2027-02-02T04:00:00.000Z',
+    };
+    const { pagina, series } = await abrirEmpresa(t, navegador, origen, 390, ['urbano', 'flota'], false, [primera]);
+    await pagina.route(api + '/api/empresa/salidas/serie', r => {
+      const datos = r.request().postDataJSON();
+      if (!datos.unidadId) return r.fallback();
+      return r.fulfill({ status: 400, json: { error: { message: 'serie_invalida', details: {
+        fechaHoraSalida: datos.salidas[0].fechaHoraSalida, motivo: 'unidad_ocupada', detalles: { conflicto: {
+          fechaHoraSalida: primera.fechaHoraSalida, hasta: primera.venceTurnoEn, ruta: urbana.nombre,
+        } },
+      } } } });
+    });
+    const dialogo = pagina.getByRole('dialog', { name: 'Programar salidas' });
+    const unidad = dialogo.getByLabel('Unidad de la salida');
+    await unidad.selectOption(bus.documentId);
+    await dialogo.getByLabel('Salida: hora 1').fill('16:36');
+    const programar = dialogo.getByRole('button', { name: 'Programar 1 salida', exact: true });
+    await programar.click();
+    const error = dialogo.getByRole('alert').filter({ hasText: 'Horario ocupado hasta' });
+    await error.waitFor();
+    assert.match(await error.innerText(), /(?:16|4):33/);
+    assert.match(await error.innerText(), /(?:16|4):36/);
+    await unidad.selectOption('');
+    await error.waitFor({ state: 'hidden' });
+    await programar.click();
+    await dialogo.waitFor({ state: 'hidden' });
+    const agenda = pagina.getByRole('region', { name: 'Agenda de salidas' });
+    await agenda.getByText('Sin bus', { exact: true }).last().waitFor();
+    assert.equal(series.length, 1);
+    assert.equal(series[0].unidadId, undefined);
+  });
+
   await t.test('reasignar una salida a una buseta sin conductor avisa y abre su asignación en Despacho', async t => {
     const [anterior, nueva] = buses;
     const salida = {

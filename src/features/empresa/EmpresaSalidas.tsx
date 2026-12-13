@@ -305,7 +305,7 @@ export default function EmpresaSalidas({ abrirProgramar }: { abrirProgramar: num
                       <div className={styles.horaCol}>
                         <span className={styles.horaSale}>{hora(s.fechaHoraSalida)}</span>
                         {llegada && <span className={styles.horaLlega}>llega {hora(llegada)}</span>}
-                        {s.duracionTurnoMin && s.venceTurnoEn && <span className={styles.horaLlega}>
+                        {s.venceTurnoEn && (s.estado === 'en_ruta' || (activa && (s.ruta?.tipoViaje === 'urbano' || s.duracionTurnoMin))) && <span className={styles.horaLlega}>
                           Turno hasta {horaLimiteVenezuela(s.venceTurnoEn)}
                         </span>}
                       </div>
