@@ -14,6 +14,9 @@ import {
   AREAS_PASAJERO,
   LATERAL_EMPRESA,
   MENU_ADMIN,
+  MENU_CENTRAL,
+  MENU_CONDUCTOR_WEB,
+  MENU_PROPIETARIO,
   MENU_EMPRESA,
   MENU_FISCAL,
   SECCIONES_COLECTOR,
@@ -33,6 +36,7 @@ export const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
 const HOGAR_POR_ROL: Record<string, string> = {
   superadmin: '/admin',
   empresa: '/empresa', fiscal: '/despacho',
+  central: '/central', propietario: '/propietario',
   cajero: '/pos',
   chofer: '/app-conductor',
   colector: '/colector',
@@ -89,7 +93,13 @@ export function AppChrome() {
   const nav: { menu: EntradaNav[]; tagline: string; home: string } | null =
     rol === 'superadmin' && (enPerfil || path.startsWith('/admin'))
       ? { menu: MENU_ADMIN, tagline: 'Plataforma', home: '/admin' }
-      : rol === 'empresa' && enAreaEmpresa
+      : rol === 'central' && (enPerfil || path.startsWith('/central'))
+        ? { menu: MENU_CENTRAL, tagline: usuario?.central?.nombre ?? 'Central de transporte', home: '/central' }
+        : rol === 'propietario' && (enPerfil || path === '/propietario' || path === '/dispersion')
+          ? { menu: MENU_PROPIETARIO, tagline: 'Propietario', home: '/propietario' }
+          : rol === 'chofer' && (enPerfil || path === '/dispersion')
+            ? { menu: MENU_CONDUCTOR_WEB, tagline: 'Conductor', home: '/app-conductor' }
+            : rol === 'empresa' && enAreaEmpresa
         ? { menu: menuVisible(MENU_EMPRESA, modulos), tagline: usuario?.linea?.nombre ?? 'Mi empresa', home: '/empresa' }
         : rol === 'fiscal' && (enPerfil || path === '/despacho')
           ? { menu: MENU_FISCAL, tagline: usuario?.linea?.nombre ?? 'Mi línea', home: '/despacho' }

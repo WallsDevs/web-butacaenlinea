@@ -63,6 +63,7 @@ export function RequireAuth({ roles, children }: { roles: string[]; children: Re
     const hogar: Record<string, string> = {
       superadmin: '/admin',
       empresa: '/empresa', fiscal: '/despacho',
+      central: '/central', propietario: '/propietario',
       cajero: '/pos',
       chofer: '/chofer',
       colector: '/colector',

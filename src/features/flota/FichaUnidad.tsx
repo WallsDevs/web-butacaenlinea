@@ -17,6 +17,7 @@ import { useAuth } from '../../stores/auth';
 import { TurnosUnidad } from './TurnosUnidad';
 import { QrPagoUnidad } from './QrPagoUnidad';
 import { ServicioUrbanoCard } from '../urbano/ServicioUrbanoCard';
+import { RepartoUnidad } from '../organizacion/RepartoUnidad';
 import { useModulos } from '../../lib/useModulos';
 import { EtiquetasEquipajeCard } from './EtiquetasEquipajeCard';
 import { StatusChip } from '../../components/ui/StatusChip';
@@ -47,7 +48,7 @@ export default function FichaUnidad() {
   const queryClient = useQueryClient();
   const usuario = useAuth((s) => s.usuario);
   // Cada bloque pide su módulo: sin él el backend respondería modulo_no_contratado
-  const { tiene } = useModulos();
+  const { tiene, contrato } = useModulos();
   const conMant = tiene('mantenimiento');
   const enMantenimiento = conMant && params.get('tab') === 'mantenimiento';
   const conFlota = tiene('flota');
@@ -241,14 +242,16 @@ export default function FichaUnidad() {
       {esEmpresa && (conMant || conBol || conUrb) && <TurnosUnidad key={'turnos-' + unidad.documentId} unidadId={unidad.documentId}/>}
 
       {/* Servicio urbano: ruta, reparto y QR de la buseta */}
-      {esEmpresa && (conUrb || conBol) && (
+      {esEmpresa && (conUrb || (conBol && !contrato?.politicaReparto)) && (
         <ServicioUrbanoCard
           key={unidad.documentId + String(conUrb)}
           conRutasUrbanas={conUrb}
+          repartoPorContrato={Boolean(contrato?.politicaReparto)}
           conductor={unidad.choferAsignado?.nombre}
           unidadId={unidad.documentId}
         />
       )}
+      {esEmpresa && conFlota && <RepartoUnidad key={`propietario-${unidad.documentId}`} id={unidad.documentId} asignacion />}
 
       {/* Talonario de etiquetas de equipaje (rutas largas) */}
       {usuario?.role?.type === 'empresa' && conEq && (

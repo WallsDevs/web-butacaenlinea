@@ -19,7 +19,9 @@ import ui from '../../components/ui/ui.module.css';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import styles from '../flota/flota.module.css';
 
-const NOMBRE_ROL: Record<string, string> = { cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', fiscal: 'Fiscal de línea', empresa: 'Administrador' };
+const ROLES = ['cajero', 'chofer', 'colector', 'fiscal', 'empresa', 'propietario'] as const;
+type RolPersonal = typeof ROLES[number];
+const NOMBRE_ROL: Record<string, string> = { cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', fiscal: 'Fiscal de línea', empresa: 'Administrador', propietario: 'Propietario' };
 
 /** Personal de la empresa: cajeros, conductores y administradores. */
 export default function EmpresaPersonal() {
@@ -33,7 +35,7 @@ export default function EmpresaPersonal() {
     nombreCorto: '',
     username: '',
     password: '',
-    rol: 'cajero' as 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa',
+    rol: 'cajero' as RolPersonal,
     taquillaId: '',
     cedula: '',
   });
@@ -47,7 +49,7 @@ export default function EmpresaPersonal() {
       nombreCorto: u.nombreCorto ?? '',
       username: u.username,
       password: '',
-      rol: (u.rol as 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa') ?? 'cajero',
+      rol: (u.rol as RolPersonal) ?? 'cajero',
       taquillaId: u.taquillaId ?? '',
       cedula: u.cedula ?? '',
     });
@@ -198,10 +200,10 @@ export default function EmpresaPersonal() {
                     <td><div className={css.accionesFila}>
                       {u.rol === 'chofer' && <button className={ui.btnGhost} onClick={() => setHistorialDe(u)}>Historial</button>}
                       <button className={ui.btnGhost} onClick={() => abrirEdicion(u)}>Editar</button>
-                      <button className={u.bloqueado ? css.reactivar : css.bloquear} disabled={bloquear.isPending}
+                      {u.rol !== 'propietario' && <button className={u.bloqueado ? css.reactivar : css.bloquear} disabled={bloquear.isPending}
                         onClick={() => bloquear.mutate({ id: u.id, bloqueado: !u.bloqueado })}>
                         {u.bloqueado ? 'Reactivar' : 'Bloquear'}
-                      </button>
+                      </button>}
                     </div></td>
                   </tr>
                 ))}
@@ -216,24 +218,24 @@ export default function EmpresaPersonal() {
               {editando ? `Editar a ${editando.nombreCorto ?? editando.username}` : 'Agregar persona'}
             </h2>
             <p style={{ fontSize: 13, color: 'var(--text-soft)', marginBottom: 16 }}>
-              {editando
+              {editando?.rol === 'propietario' ? 'Puedes actualizar el nombre del propietario.' : editando
                 ? 'Puedes actualizar el nombre, el rol o la taquilla. Completa la clave solo si quieres reemplazarla.'
                 : usaPin
                   ? 'El personal a bordo ingresa a la app con su usuario y una clave de 6 dígitos.'
                   : 'El cajero vende en taquilla. El administrador tiene acceso a todo el panel de la línea.'}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div className={css.opciones} role="group" aria-label="Rol del usuario">
-                {(['cajero', 'chofer', 'colector', 'fiscal', 'empresa'] as const).map((r) => (
+              {editando?.rol !== 'propietario' && <div className={css.opciones} role="group" aria-label="Rol del usuario">
+                {ROLES.filter(r => !editando || r !== 'propietario').map((r) => (
                   <button key={r} aria-pressed={form.rol === r} className={`${ui.pill} ${form.rol === r ? ui.pillActive : ''}`} onClick={() => cambiarRol(r)}>
                     {NOMBRE_ROL[r]}
                   </button>
                 ))}
-              </div>
+              </div>}
               <Field label="Nombre (ej. M. Contreras)" value={form.nombreCorto} onChange={(e) => setForm({ ...form, nombreCorto: e.target.value })} />
               <div className={css.camposDialogo}>
                 <Field label="Usuario" value={form.username} disabled={Boolean(editando)} onChange={(e) => setForm({ ...form, username: e.target.value })} />
-                <Field
+                {editando?.rol !== 'propietario' && <Field
                   label={
                     usaPin
                       ? editando
@@ -256,7 +258,7 @@ export default function EmpresaPersonal() {
                         : e.target.value,
                     })
                   }
-                />
+                />}
               </div>
               {form.rol === 'cajero' && (
                 <div className={ui.field}>

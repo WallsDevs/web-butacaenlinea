@@ -12,6 +12,7 @@ import css from './FinanzasLinea.module.css';
 import { EstadoFinanzas } from './EstadoFinanzas';
 import { Field } from '../../components/ui/Field';
 import { CHIP_ESTADO, nombreDePeriodo } from '../../lib/facturas';
+import { useAuth } from '../../stores/auth';
 
 const usd = (n: number) => `$ ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { maximumFractionDigits: 2 })}`;
@@ -40,6 +41,7 @@ function MiContratoCard() {
           <StatusChip tono="ok" size="sm">Indefinido</StatusChip>
         )}
       </div>
+      {contrato.central && <p style={{ marginTop: 8 }}>Contrato y facturación a cargo de {contrato.central.nombre}.</p>}
       {/* Módulos como chips, y las condiciones de cobro como datos sueltos: antes era una sola línea corrida */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
         {contrato.modulos.map((m) => (
@@ -85,17 +87,18 @@ function MiContratoCard() {
  * Una factura vencida suspende el módulo hasta que el pago se verifique — los
  * datos siguen ahí, solo se cierra el acceso.
  */
-export default function EmpresaFacturas() {
+export default function EmpresaFacturas({ titular = 'empresa' }: { titular?: 'empresa' | 'central' }) {
   const queryClient = useQueryClient();
+  const usuarioId = useAuth(s => s.usuario?.id);
   const [formulario, setFormulario] = useState<Record<string, { referencia: string; banco: string }>>({});
   const [abierta, setAbierta] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: facturas, isLoading, isError, refetch } = useQuery({ queryKey: ['mis-facturas'], queryFn: getMisFacturas });
+  const { data: facturas, isLoading, isError, refetch } = useQuery({ queryKey: ['mis-facturas', titular, usuarioId], queryFn: () => getMisFacturas(titular) });
 
   const reportar = useMutation({
     mutationFn: ({ id }: { id: string }) =>
-      reportarPagoFactura(id, formulario[id]?.referencia ?? '', formulario[id]?.banco || undefined),
+      reportarPagoFactura(id, formulario[id]?.referencia ?? '', formulario[id]?.banco || undefined, titular),
     onSuccess: () => {
       setAbierta(null);
       setError(null);
@@ -141,7 +144,7 @@ export default function EmpresaFacturas() {
           {isError ? <EstadoFinanzas icono="facturas" mensaje="No se pudieron cargar las facturas." reintentar={() => void refetch()} /> :
             isLoading ? <EstadoFinanzas icono="facturas" mensaje="Consultando facturas…" /> :
             !facturas?.length ? <EstadoFinanzas icono="facturas" mensaje="Aún no hay facturas" detalle="Se emiten el primer día de cada mes por las unidades activas de Mantenimiento." /> :
-            <table className={`${css.tabla} ${css.fichas}`} aria-label="Facturas de la línea">
+            <table className={`${css.tabla} ${css.fichas}`} aria-label={titular === 'central' ? 'Facturas de la central' : 'Facturas de la línea'}>
               <thead>
                 <tr>
                   <th>Mes</th>
@@ -193,6 +196,10 @@ export default function EmpresaFacturas() {
                           )}
                         </td>
                         <td>
+                          {titular === 'central' && Boolean(f.detalle?.length) && <details>
+                            <summary>Unidades facturadas</summary>
+                            <ul>{f.detalle?.map(u => <li key={u.documentId}>{u.linea} · {u.numero}</li>)}</ul>
+                          </details>}
                           {puedePagar && <button type="button" className={css.enlace} aria-expanded={abierta === f.documentId}
                             disabled={reportar.isPending}
                             onClick={() => { setAbierta(abierta === f.documentId ? null : f.documentId); setError(null); }}>Reportar pago</button>}
@@ -219,7 +226,7 @@ export default function EmpresaFacturas() {
               </tbody>
             </table>}
         </section>
-        <MiContratoCard />
+        {titular === 'empresa' && <MiContratoCard />}
       </div>
     </div>
   );
