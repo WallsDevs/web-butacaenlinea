@@ -1,8 +1,8 @@
 import { useId, useState } from 'react';
-import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { IconoNav } from '../../app/iconos';
 import { getBusetasCercanas, type BusetaCercana } from '../../lib/api/endpoints';
+import { useAuth } from '../../stores/auth';
 import css from './BusetasCercanas.module.css';
 
 type Punto = { lat: number; lng: number };
@@ -13,42 +13,38 @@ function distancia(buseta: BusetaCercana) {
   return metros < 1000 ? `Hasta ${metros} m` : `Hasta ${metros / 1000} km`;
 }
 
-function ListaBusetas({ busetas, mostrarRuta }: { busetas: BusetaCercana[]; mostrarRuta: boolean }) {
+function ListaBusetas({ busetas }: { busetas: BusetaCercana[] }) {
   return <ul className={css.lista} role="list" aria-label="Distancias aproximadas">
     {busetas.map((buseta, indice) => (
       <li key={`${buseta.rutaId}-${buseta.numero}-${indice}`}>
-        <div>
-          <strong>Unidad {buseta.numero}</strong>
-          {mostrarRuta && <Link to={`/mapa/${buseta.rutaId}`}>{buseta.ruta}</Link>}
-          {mostrarRuta && buseta.parada && <span className={css.parada}>Hacia {buseta.parada}</span>}
-        </div>
+        <strong>Unidad {buseta.numero}</strong>
         <span>{distancia(buseta)}</span>
       </li>
     ))}
   </ul>;
 }
 
-export function BusetasCercanas({ rutaId, paradas, onUbicacion }: {
-  rutaId?: string;
-  paradas?: { orden: number; nombre: string }[];
-  onUbicacion?: (punto: Punto | null) => void;
+export function BusetasCercanas({ rutaId, paradas }: {
+  rutaId: string;
+  paradas: { orden: number; nombre: string }[];
 }) {
+  const pasajeroId = useAuth(s => s.usuario?.id);
   const selectorParadaId = useId();
   const [punto, setPunto] = useState<Punto | null>(null);
   const [paradaOrden, setParadaOrden] = useState<number>();
   const [ubicando, setUbicando] = useState(false);
   const [aviso, setAviso] = useState('');
   const { data: busetas, isLoading, isError } = useQuery({
-    queryKey: ['busetas-cercanas', rutaId, paradaOrden, punto?.lat, punto?.lng],
+    queryKey: ['busetas-cercanas', pasajeroId, rutaId, paradaOrden, punto?.lat, punto?.lng],
     queryFn: ({ signal }) => getBusetasCercanas(punto!, rutaId, paradaOrden, signal),
-    enabled: punto !== null,
+    enabled: punto !== null && pasajeroId !== undefined,
     refetchInterval: 15_000,
     gcTime: 0,
     retry: false,
   });
   const cercanas = busetas?.filter(b => !b.parada && b.distanciaMaximaMetros <= 500) ?? [];
   const enCamino = busetas?.filter(b => Boolean(b.parada)) ?? [];
-  const opcionesParada = paradas?.filter(p => Number.isSafeInteger(p.orden) && p.orden > 0) ?? [];
+  const opcionesParada = paradas.filter(p => Number.isSafeInteger(p.orden) && p.orden > 0);
 
   function ubicar() {
     if (!navigator.geolocation) {
@@ -58,12 +54,10 @@ export function BusetasCercanas({ rutaId, paradas, onUbicacion }: {
     setAviso('');
     setUbicando(true);
     setPunto(null);
-    onUbicacion?.(null);
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const ubicacion = { lat: coords.latitude, lng: coords.longitude };
         setPunto(ubicacion);
-        onUbicacion?.(ubicacion);
         setUbicando(false);
       },
       () => {
@@ -98,11 +92,11 @@ export function BusetasCercanas({ rutaId, paradas, onUbicacion }: {
       {!isError && busetas && !cercanas.length && !enCamino.length && <p role="status">No hay busetas cerca en este momento.</p>}
       {!isError && !!cercanas.length && <div className={css.grupo}>
         <h3>A 500 m o menos</h3>
-        <ListaBusetas busetas={cercanas} mostrarRuta={!rutaId} />
+        <ListaBusetas busetas={cercanas} />
       </div>}
       {!isError && !!enCamino.length && <div className={css.grupo}>
-        <h3>{rutaId ? `En camino a ${enCamino[0].parada}` : 'En camino a paradas cercanas'}</h3>
-        <ListaBusetas busetas={enCamino} mostrarRuta={!rutaId} />
+        <h3>En camino a {enCamino[0].parada}</h3>
+        <ListaBusetas busetas={enCamino} />
       </div>}
     </section>
   );

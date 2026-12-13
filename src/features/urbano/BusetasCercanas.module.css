@@ -45,6 +45,4 @@
   border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
-.lista a { display: block; color: var(--blue-700); font-size: 14px; }
 .lista span { color: var(--text-muted); font-size: 14px; }
-.parada { display: block; }

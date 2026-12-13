@@ -106,13 +106,11 @@ export const SECCIONES_CUENTA: SeccionModulo[] = [
   { id: 'pagar', label: 'Pagar pasaje', ruta: '/pagar', destacada: true },
   { id: 'wallet', label: 'Mi saldo', ruta: '/cuenta/saldo' },
   // En el teléfono estos accesos están en Perfil.
-  { id: 'busetas', label: 'Busetas', ruta: '/busetas', soloEscritorio: true },
-  { id: 'metodos', label: 'Métodos de pago', ruta: '/cuenta/metodos', soloEscritorio: true },
   // Tutoriales y preguntas frecuentes (en el teléfono, desde Perfil)
   { id: 'ayuda', label: 'Ayuda', ruta: '/ayuda', soloEscritorio: true },
 ];
 /** Páginas públicas que, con sesión de pasajero, siguen siendo «su área» (la barra del pasajero se queda). */
-export const AREAS_PASAJERO = ['/cuenta', '/busetas', '/mapa', '/pagar', '/caja', '/equipaje', '/ayuda', '/salidas', '/checkout', '/boleto'];
+export const AREAS_PASAJERO = ['/cuenta', '/mapa', '/pagar', '/caja', '/equipaje', '/ayuda', '/salidas', '/checkout', '/boleto'];
 
 /** Las secciones que aplican a una línea según sus módulos (`null` = todas). */
 export function seccionesVisibles(secciones: SeccionModulo[], modulos: ClaveModulo[] | null): SeccionModulo[] {

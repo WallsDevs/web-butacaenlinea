@@ -82,7 +82,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   }, []);
 
   const { data: info, isLoading, isError, error: errorInfo, refetch: reintentarInfo } = useQuery({
-    queryKey: ['unidad-urbana', unidadId],
+    queryKey: ['unidad-urbana', unidadId, usuario?.id],
     queryFn: () => getUnidadUrbana(unidadId!),
     enabled: Boolean(unidadId) && consultaImporte,
     retry: false,

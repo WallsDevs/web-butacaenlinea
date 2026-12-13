@@ -118,6 +118,18 @@ test('portada y aviso de instalación en pantallas de distintos tamaños', async
     const estado = tarjeta.getByText('Sin busetas en vivo', { exact: true });
     const monto = tarjeta.getByText('Bs 200,00', { exact: true });
     const mapa = tarjeta.getByRole('link', { name: 'Ver recorrido de Barrio Obrero' });
+    await monto.waitFor();
+    assert.equal(await estado.count(), 0);
+    assert.equal(await mapa.count(), 0);
+    assert.equal(await pagina.getByText('1 buseta en vivo', { exact: true }).count(), 0);
+
+    const jwt = 'e30.' + Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url') + '.firma';
+    await pagina.evaluate(token => {
+      const usuario = { id: 1, username: 'pasajero', role: { type: 'cliente' } };
+      localStorage.setItem('bel-auth', JSON.stringify({ state: { jwt: token, usuario }, version: 0 }));
+    }, jwt);
+    await pagina.reload();
+    await pagina.getByRole('button', { name: 'Urbano', exact: true }).click();
     await estado.waitFor();
     assert.equal(await mapa.getAttribute('href'), '/mapa/barrio-obrero');
     for (const width of [393, 320]) {

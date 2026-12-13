@@ -1,5 +1,5 @@
 .contenido { display: grid; gap: 15px; min-width: 0; }
-.panel, .editor {
+.panel {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-16);
@@ -33,8 +33,15 @@
   color: var(--blue-700); font-weight: 600; font-size: 14px; text-decoration: none;
 }
 .enlaces :is(a, button):hover, .verMas:hover, .operaciones button:hover { text-decoration: underline; }
-.titulo, .editor h2, .dialogo h2 { font-size: 20px; color: var(--navy); line-height: 1.2; letter-spacing: -.025em; }
+.titulo, .editor h3, .dialogo h2 { font-size: 20px; color: var(--navy); line-height: 1.2; letter-spacing: -.025em; }
 .titulo { padding: 18px 20px; }
+.panelMetodos { scroll-margin-top: 80px; }
+.panelMetodos > .estado, .panelMetodos > .error { padding: 12px 20px; }
+.cabeceraMetodos { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 12px 20px; }
+.cabeceraMetodos .titulo { padding: 0; }
+.cabeceraMetodos button { min-height: 44px; padding: 8px 14px; font-size: 14px; }
+.cabeceraMetodos button:disabled { opacity: .55; cursor: not-allowed; }
+.cabeceraMetodos + p.estado { border-top: 1px solid var(--border); }
 .tabla { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; font-size: 14px; }
 .tabla th, .tabla td { padding: 12px 18px; overflow-wrap: anywhere; }
 .tabla thead { background: var(--surface-alt); color: var(--text-muted); }
@@ -54,7 +61,7 @@
 .operaciones button { min-height: 42px; }
 .operaciones button + button { margin-inline-start: 16px; }
 .eliminar { color: var(--bad-text); font-size: 14px; font-weight: 600; }
-.editor { padding: 20px; }
+.editor { padding: 16px 20px; border-block: 1px solid var(--border); background: var(--surface-alt); }
 .camposMetodo { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 16px; margin-top: 16px; }
 .predeterminado { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; font-size: 14px; }
 .error { color: var(--bad-text); font-size: 14px; }

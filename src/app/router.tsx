@@ -31,6 +31,7 @@ import { GuiaActiva } from '../features/guia/GuiaActiva';
 import { PantallaCarga } from '../components/ui/PantallaCarga';
 import { ErrorPantalla } from '../features/public/NoEncontrada';
 import { RequireAuth } from './RequireAuth';
+import { useAuth } from '../stores/auth';
 
 const MarketplaceHome = lazy(() => import('../features/public/MarketplaceHome'));
 const Salidas = lazy(() => import('../features/public/Salidas'));
@@ -50,7 +51,6 @@ const PasajesLinea = lazy(() => import('../features/public/PasajesLinea'));
 const PreciosHoy = lazy(() => import('../features/public/PreciosHoy'));
 const PasajesTemporada = lazy(() => import('../features/public/PasajesTemporada'));
 const PaginaTerminal = lazy(() => import('../features/public/PaginaTerminal'));
-const MetodosPago = lazy(() => import('../features/cuenta/MetodosPago'));
 const MiWallet = lazy(() => import('../features/cuenta/MiWallet'));
 const Pos = lazy(() => import('../features/pos/Pos'));
 const CierreTurno = lazy(() => import('../features/pos/CierreTurno'));
@@ -91,7 +91,6 @@ const FichaUnidad = lazy(() => import('../features/flota/FichaUnidad'));
 const PagoUrbano = lazy(() => import('../features/urbano/PagoUrbano'));
 const EscanerPago = lazy(() => import('../features/urbano/EscanerPago'));
 const MapaRuta = lazy(() => import('../features/urbano/MapaRuta'));
-const Busetas = lazy(() => import('../features/urbano/Busetas'));
 const PagoTaquilla = lazy(() => import('../features/caja/PagoTaquilla'));
 const PagoEquipaje = lazy(() => import('../features/equipaje/PagoEquipaje'));
 const Colector = lazy(() => import('../features/urbano/Colector'));
@@ -109,9 +108,14 @@ function AppLayout() {
   );
 }
 
-function EnlaceAnteriorDeSaldo({ a }: { a: string }) {
+function EnlaceAnteriorDeSaldo({ a, ancla }: { a: string; ancla?: string }) {
   const { search, hash, state } = useLocation();
-  return <Navigate to={{ pathname: a, search, hash }} state={state} replace />;
+  return <Navigate to={{ pathname: a, search, hash: ancla ?? hash }} state={state} replace />;
+}
+
+function EnlaceAnteriorDeBusetas() {
+  const esPasajero = useAuth(s => Boolean(s.jwt) && s.usuario?.role?.type === 'cliente');
+  return <Navigate to={esPasajero ? '/cuenta?tipo=urbano' : '/#buscar-pasajes'} replace />;
 }
 
 function EnlaceAnteriorDeSalidas() {
@@ -152,9 +156,8 @@ export const router = createBrowserRouter([
       { path: '/registro', element: <Acceso modo="registro" /> },
       // Escáner del pasajero
       { path: '/pagar', element: <EscanerPago /> },
-      { path: '/mapa/:rutaId', element: <MapaRuta /> },
-      // El que ESPERA en la parada: llega sin escanear ningún QR
-      { path: '/busetas', element: <Busetas /> },
+      { path: '/mapa/:rutaId', element: <RequireAuth roles={['cliente']}><MapaRuta /></RequireAuth> },
+      { path: '/busetas', element: <EnlaceAnteriorDeBusetas /> },
       { path: '/ayuda', element: <Ayuda /> },
       // Enlace de la biografía de Instagram: se cuenta la visita (lib/origen.ts) y se va al inicio
       { path: '/ig', element: <Navigate to="/" replace /> },
@@ -222,7 +225,7 @@ export const router = createBrowserRouter([
         path: '/cuenta/metodos',
         element: (
           <RequireAuth roles={['cliente']}>
-            <MetodosPago />
+            <EnlaceAnteriorDeSaldo a="/cuenta/saldo" ancla="#metodos-de-pago" />
           </RequireAuth>
         ),
       },

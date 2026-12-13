@@ -1068,7 +1068,7 @@ export interface UnidadUrbana {
   turnoId?: string | null;
 }
 export const getUnidadUrbana = (documentId: string) =>
-  api<UnidadUrbana>(`/api/urbano/unidad/${documentId}`, { auth: false });
+  api<UnidadUrbana>(`/api/urbano/unidad/${documentId}`);
 export interface ParadaTramo {
   orden: number;
   nombre: string;
@@ -1143,26 +1143,14 @@ export interface RutaUrbanaPublica extends TarifaUrbana {
   destino: string | null;
   paradas: number;
   busetasEnCamino: number;
-  kmALaParadaMasCercana: number | null;
 }
-/** Público: no hace falta escanear ningún QR ni tener sesión. */
-export const getRutasUrbanasPublicas = (opts?: { buscar?: string; lat?: number; lng?: number }) => {
-  const q = new URLSearchParams();
-  if (opts?.buscar) q.set('buscar', opts.buscar);
-  if (opts?.lat != null && opts?.lng != null) {
-    q.set('lat', String(opts.lat));
-    q.set('lng', String(opts.lng));
-  }
-  const cola = q.toString();
-  return api<RutaUrbanaPublica[]>(`/api/urbano/rutas${cola ? `?${cola}` : ''}`, { auth: false });
-};
 
-export async function getCatalogoRutasUrbanas(signal?: AbortSignal) {
+export async function getCatalogoRutasUrbanas(conSesion: boolean, signal?: AbortSignal) {
   const rutas: RutaUrbanaPublica[] = [];
   const q = new URLSearchParams({ vista: 'catalogo' });
   type PaginaUrbana = { rutas: RutaUrbanaPublica[]; siguienteCursor: number | null };
   while (true) {
-    const pagina = await api<PaginaUrbana | RutaUrbanaPublica[]>(`/api/urbano/rutas?${q}`, { auth: false, signal });
+    const pagina = await api<PaginaUrbana | RutaUrbanaPublica[]>(`/api/urbano/rutas?${q}`, { auth: conSesion, signal });
     if (Array.isArray(pagina)) return pagina;
     rutas.push(...pagina.rutas);
     if (pagina.siguienteCursor === null) break;
@@ -1171,8 +1159,8 @@ export async function getCatalogoRutasUrbanas(signal?: AbortSignal) {
   return rutas.sort((a, b) => b.busetasEnCamino - a.busetasEnCamino || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-export const getMapaRutaUrbana = (rutaId: string) =>
-  api<MapaRutaUrbana>(`/api/urbano/rutas/${rutaId}/mapa`, { auth: false });
+export const getMapaRutaUrbana = (rutaId: string, signal?: AbortSignal) =>
+  api<MapaRutaUrbana>(`/api/urbano/rutas/${rutaId}/mapa`, { signal });
 
 export interface BusetaCercana {
   numero: string;
@@ -1182,9 +1170,9 @@ export interface BusetaCercana {
   parada?: string;
 }
 
-export const getBusetasCercanas = (punto: { lat: number; lng: number }, rutaId?: string, paradaOrden?: number, signal?: AbortSignal) =>
+export const getBusetasCercanas = (punto: { lat: number; lng: number }, rutaId: string, paradaOrden?: number, signal?: AbortSignal) =>
   api<BusetaCercana[]>('/api/urbano/busetas-cercanas', {
-    method: 'POST', auth: false, body: { ...punto, rutaId, paradaOrden }, signal,
+    method: 'POST', body: { ...punto, rutaId, paradaOrden }, signal,
   });
 
 // Rutas urbanas (empresa)

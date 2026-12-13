@@ -18,6 +18,7 @@ const ruta = {
   ],
   unidades: [{ documentId: 'unidad', numero: '12', lat: 8.62, lng: -71.15, hora: new Date().toISOString() }],
 };
+const jwt = 'e30.' + Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url') + '.firma';
 
 /** Posiciones relativas al marco: desplazar la página nunca altera estas medidas. */
 async function medir(mapa) {
@@ -55,13 +56,14 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   });
   const sinDatos = { ...ruta, nombre: 'Ruta sin trazado', recorrido: [], paradas: [], letreros: [], unidades: [] };
   const rutas = { '/api/urbano/rutas/circuito/mapa': ruta, '/api/urbano/rutas/vacia/mapa': sinDatos };
-  const consultasCercanas = [];
+  const consultasCercanas = [], consultasMapa = [];
   await pagina.route('**/*', peticion => {
     const url = new URL(peticion.request().url());
     if (url.origin === origen) return peticion.continue();
     if (url.origin === api) {
       if (url.pathname === '/api/urbano/busetas-cercanas') {
         assert.equal(peticion.request().method(), 'POST');
+        assert.equal(peticion.request().headers().authorization, 'Bearer ' + jwt);
         const consulta = peticion.request().postDataJSON();
         consultasCercanas.push(consulta);
         const data = consulta.rutaId === 'circuito' ? [
@@ -71,14 +73,34 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
         ] : [];
         return peticion.fulfill({ json: { data } });
       }
+      if (url.pathname in rutas) {
+        consultasMapa.push(url.pathname);
+        assert.equal(peticion.request().headers().authorization, 'Bearer ' + jwt);
+      }
       const data = rutas[url.pathname] ?? [];
       return peticion.fulfill({ json: { data } });
     }
     return peticion.abort();
   });
 
+  await pagina.goto(origen + '/busetas');
+  await pagina.waitForURL(origen + '/#buscar-pasajes');
+  assert.equal(await pagina.getByRole('link', { name: 'Busetas', exact: true }).count(), 0);
+  await pagina.goto(origen + '/mapa/circuito');
+  await pagina.waitForURL(origen + '/ingresar?next=%2Fmapa%2Fcircuito');
+  assert.equal(await pagina.getByRole('region', { name: 'Busetas cerca de ti' }).count(), 0);
+  assert.deepEqual(consultasMapa, []);
+  assert.deepEqual(consultasCercanas, []);
+  await pagina.evaluate(token => {
+    const usuario = { id: 1, username: 'pasajero', role: { type: 'cliente' } };
+    localStorage.setItem('bel-auth', JSON.stringify({ state: { jwt: token, usuario }, version: 0 }));
+  }, jwt);
+  await pagina.goto(origen + '/busetas');
+  await pagina.waitForURL(origen + '/cuenta?tipo=urbano');
+  assert.equal(await pagina.getByRole('link', { name: 'Busetas', exact: true }).count(), 0);
   await pagina.goto(origen + '/mapa/circuito');
   await pagina.getByRole('heading', { name: ruta.nombre }).waitFor();
+  assert.deepEqual(consultasMapa, ['/api/urbano/rutas/circuito/mapa']);
   const mapa = pagina.locator('.leaflet-container');
   assert.equal(await mapa.count(), 0, 'el mapa no se carga al abrir la ficha');
   assert.equal(consultasCercanas.length, 0, 'la ubicación se consulta por decisión del pasajero');
@@ -161,5 +183,5 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   await cercanas.getByRole('button', { name: 'Usar mi ubicación' }).click();
   await cercanas.getByText('No hay busetas cerca en este momento.').waitFor();
   await volver.click();
-  await pagina.waitForURL(origen + '/busetas');
+  await pagina.waitForURL(origen + '/cuenta?tipo=urbano');
 });

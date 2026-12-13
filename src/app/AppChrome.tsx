@@ -101,7 +101,7 @@ export function AppChrome() {
                 ? { menu: SECCIONES_CUENTA, tagline: 'Mi cuenta', home: '/cuenta' }
                 : null;
   const hogarDelRol = rol ? HOGAR_POR_ROL[rol] : undefined;
-  const regresoDirecto = matchPath('/mapa/:rutaId', path) ? '/busetas' : (nav?.home ?? '/');
+  const regresoDirecto = matchPath('/mapa/:rutaId', path) ? '/cuenta?tipo=urbano' : (nav?.home ?? '/');
   // En escritorio todos los roles con panel navegan por la barra lateral, el pasajero incluido
   const lateral: SeccionLateral[] | null =
     nav && rol

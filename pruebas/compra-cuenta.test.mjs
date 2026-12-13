@@ -220,6 +220,69 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     }
   });
 
+  await t.test('Mi saldo reúne los métodos de pago y los comparte con la recarga', async t => {
+    const { pagina } = await abrirCuenta(t, navegador, origen, 1440);
+    let metodos = [];
+    const guardados = [];
+    await pagina.route(api + '/api/ajustes/pago-movil', r => r.fulfill({ json: { data: { banco: 'Banesco', telefono: '04145550000', documento: 'J123456789' } } }));
+    await pagina.route(url => url.origin === api && /^\/api\/metodos-pago(?:\/|$)/.test(url.pathname), r => {
+      switch (r.request().method()) {
+        case 'POST': {
+          const metodo = { ...r.request().postDataJSON(), documentId: 'metodo-prueba' };
+          guardados.push(r.request().postDataJSON());
+          metodos = [metodo];
+          return r.fulfill({ json: { data: { documentId: metodo.documentId } } });
+        }
+        case 'DELETE':
+          metodos = [];
+          return r.fulfill({ json: { data: { eliminado: true } } });
+        default:
+          return r.fulfill({ json: { data: metodos } });
+      }
+    });
+
+    const menu = pagina.getByRole('complementary', { name: 'Menú principal' });
+    assert.equal(await menu.getByRole('button', { name: 'Métodos de pago', exact: true }).count(), 0);
+    await menu.getByRole('button', { name: 'Mi saldo', exact: true }).click();
+    const panel = pagina.getByRole('region', { name: 'Métodos de pago', exact: true });
+    await panel.getByText('Aún no has guardado un método de pago.').waitFor();
+
+    await pagina.setViewportSize({ width: 360, height: 740 });
+    await pagina.getByRole('button', { name: 'Recargar saldo', exact: true }).click();
+    const recarga = pagina.getByRole('dialog', { name: 'Recargar saldo' });
+    await recarga.getByRole('button', { name: 'Ir a métodos de pago' }).click();
+    await recarga.waitFor({ state: 'hidden' });
+    assert(await panel.evaluate(el => el === document.activeElement));
+    assert.equal(new URL(pagina.url()).pathname, '/cuenta/saldo');
+
+    await panel.getByRole('button', { name: 'Agregar método de pago' }).click();
+    const alias = panel.getByLabel(/Alias/);
+    await alias.fill('Pago móvil personal');
+    await panel.getByLabel('Banco', { exact: true }).fill('Banesco');
+    await panel.getByLabel('Teléfono asociado').fill('04145550123');
+    await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await panel.getByRole('rowheader', { name: /^Pago móvil personal/ }).waitFor();
+    assert.equal(guardados[0].predeterminado, true);
+
+    await panel.getByRole('button', { name: 'Editar' }).click();
+    await alias.fill('Mi Pago Móvil');
+    await panel.getByRole('button', { name: 'Guardar', exact: true }).click();
+    await panel.getByRole('rowheader', { name: /^Mi Pago Móvil/ }).waitFor();
+    assert.equal(guardados[1].documentId, 'metodo-prueba');
+
+    await pagina.getByRole('button', { name: 'Recargar saldo', exact: true }).click();
+    const desde = recarga.getByRole('combobox', { name: 'Pagaste desde' });
+    assert.equal(await desde.inputValue(), 'metodo-prueba');
+    await recarga.getByRole('button', { name: 'Cancelar', exact: true }).click();
+    await panel.getByRole('button', { name: 'Eliminar' }).click();
+    await panel.getByText('Aún no has guardado un método de pago.').waitFor();
+    assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+
+    await pagina.goto(origen + '/cuenta/metodos');
+    await pagina.waitForURL(origen + '/cuenta/saldo#metodos-de-pago');
+    await panel.waitFor();
+  });
+
   await t.test('Mis pasajes reúne boletos y cobros a bordo y permite filtrar por tipo', async t => {
     const { pagina } = await abrirCuenta(t, navegador, origen, 320);
     const boletos = salidas.map(salida => ({
