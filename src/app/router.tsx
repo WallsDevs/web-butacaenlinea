@@ -79,6 +79,7 @@ const AdminWallet = lazy(() => import('../features/admin/AdminWallet'));
 const AdminTarjetasNfc = lazy(() => import('../features/admin/AdminTarjetasNfc'));
 const AdminPagos = lazy(() => import('../features/admin/AdminPagos'));
 const EmpresaFlota = lazy(() => import('../features/empresa/EmpresaFlota'));
+const EmpresaTurnos = lazy(() => import('../features/empresa/EmpresaTurnos'));
 const AdminPasajeros = lazy(() => import('../features/admin/AdminPasajeros'));
 const AdminDemanda = lazy(() => import('../features/admin/AdminDemanda'));
 const AdminCiudades = lazy(() => import('../features/admin/AdminCiudades'));
@@ -91,6 +92,7 @@ const FichaUnidad = lazy(() => import('../features/flota/FichaUnidad'));
 const PagoUrbano = lazy(() => import('../features/urbano/PagoUrbano'));
 const EscanerPago = lazy(() => import('../features/urbano/EscanerPago'));
 const MapaRuta = lazy(() => import('../features/urbano/MapaRuta'));
+const MapaConductorWeb = lazy(() => import('../features/urbano/MapaConductorWeb'));
 const PagoTaquilla = lazy(() => import('../features/caja/PagoTaquilla'));
 const PagoEquipaje = lazy(() => import('../features/equipaje/PagoEquipaje'));
 const Colector = lazy(() => import('../features/urbano/Colector'));
@@ -132,6 +134,7 @@ export const router = createBrowserRouter([
     element: <Suspense fallback={<PantallaCarga />}><Outlet /></Suspense>,
     errorElement: <ErrorPantalla />,
     children: [
+      { path: '/mapa-conductor', element: <MapaConductorWeb /> },
       { path: '/pagar/:unidadId', element: <PagoUrbano /> },
       { path: '/caja/:taquillaId', element: <PagoTaquilla /> },
     ],
@@ -302,6 +305,7 @@ export const router = createBrowserRouter([
           { path: 'salidas', element: <EnlaceAnteriorDeSalidas /> },
           { path: 'rutas', element: <CatalogoRutas /> },
           { path: 'flota', element: <EmpresaFlota /> },
+          { path: 'turnos', element: <EmpresaTurnos /> },
           { path: 'flota/:unidadId', element: <FichaUnidad /> },
           // Rutas anteriores de la flota: siguen funcionando
           { path: 'unidades', element: <Navigate to="/empresa/flota?tab=unidades" replace /> },

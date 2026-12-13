@@ -351,7 +351,9 @@ test('tarifas de las rutas urbanas', async t => {
     await panel.getByRole('heading', {name: 'Abordajes (2)'}).waitFor();
     await panel.getByRole('listitem').filter({hasText: /Elena Mora.*Pago con NFC/}).waitFor();
     await panel.getByRole('listitem').filter({hasText: /Luis Rojas.*Boleto confirmado.*B-24/}).waitFor();
-    const mapa = panel.getByRole('region', {name: 'Mapa del recorrido y sus paradas'});
+    const mapa = panel.getByRole('region', {name: 'Mapa del recorrido', exact: true});
+    assert.equal(await mapa.count(), 0);
+    await panel.getByRole('button', {name: 'Ver en el mapa'}).click();
     await mapa.waitFor();
     for (const width of [1280, 390]) {
       await p.setViewportSize({width, height: 844});

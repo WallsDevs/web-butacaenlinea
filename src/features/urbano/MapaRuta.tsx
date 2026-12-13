@@ -17,12 +17,13 @@ export default function MapaRuta() {
   useSeo('Recorrido de la buseta — Butaca En Línea', undefined, { noindex: true });
   const { rutaId = '' } = useParams<{ rutaId: string }>();
   const pasajeroId = useAuth(s => s.usuario?.id);
-  const [rutaMapaAbierta, setRutaMapaAbierta] = useState<string>();
-  const mapaAbierto = rutaMapaAbierta !== undefined && rutaMapaAbierta === rutaId;
+  const [visor, setVisor] = useState<{ rutaId: string; abierto: boolean }>();
+  const mapaCargado = visor?.rutaId === rutaId;
+  const mapaAbierto = mapaCargado && visor.abierto;
 
   const { data: mapa, isLoading } = useQuery({
     queryKey: ['mapa-ruta', rutaId, pasajeroId],
-    queryFn: ({ signal }) => getMapaRutaUrbana(rutaId, signal),
+    queryFn: () => getMapaRutaUrbana(rutaId),
     enabled: Boolean(rutaId) && pasajeroId !== undefined,
     retry: false,
   });
@@ -69,14 +70,14 @@ export default function MapaRuta() {
             <h2 id="titulo-mapa">Recorrido</h2>
             {tieneTrazado && (
               <button type="button" className={css.salto} aria-expanded={mapaAbierto} aria-controls="mapa-del-recorrido"
-                onClick={() => setRutaMapaAbierta(mapaAbierto ? undefined : rutaId)}>
+                onClick={() => setVisor({ rutaId, abierto: !mapaAbierto })}>
                 {mapaAbierto ? 'Ocultar mapa' : 'Ver mapa'}
               </button>
             )}
           </div>
           {tieneTrazado ? (
             <div id="mapa-del-recorrido" hidden={!mapaAbierto}>
-              {mapaAbierto && <Suspense fallback={<p className={css.sinMapa} role="status">Cargando mapa…</p>}>
+              {mapaCargado && <Suspense fallback={<p className={css.sinMapa} role="status">Cargando mapa…</p>}>
                 <MapaRecorrido vistaPrevia puntos={mapa.recorrido} paradas={paradas} alto="var(--alto-mapa, 280px)" radio={12} />
               </Suspense>}
             </div>

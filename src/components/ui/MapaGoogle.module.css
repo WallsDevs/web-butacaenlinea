@@ -1,0 +1,19 @@
+.marco {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--surface-alt, #e8eef8);
+}
+.mapa, .aviso { position: absolute; inset: 0; }
+.aviso {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--surface-alt, #e8eef8);
+}
+.aviso a, .aviso button { color: var(--blue-700); font-weight: 700; }

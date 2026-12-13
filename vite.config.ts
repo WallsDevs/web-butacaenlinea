@@ -2,6 +2,10 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
+if (process.env.VERCEL_ENV === 'production' && !process.env.VITE_GOOGLE_MAPS_API_KEY?.trim()) {
+  throw new Error('Configura VITE_GOOGLE_MAPS_API_KEY en el entorno Production de Vercel para publicar los mapas.');
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [

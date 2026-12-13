@@ -81,7 +81,7 @@ export async function trazarPorCalles(paradas: PuntoParada[]): Promise<Trazado> 
     const ruta = json.code === 'Ok' ? json.routes?.[0] : null;
     if (!ruta?.geometry?.coordinates?.length) return enLineaRecta(usadas);
     return {
-      // OSRM devuelve [lng, lat]; Leaflet quiere [lat, lng]
+      // OSRM devuelve [lng, lat]; Butaca guarda [lat, lng].
       recorrido: ruta.geometry.coordinates.map(([lng, lat]) => [lat, lng] as [number, number]),
       distanciaKm: Math.round((ruta.distance / 1000) * 10) / 10,
       sobreCalles: true,

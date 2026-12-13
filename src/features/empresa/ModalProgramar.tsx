@@ -2,8 +2,8 @@ import { useMemo, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { programarSerie, type SalidaParaSerie, type RutaUrbanaDto } from '../../lib/api/endpoints';
 import { NOMBRE_TIPO_VIAJE, type RutaDto, type TipoSalida, type UnidadDto } from '../../lib/api/types';
-import { diasSemanales, enHora, isoDia } from '../../lib/series';
-import { fechaCorta, hora as horaDe, hoyISO } from '../../lib/time';
+import { diasSemanales, duracionValida, enHora, horasEnMinutos, isoDia } from '../../lib/series';
+import { fechaCorta, hora as horaDe, horaLimiteVenezuela, hoyISO } from '../../lib/time';
 import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { SelectorRampa } from '../../components/ui/SelectorRampa';
 import { SelectorLugar } from '../../components/ui/SelectorLugar';
@@ -11,6 +11,7 @@ import type { LugarEmbarque } from '../../lib/api/lugares';
 import { useAuth } from '../../stores/auth';
 import { Field } from '../../components/ui/Field';
 import { mensajeDeError } from './salidasErrores';
+import { DuracionTurno } from './DuracionTurno';
 import { DialogoGestion } from './DialogoGestion';
 import EmpresaRutas from './EmpresaRutas';
 import { nombreRecorrido, TIPOS_SALIDA, type RutaProgramable } from './tiposSalida';
@@ -73,6 +74,8 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
   const porId = new Map(rutasDelTipo.map(r => [r.id, r]));
   const visibles = rutasDelTipo.filter(r => !r.inversaId || !porId.has(r.inversaId) || r.id < r.inversaId);
   const [unidadId, setUnidadId] = useState('');
+  const [horasTurno, setHorasTurno] = useState('');
+  const duracionTurnoMin = tipo === 'nacional' ? null : horasEnMinutos(horasTurno);
   const unidad = flota.data?.find(u => u.documentId === unidadId);
   const [rutaId, setRutaId] = useState('');
   const [sentido, setSentido] = useState<'ida' | 'vuelta'>('ida');
@@ -140,6 +143,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
       ...(elegido && { embarqueLugarId: elegido.id }),
       ...(unidadId && { unidadId }),
       ...(tipo === 'nacional' && { rampaId }),
+      ...(tipo !== 'nacional' && { duracionTurnoMin }),
       sinPasajeros: (tipo !== 'urbano' && sinPasajeros) || undefined,
     }),
     onSuccess: (r) => onListo(r.creadas, isoDia(new Date(salidas[0].fechaHoraSalida)), tipo),
@@ -147,7 +151,8 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
   });
 
   const sinHoras = plan.some((p) => !p.horas.length);
-  const pista = !ida
+  const pista = !duracionValida(duracionTurnoMin) ? 'Revisa la duración del turno.'
+    : !ida
     ? 'Escoge la ruta.'
     : faltaPunto && (tipo === 'urbano' || !sinPasajeros)
       ? 'Elige el lugar de embarque para esta salida.'
@@ -392,6 +397,10 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
 
           </section>
 
+          {tipo !== 'nacional' && <section className={styles.seccion}>
+            <DuracionTurno horas={horasTurno} cambiar={setHorasTurno} salida={salidas.length === 1 ? salidas[0].fechaHoraSalida : undefined} />
+          </section>}
+
           {tipo !== 'urbano' && <section className={styles.seccion}>
             <div className={styles.dosColumnas}>
               {terminalId && <SelectorRampa key={terminalId} terminalId={terminalId} rampaId={rampaId}
@@ -411,7 +420,9 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
               <div className={styles.rotulo}>Se van a programar · {salidas.length}</div>
               <div className={styles.vista}>
                 {salidas.slice(0, 30).map((s, i) => (
-                  <span key={i}>{fechaCorta(s.fechaHoraSalida)} · {horaDe(s.fechaHoraSalida)}</span>
+                  <span key={i}>{fechaCorta(s.fechaHoraSalida)} · {horaDe(s.fechaHoraSalida)}
+                    {duracionTurnoMin && duracionValida(duracionTurnoMin) ? ' → ' + horaLimiteVenezuela(new Date(Date.parse(s.fechaHoraSalida) + duracionTurnoMin * 60_000).toISOString()) : ''}
+                  </span>
                 ))}
                 {salidas.length > 30 && <span className={styles.vistaMas}>y {salidas.length - 30} más</span>}
               </div>

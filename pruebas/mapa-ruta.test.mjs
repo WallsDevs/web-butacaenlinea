@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { simularGoogleMaps } from './google-maps-falso.mjs';
 
 const ruta = {
   nombre: 'Circuito de prueba', linea: 'Línea de prueba', tarifaBs: 18,
@@ -20,30 +21,12 @@ const ruta = {
 };
 const jwt = 'e30.' + Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url') + '.firma';
 
-/** Posiciones relativas al marco: desplazar la página nunca altera estas medidas. */
-async function medir(mapa) {
-  return mapa.evaluate(el => {
-    const marco = el.getBoundingClientRect();
-    const paradas = [...el.querySelectorAll('.leaflet-marker-icon')].filter(n => ['A', '2', 'B'].includes(n.textContent.trim()));
-    const lineas = [...el.querySelectorAll('svg path[fill="none"]')].filter(p => p.getTotalLength() > 1);
-    const cajas = [...paradas, ...lineas].map(n => n.getBoundingClientRect());
-    return {
-      cantidad: paradas.length,
-      ancho: marco.width, alto: marco.height,
-      izquierda: Math.min(...cajas.map(c => c.left)) - marco.left,
-      derecha: marco.right - Math.max(...cajas.map(c => c.right)),
-      arriba: Math.min(...cajas.map(c => c.top)) - marco.top,
-      abajo: marco.bottom - Math.max(...cajas.map(c => c.bottom)),
-    };
-  });
-}
-
 test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y centrado', async t => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'butaca-mapa-'));
   const api = 'http://api.butaca.test';
   const servidor = await createServer({
     root: fileURLToPath(new URL('../', import.meta.url)), cacheDir, logLevel: 'error',
-    server: { host: '127.0.0.1', port: 0, hmr: false }, define: { 'import.meta.env.VITE_API_URL': JSON.stringify(api) },
+    server: { host: '127.0.0.1', port: 0, hmr: false }, define: { 'import.meta.env.VITE_API_URL': JSON.stringify(api), 'import.meta.env.VITE_GOOGLE_MAPS_API_KEY': JSON.stringify('clave-de-prueba') },
   });
   t.after(async () => { await servidor.close(); await rm(cacheDir, { recursive: true, force: true }); });
   await servidor.listen();
@@ -83,6 +66,7 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
     return peticion.abort();
   });
 
+  const cargasMapa = await simularGoogleMaps(pagina);
   await pagina.goto(origen + '/busetas');
   await pagina.waitForURL(origen + '/#buscar-pasajes');
   assert.equal(await pagina.getByRole('link', { name: 'Busetas', exact: true }).count(), 0);
@@ -101,7 +85,7 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   await pagina.goto(origen + '/mapa/circuito');
   await pagina.getByRole('heading', { name: ruta.nombre }).waitFor();
   assert.deepEqual(consultasMapa, ['/api/urbano/rutas/circuito/mapa']);
-  const mapa = pagina.locator('.leaflet-container');
+  const mapa = pagina.locator('[data-mapa-google=listo]');
   assert.equal(await mapa.count(), 0, 'el mapa no se carga al abrir la ficha');
   assert.equal(consultasCercanas.length, 0, 'la ubicación se consulta por decisión del pasajero');
   const cercanas = pagina.getByRole('region', { name: 'Busetas cerca de ti' });
@@ -118,33 +102,28 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   assert.equal(consultasCercanas.at(-1).paradaOrden, 2);
   assert.equal(await pagina.getByText('Unidad 12', { exact: true }).count(), 0);
   assert.equal(await mapa.count(), 0, 'ver las busetas cercanas tampoco carga el mapa');
+  assert.equal(cargasMapa.length, 0);
   await pagina.getByRole('button', { name: 'Ver mapa' }).click();
-  async function comprobarEncuadre() {
-    await t.waitFor(async () => {
-      const m = await medir(mapa);
-      assert.equal(m.cantidad, 3);
-      assert(Math.min(m.izquierda, m.derecha, m.arriba, m.abajo) >= 0, 'el marco debe incluir todas las paradas y el trazado');
-      assert(Math.abs(m.izquierda - m.derecha) < 36 && Math.abs(m.arriba - m.abajo) < 36, 'el recorrido debe estar centrado');
-      assert(m.ancho - m.izquierda - m.derecha > m.ancho * 0.5, 'las ubicaciones distantes no deben alejar la cámara');
-    });
-  }
-  await comprobarEncuadre();
-  assert.equal(await mapa.locator('.leaflet-marker-icon').count(), ruta.paradas.length);
+  await mapa.waitFor();
+  assert.equal(cargasMapa.length, 1);
+  const encuadre = [...ruta.recorrido.map(([lat, lng]) => ({ lat, lng })), ...ruta.paradas.map(({ lat, lng }) => ({ lat, lng }))];
+  await t.waitFor(async () => assert.deepEqual(JSON.parse(await mapa.getAttribute('data-encuadre')), encuadre));
+  assert.equal(await mapa.locator('[data-google-marcador]').count(), ruta.paradas.length);
   const parada = pagina.getByRole('region', { name: 'Paradas', exact: true }).getByText('Mercado', { exact: true });
   const mapaEscritorio = await mapa.boundingBox();
   const paradaEscritorio = await parada.boundingBox();
   assert(paradaEscritorio.x >= mapaEscritorio.x + mapaEscritorio.width ||
     paradaEscritorio.x + paradaEscritorio.width <= mapaEscritorio.x, 'en escritorio las paradas deben estar al lado del mapa');
   assert(paradaEscritorio.y >= mapaEscritorio.y && paradaEscritorio.y < mapaEscritorio.y + mapaEscritorio.height);
-  assert.equal(await mapa.locator('.leaflet-control-zoom').count(), 0);
+  assert.equal(await mapa.getAttribute('data-zoom'), 'false');
+  assert.equal(await mapa.getAttribute('data-gestos'), 'none');
   assert.equal(await pagina.getByTitle('Centrar en mi ubicación').count(), 0);
-  assert.equal(await mapa.locator('.leaflet-marker-icon[tabindex="0"]').count(), 0);
 
   await pagina.setViewportSize({ width: 320, height: 600 });
   const volver = pagina.getByRole('button', { name: 'Volver', exact: true });
   assert.equal(await volver.count(), 1);
   assert.equal(await pagina.getByRole('link', { name: 'Otras busetas' }).count(), 0);
-  await comprobarEncuadre();
+  assert.equal(cargasMapa.length, 1, 'cambiar el tamaño no vuelve a pedir Google Maps');
   const mapaMovil = await mapa.boundingBox();
   assert((await parada.boundingBox()).y >= mapaMovil.y + mapaMovil.height, 'en móvil las paradas deben quedar debajo del mapa');
   assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'sin desplazamiento horizontal');
@@ -159,22 +138,12 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
     }), 'el letrero debe leerse completo en móvil: ' + texto);
   }
   await mapa.scrollIntoViewIfNeeded();
-  const antes = await medir(mapa);
   const caja = await mapa.boundingBox();
-  const x = caja.x + caja.width / 2, y = caja.y + caja.height / 2;
-  await pagina.mouse.move(x, y);
-  await pagina.mouse.down();
-  await pagina.mouse.move(x + 55, y + 35, { steps: 8 });
-  await pagina.mouse.up();
-  await pagina.mouse.dblclick(x, y);
+  await pagina.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
   const desplazamientoInicial = await pagina.evaluate(() => window.scrollY);
   await pagina.mouse.wheel(0, 180);
   await pagina.waitForFunction(inicial => window.scrollY > inicial, desplazamientoInicial);
-  await pagina.waitForFunction(() => !document.querySelector('.leaflet-zoom-anim'));
-  const despues = await medir(mapa);
-  for (const lado of ['izquierda', 'derecha', 'arriba', 'abajo']) {
-    assert(Math.abs(despues[lado] - antes[lado]) < 1, 'los gestos no deben mover ni ampliar el mapa');
-  }
+  assert.deepEqual(JSON.parse(await mapa.getAttribute('data-encuadre')), encuadre);
   await pagina.goto(origen + '/mapa/vacia');
   await pagina.getByRole('heading', { name: sinDatos.nombre }).waitFor();
   assert.equal(await mapa.count(), 0);

@@ -5,7 +5,7 @@ import { useModulos } from '../../lib/useModulos';
 import { AvisoIntegracion } from '../../components/ui/AvisoIntegracion';
 import { cancelarSalida, cancelarSiguientes, getRutasDeLinea, getRutasUrbanas, getSalidas, getUnidades, programarSalida } from '../../lib/api/endpoints';
 import type { SalidaDto, TipoSalida } from '../../lib/api/types';
-import { fechaCorta, fechaLarga, hora, hoyISO, rangoDia } from '../../lib/time';
+import { fechaCorta, fechaLarga, hora, horaLimiteVenezuela, hoyISO, rangoDia } from '../../lib/time';
 import { isoDia } from '../../lib/series';
 import { useAuth } from '../../stores/auth';
 import { ApiError } from '../../lib/api/client';
@@ -305,6 +305,9 @@ export default function EmpresaSalidas({ abrirProgramar }: { abrirProgramar: num
                       <div className={styles.horaCol}>
                         <span className={styles.horaSale}>{hora(s.fechaHoraSalida)}</span>
                         {llegada && <span className={styles.horaLlega}>llega {hora(llegada)}</span>}
+                        {s.duracionTurnoMin && s.venceTurnoEn && <span className={styles.horaLlega}>
+                          Turno hasta {horaLimiteVenezuela(s.venceTurnoEn)}
+                        </span>}
                       </div>
                       <div className={styles.rutaCol}>
                         <span className={styles.rutaNombre}>{s.ruta ? nombreRecorrido(s.ruta) : 'Ruta borrada'}</span>

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { cambiarHoraSalida, getBusesParaSalida, getBusesParaVarias, getSiguientesSerie, reasignarSalida, reasignarVarias } from '../../lib/api/endpoints';
+import { cambiarDuracionTurno, cambiarHoraSalida, getBusesParaSalida, getBusesParaVarias, getSiguientesSerie, reasignarSalida, reasignarVarias } from '../../lib/api/endpoints';
 import type { SalidaDto, UnidadDto } from '../../lib/api/types';
 import { fechaCorta, hora } from '../../lib/time';
 import { explicarSalida, mensajeDeError } from './salidasErrores';
 import { nombreRecorrido } from './tiposSalida';
+import { DuracionTurno } from './DuracionTurno';
+import { duracionValida, horasEnMinutos } from '../../lib/series';
 import { expandirConfiguracion } from '../../lib/asientos';
 import ui from '../../components/ui/ui.module.css';
 import styles from './EmpresaSalidas.module.css';
@@ -33,6 +35,14 @@ export function ModalAsignacion({
   const [alcance, setAlcance] = useState<'esta' | 'siguientes'>('esta');
   const [horaNueva, setHoraNueva] = useState(una ? horaVe(una.fechaHoraSalida) : '');
   const [avisoHora, setAvisoHora] = useState<string | null>(null);
+  const [horasTurno, setHorasTurno] = useState(una?.duracionTurnoMin ? String(una.duracionTurnoMin / 60) : '');
+  const [avisoDuracion, setAvisoDuracion] = useState<string | null>(null);
+  const duracion = horasEnMinutos(horasTurno);
+  const guardarDuracion = useMutation({
+    mutationFn: () => cambiarDuracionTurno(una!.documentId, duracion),
+    onSuccess: () => onListo(1),
+    onError: e => setAvisoDuracion(mensajeDeError(e)),
+  });
   const { data: siguientes } = useQuery({
     queryKey: ['siguientes-serie', una?.documentId],
     queryFn: () => getSiguientesSerie(una!.documentId),
@@ -240,6 +250,17 @@ export function ModalAsignacion({
                 </div>
                 <div className={styles.nota}>Cada salida conserva su día. Las que ya tienen puestos vendidos no se cambian: avisa antes a los pasajeros.</div>
                 {avisoHora && <div className={styles.aviso}>{avisoHora}</div>}
+              </div>
+            )}
+            {una?.estado === 'programada' && (una.ruta?.tipoViaje ?? 'nacional') !== 'nacional' && (
+              <div className={ui.field}>
+                <DuracionTurno horas={horasTurno} cambiar={valor => { setHorasTurno(valor); setAvisoDuracion(null); }} salida={una.fechaHoraSalida} />
+                <button type="button" className={ui.btnSecondary}
+                  disabled={!duracionValida(duracion) || duracion === (una.duracionTurnoMin ?? null) || guardarDuracion.isPending}
+                  onClick={() => guardarDuracion.mutate()}>
+                  {guardarDuracion.isPending ? 'Guardando…' : 'Guardar duración'}
+                </button>
+                {avisoDuracion && <p role="alert" className={styles.aviso}>{avisoDuracion}</p>}
               </div>
             )}
           </div>
