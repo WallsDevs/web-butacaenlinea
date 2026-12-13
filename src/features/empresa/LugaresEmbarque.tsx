@@ -62,14 +62,16 @@ export default function LugaresEmbarque() {
       !filas.length ? <p className={css.estado}>{busqueda || tipo ? 'Ningún lugar coincide con los filtros.' : 'Crea el primer lugar para usarlo en las rutas de tu línea.'}</p> :
         <table><thead><tr><th scope="col">Lugar</th><th scope="col">Ciudad</th><th scope="col">Tipo</th><th scope="col">Acciones</th></tr></thead>
           <tbody>{filas.map(l => <tr key={l.id}>
-            <td><div className={css.persona}><strong>{l.nombre}</strong>{!l.activo && <small>Archivado</small>}</div></td>
+            <td><div className={css.persona}><strong>{l.nombre}</strong>
+              {!l.activo ? <small>Archivado</small> : l.bibliotecaId ? <small>Biblioteca compartida</small> : l.revisionBiblioteca === 'pendiente' ? <small>En revisión para la biblioteca</small> : null}
+            </div></td>
             <td data-label="Ciudad">{l.ciudad || 'Por identificar'}</td><td data-label="Tipo">{l.tipo === 'parada' ? 'Parada' : 'Terminal'}</td>
             <td><div className={css.accionesFila}>
               {l.tipo === 'terminal' && <button type="button" className={s.enlace} onClick={() => verRampas(l.id)}>Rampas ({l.rampas.filter(r => r.activo).length})</button>}
-              <button type="button" className={s.enlace} onClick={() => editar(l)}>Editar</button>
+              {!l.bibliotecaId && <button type="button" className={s.enlace} onClick={() => editar(l)}>Editar</button>}
               <button type="button" disabled={estado.isPending} className={s.enlace} onClick={() => estado.mutate(l)}>{l.activo ? 'Archivar' : 'Reactivar'}</button>
             </div></td></tr>)}</tbody></table>}
-    {editor && <EditorLugar lugar={editor === 'nuevo' ? undefined : editor} cerrar={() => editar(null)} guardado={() => editar(null)}/>}
+    {editor && <EditorLugar lugar={editor === 'nuevo' ? undefined : editor} requiereCoordenadas={editor === 'nuevo'} cerrar={() => editar(null)} guardado={() => editar(null)}/>}
     {terminal && <RampasTerminal terminal={terminal} cerrar={() => verRampas(null)}/>}
   </section>;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   crearContrato,
@@ -6,6 +7,7 @@ import {
   getCatalogoModulos,
   getCatalogoPlanes,
   getHistorialContratos,
+  getUnidades,
   type ClaveModulo,
   type ClavePlan,
   type Contrato,
@@ -16,6 +18,11 @@ import {
 import { ApiError } from '../../lib/api/client';
 import { fechaConAnio, hoyISO } from '../../lib/time';
 import { StatusChip } from '../../components/ui/StatusChip';
+import { DialogoCatalogo } from '../../components/ui/DialogoCatalogo';
+import { CamposPolitica } from '../organizacion/FormOrganizacion';
+import { RepartoUnidad } from '../organizacion/RepartoUnidad';
+import { errorOrganizacion, excepcionDeLinea, REPARTO_INICIAL, type PoliticaReparto } from '../../lib/api/organizacion';
+import org from '../organizacion/Organizacion.module.css';
 import ui from '../../components/ui/ui.module.css';
 import styles from '../flota/flota.module.css';
 
@@ -30,6 +37,8 @@ const MENSAJES: Record<string, string> = {
   plazo_invalido: 'El plazo va de 1 a 120 meses.',
   vigencia_anterior_al_contrato_actual: 'La fecha no puede ser anterior al inicio del contrato vigente.',
   contrato_en_curso: 'Alguien más está guardando un contrato para esta línea. Recarga y vuelve a intentar.',
+  contrato_de_central: 'Esta línea opera con el contrato de su central.',
+  porcentaje_invalido: 'Los porcentajes deben estar entre 0 y 100.',
 };
 
 const PLAZOS: { meses: number | null; label: string }[] = [
@@ -72,6 +81,7 @@ function ChipVigencia({ c }: { c: Contrato }) {
 export default function AdminContratos() {
   const queryClient = useQueryClient();
   const [editando, setEditando] = useState<ResumenContratoLinea | null>(null);
+  const [excepcion, setExcepcion] = useState<ResumenContratoLinea | null>(null);
   const [historialDe, setHistorialDe] = useState<string | null>(null);
 
   const { data: lineas, isLoading } = useQuery({ queryKey: ['admin-contratos'], queryFn: getAdminContratos });
@@ -96,10 +106,7 @@ export default function AdminContratos() {
         )}
       </div>
       <p style={{ color: 'var(--text-soft)', fontSize: 14, marginBottom: 16, maxWidth: 760 }}>
-        Tres formas de vender la plataforma: <strong>Mantenimiento</strong> (tarifa fija por bus al mes),{' '}
-        <strong>Solo boletería</strong> (Butaca vende parte de los boletos de la línea, que sigue con su sistema, y cobra comisión por pasaje) y{' '}
-        <strong>Full</strong> (toda la plataforma, comisión por pasaje). Un contrato con plazo deja de regir al vencer:
-        la línea pierde sus módulos y sus salidas salen del marketplace hasta que se renueve. Una línea sin contrato se comporta como si tuviera todo.
+        Aquí puedes administrar los contratos directos y consultar los contratos que rigen a las líneas afiliadas. Los contratos de centrales se gestionan en <Link to="/admin/centrales">Centrales</Link>.
       </p>
 
       <div className={ui.card} style={{ overflow: 'hidden' }}>
@@ -119,6 +126,7 @@ export default function AdminContratos() {
               <tr key={l.linea.documentId} style={l.contrato?.estado === 'vencido' ? { background: 'var(--bad-bg, #FEF2F2)' } : undefined}>
                 <td style={{ fontWeight: 600 }}>
                   {l.linea.nombre}
+                  {l.central && <small style={{ display: 'block' }}>{l.central.nombre}</small>}
                   {!l.linea.activa && (
                     <span style={{ marginLeft: 8 }}>
                       <StatusChip tono="neutral" size="sm">Inactiva</StatusChip>
@@ -134,7 +142,7 @@ export default function AdminContratos() {
                       ))}
                     </span>
                   ) : (
-                    <StatusChip tono="warn" size="sm">Sin contrato · todo abierto</StatusChip>
+                    <StatusChip tono="warn" size="sm">Pendiente de contrato</StatusChip>
                   )}
                 </td>
                 <td style={{ fontSize: 13 }}>{l.contrato ? cobroDe(l.contrato, catalogo) : '—'}</td>
@@ -161,9 +169,10 @@ export default function AdminContratos() {
                       {historialDe === l.linea.documentId ? 'Ocultar historial' : 'Historial'}
                     </button>
                   )}
-                  <button className={ui.btnPrimary} style={{ fontSize: 13, padding: '10px 16px' }} onClick={() => setEditando(l)}>
+                  {l.contrato?.politicaReparto?.permiteExcepciones && <button className={ui.btnGhost} onClick={() => setExcepcion(l)}>Reparto de la línea</button>}
+                  {l.contrato?.central ? <Link className={ui.btnSecondary} to="/admin/centrales">Ver central</Link> : <button className={ui.btnPrimary} style={{ fontSize: 13, padding: '10px 16px' }} onClick={() => setEditando(l)}>
                     {!l.contrato ? 'Crear contrato' : l.contrato.estado === 'vencido' ? 'Renovar' : 'Nueva versión'}
-                  </button>
+                  </button>}
                 </td>
               </tr>
             ))}
@@ -179,6 +188,7 @@ export default function AdminContratos() {
       </div>
 
       {historialDe && <Historial lineaId={historialDe} nombreDe={nombreDe} catalogo={catalogo} />}
+      {excepcion && <ExcepcionLinea resumen={excepcion} cerrar={() => setExcepcion(null)} />}
 
       {editando && catalogo && planes && (
         <EditorContrato
@@ -245,14 +255,16 @@ function Historial({ lineaId, nombreDe, catalogo }: { lineaId: string; nombreDe:
   );
 }
 
-function EditorContrato({
+export function EditorContrato({
   resumen,
+  centralId,
   catalogo,
   planes,
   onCerrar,
   onGuardado,
 }: {
   resumen: ResumenContratoLinea;
+  centralId?: string;
   catalogo: ModuloCatalogo[];
   planes: PlanCatalogo[];
   onCerrar: () => void;
@@ -268,6 +280,8 @@ function EditorContrato({
   const [vigenteDesde, setVigenteDesde] = useState(hoyISO());
   const [notas, setNotas] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [politica, setPolitica] = useState(base?.politicaReparto ?? REPARTO_INICIAL);
+  const [activarReparto, setActivarReparto] = useState(!base || Boolean(base.politicaReparto) || Boolean(centralId));
 
   // El plan es la lectura de los módulos marcados: cualquier combinación que no sea un plan es "personalizado".
   const plan: ClavePlan = useMemo(() => {
@@ -314,7 +328,7 @@ function EditorContrato({
   const guardar = useMutation({
     mutationFn: () =>
       crearContrato({
-        lineaId: resumen.linea.documentId,
+        ...(centralId ? { centralId } : { lineaId: resumen.linea.documentId }),
         plan,
         modulos,
         comisionPct: Number(comisionPct),
@@ -323,6 +337,7 @@ function EditorContrato({
         vigenteDesde,
         plazoMeses,
         notas: notas.trim() || undefined,
+        ...(activarReparto && { politicaReparto: politica }),
       }),
     onSuccess: onGuardado,
     onError: (e) => setError(e instanceof ApiError ? (MENSAJES[e.code] ?? e.code) : 'No se pudo guardar.'),
@@ -435,6 +450,12 @@ function EditorContrato({
             : 'Sin plazo: rige hasta que se cree otra versión.'}
           {cobraPorBus && ' La tarifa por bus se factura cada mes; los días de gracia cuentan desde la factura.'}
         </p>
+        {modulos.some(m => m === 'urbano' || m === 'boleteria') && <section className={org.seccion} style={{ background: 'var(--tint-50)', borderRadius: 14 }}>
+          <h4>Reparto de pasajes a bordo</h4>
+          {base && !base.politicaReparto && !centralId && <label className={org.opcion}>
+            <input type="checkbox" checked={activarReparto} onChange={e => setActivarReparto(e.target.checked)} /> Activar la regla de este contrato</label>}
+          {activarReparto && <CamposPolitica valor={politica} cambiar={setPolitica} />}
+        </section>}
         <label className={ui.field} style={{ marginTop: 12 }}>
           <span className={ui.fieldLabel}>Notas (opcional)</span>
           <input className={ui.fieldInput} value={notas} onChange={(e) => setNotas(e.target.value)} placeholder="Acuerdo comercial, condiciones, quién negoció…" />
@@ -454,4 +475,35 @@ function EditorContrato({
       </div>
     </div>
   );
+}
+
+function ExcepcionLinea({ resumen, cerrar }: { resumen: ResumenContratoLinea; cerrar: () => void }) {
+  const queryClient = useQueryClient();
+  const vigente = resumen.excepcionReparto?.contratoId === resumen.contrato?.documentId ? resumen.excepcionReparto : null;
+  const [politica, setPolitica] = useState<PoliticaReparto>(vigente ?? resumen.contrato?.politicaReparto ?? REPARTO_INICIAL);
+  const [tab, setTab] = useState<'linea' | 'unidad'>('linea');
+  const [unidad, setUnidad] = useState('');
+  const unidades = useQuery({ queryKey: ['unidades-reparto-admin', resumen.linea.slug], queryFn: () => getUnidades(resumen.linea.slug), enabled: tab === 'unidad' });
+  const guardar = useMutation({ mutationFn: (valor: PoliticaReparto | null) => excepcionDeLinea(resumen.linea.documentId, valor),
+    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ['admin-contratos'] }); cerrar(); } });
+  return <DialogoCatalogo titulo={`Reparto de ${resumen.linea.nombre}`} cerrar={cerrar} className={org.grande}>
+    <div className={`${org.acciones} ${org.formulario}`} style={{ display: 'flex', justifyContent: 'flex-start' }}>
+      <button className={ui.btnSecondary} aria-pressed={tab === 'linea'} onClick={() => setTab('linea')}>Regla de la línea</button>
+      <button className={ui.btnSecondary} aria-pressed={tab === 'unidad'} onClick={() => setTab('unidad')}>Unidades</button>
+    </div>
+    {tab === 'linea' ? <form className={org.formulario} onSubmit={e => { e.preventDefault(); guardar.mutate(politica); }}>
+      <CamposPolitica valor={politica} cambiar={setPolitica} />
+      <p className={org.suave}>La excepción se aplica durante esta versión del contrato.</p>
+      {guardar.isError && <p role="alert" className={org.error}>{errorOrganizacion(guardar.error)}</p>}
+      <div className={org.acciones}>
+        {vigente && <button type="button" className={ui.btnSecondary} disabled={guardar.isPending} onClick={() => guardar.mutate(null)}>Usar regla del contrato</button>}
+        <button className={ui.btnPrimary} disabled={guardar.isPending}>Guardar excepción</button>
+      </div>
+    </form> : <div className={org.formulario}>
+      <label className={ui.field}><span>Unidad</span><select className={ui.fieldInput} value={unidad} onChange={e => setUnidad(e.target.value)}>
+        <option value="">Selecciona una unidad</option>{unidades.data?.map(u => <option key={u.documentId} value={u.documentId}>{u.numero}{u.placa && ` · ${u.placa}`}</option>)}
+      </select></label>
+      {unidad && <RepartoUnidad key={unidad} id={unidad} asignacion />}
+    </div>}
+  </DialogoCatalogo>;
 }

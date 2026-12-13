@@ -1,0 +1,26 @@
+.pagina { padding: clamp(1rem, 3vw, 2rem); display: grid; gap: 1.25rem; }
+.cabecera, .acciones { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.cabecera { justify-content: space-between; }
+.cabecera h1 { font-size: clamp(1.55rem, 4vw, 2.25rem); color: var(--navy, #102b66); margin: 0; }
+.seccion { padding: clamp(1rem, 2vw, 1.4rem); min-width: 0; display: grid; gap: .9rem; }
+.seccion h2, .seccion h3 { margin: 0; }
+.seccion p, .suave { margin: 0; color: var(--text-soft); }
+.cuadricula { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: .85rem; align-items: end; }
+.cifras { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: .8rem; }
+.cifras div { background: var(--tint-50); border-radius: .75rem; padding: .75rem .9rem; }
+.cifras dt { color: var(--text-soft); font-size: .85rem; }
+.cifras dd { margin: .2rem 0 0; font-weight: 700; font-size: 1.15rem; }
+.tabla { overflow-x: auto; }
+.lista { padding: 0; margin: 0; list-style: none; display: grid; gap: .65rem; }
+.fila { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between; padding-block: .65rem; border-bottom: 1px solid var(--border); }
+.fila:last-child { border-bottom: 0; }
+.campo { width: min(100%, 24rem); }
+.error { color: var(--bad-text, #b42318) !important; }
+.mapa { min-height: 275px; height: min(50dvh, 420px); border-radius: 12px; overflow: hidden; }
+.mapaEditor { height: clamp(235px, 41dvh, 420px); border-radius: 12px; overflow: hidden; }
+.grande { width: min(62rem, calc(100vw - 2rem)); }
+.formulario { display: grid; gap: .8rem; padding: 1rem 1.3rem 1.3rem; min-width: 0; }
+.formulario .acciones { justify-content: flex-end; }
+.distintos { background: var(--tint-50); border-radius: .75rem; padding: .75rem; }
+.opcion { display: flex; gap: .5rem; align-items: center; }
+.pasos { max-height: 42dvh; overflow-y: auto; padding-right: .4rem; }

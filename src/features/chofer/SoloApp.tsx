@@ -29,8 +29,7 @@ export default function SoloApp() {
         </h1>
         <p style={{ fontSize: 15, color: 'var(--text-soft)', lineHeight: 1.55, marginTop: 10 }}>
           Tu cuenta es de <strong>conductor</strong>. La jornada, el escáner de boletos, el manifiesto y la ubicación
-          de tu unidad se manejan desde la app <strong>Butaca Conductor</strong> en el teléfono. En la web no hay
-          nada que hacer con esta cuenta.
+          de tu unidad se manejan desde la app <strong>Butaca Conductor</strong> en el teléfono.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 22 }}>
           {APK_URL ? (
@@ -42,6 +41,7 @@ export default function SoloApp() {
               Pídele a quien administra tu línea el enlace de instalación de la app.
             </div>
           )}
+          <button className={ui.btnSecondary} onClick={() => navigate('/dispersion')}>Cuenta de dispersión</button>
           <button
             className={ui.btnSecondary}
             onClick={() => {

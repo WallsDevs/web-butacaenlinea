@@ -28,10 +28,12 @@ export function ServicioUrbanoCard({
   unidadId,
   conductor,
   conRutasUrbanas,
+  repartoPorContrato = false,
 }: {
   unidadId: string;
   conductor?: string;
   conRutasUrbanas: boolean;
+  repartoPorContrato?: boolean;
 }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<{
@@ -52,7 +54,7 @@ export function ServicioUrbanoCard({
   });
   const reparto = conRutasUrbanas ? config : repartoUnidad;
   const { data: rutas } = useQuery({ queryKey: ['rutas-urbanas'], queryFn: getRutasUrbanas, enabled: conRutasUrbanas });
-  const { data: usuarios } = useQuery({ queryKey: ['usuarios-empresa'], queryFn: getUsuariosEmpresa });
+  const { data: usuarios } = useQuery({ queryKey: ['usuarios-empresa'], queryFn: getUsuariosEmpresa, enabled: !repartoPorContrato });
 
   useEffect(() => {
     if (reparto && !form) {
@@ -81,7 +83,7 @@ export function ServicioUrbanoCard({
         },
         propietarioUsuarioId: form!.propietarioUsuarioId ? Number(form!.propietarioUsuarioId) : null,
       };
-      return conRutasUrbanas ? guardarServicioUrbano(unidadId, { ...porcentajes, rutasUrbanaIds: form!.rutasUrbanaIds })
+      return conRutasUrbanas ? guardarServicioUrbano(unidadId, { ...(!repartoPorContrato && porcentajes), rutasUrbanaIds: form!.rutasUrbanaIds })
         : guardarRepartoUnidad(unidadId, porcentajes);
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: [conRutasUrbanas ? 'servicio-urbano' : 'reparto-abordo', unidadId] }),
@@ -221,7 +223,7 @@ export function ServicioUrbanoCard({
         </div>
       </div>}
 
-      <p style={{ marginTop: 16 }}>Cada pago a bordo abona estos porcentajes al saldo de sus titulares después de descontar la comisión de Butaca.</p>
+      {!repartoPorContrato && <><p style={{ marginTop: 16 }}>Cada pago a bordo abona estos porcentajes al saldo de sus titulares después de descontar la comisión de Butaca.</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 100px), 1fr))', maxWidth: 375, gap: 12, marginTop: 12, alignItems: 'end' }}>
         {campoPct('% Línea', 'lineaPct')}
         {campoPct('% Propietario', 'propietarioPct')}
@@ -246,20 +248,20 @@ export function ServicioUrbanoCard({
             </select>
           </label>
         </div>
-      )}
+      )}</>}
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 14, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 13, color: sumaOk ? 'var(--text-soft)' : 'var(--bad-text)', fontWeight: sumaOk ? 400 : 600 }}>
+        {!repartoPorContrato && <span style={{ fontSize: 13, color: sumaOk ? 'var(--text-soft)' : 'var(--bad-text)', fontWeight: sumaOk ? 400 : 600 }}>
           El reparto (después de la comisión de la plataforma) suma {suma}% {sumaOk ? '' : '— debe sumar 100%'}
-        </span>
+        </span>}
         <div style={{ marginLeft: 'auto', display: 'flex', gap: 10 }}>
           <button
             className={ui.btnPrimary}
             style={{ fontSize: 14 }}
-            disabled={!sumaOk || (necesitaProp && !form.propietarioUsuarioId) || guardar.isPending}
+            disabled={(!repartoPorContrato && (!sumaOk || (necesitaProp && !form.propietarioUsuarioId))) || guardar.isPending}
             onClick={() => guardar.mutate()}
           >
-            {guardar.isPending ? 'Guardando…' : 'Guardar configuración'}
+            {guardar.isPending ? 'Guardando…' : repartoPorContrato ? 'Guardar rutas' : 'Guardar configuración'}
           </button>
         </div>
       </div>

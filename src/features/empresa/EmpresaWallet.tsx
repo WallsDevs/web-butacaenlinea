@@ -8,6 +8,8 @@ import { CuentasRetiro, WalletEmpresa } from './WalletEmpresa';
 import { DepositosTaquilla } from './DepositosTaquilla';
 import { EstadoFinanzas } from './EstadoFinanzas';
 import { RepartosAbordo } from './RepartosAbordo';
+import { CuentaDispersion } from '../organizacion/Dispersion';
+import { useModulos } from '../../lib/useModulos';
 import css from './FinanzasLinea.module.css';
 import styles from '../flota/flota.module.css';
 
@@ -40,6 +42,7 @@ const TONO_ESTADO: Record<string, 'ok' | 'warn' | 'bad' | 'neutral'> = { confirm
  * (retiros al banco) y la solicitud de retiro.
  */
 export default function EmpresaWallet() {
+  const { contrato } = useModulos();
   const { data: wallet, isLoading, isError, refetch } = useQuery({ queryKey: ['wallet-linea'], queryFn: getWalletLinea, refetchInterval: 30_000 });
   const [filtro, setFiltro] = useState<Filtro>('todo');
   const movimientos = wallet?.movimientos ?? [];
@@ -89,6 +92,7 @@ export default function EmpresaWallet() {
           <DepositosTaquilla />
         </div>
         <div className={css.gestion}>
+          {contrato?.politicaReparto && <CuentaDispersion />}
           <WalletEmpresa />
           <CuentasRetiro />
         </div>

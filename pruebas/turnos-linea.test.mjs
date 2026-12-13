@@ -73,7 +73,7 @@ test('la línea consulta el día, la ruta y el turno sin cargar Google hasta ped
   assert.equal(await mapa.getAttribute('data-instancia-mapa'), instancia);
   await pagina.getByRole('button', { name: 'Ocultar mapa', exact: true }).click();
   await pagina.getByRole('button', { name: /^Centro ↔ Mercado.*Rebeca/ }).click();
-  await pagina.getByRole('button', { name: 'Ver en el mapa', exact: true }).click();
+  await pagina.getByRole('region', { name: 'Registro del turno' }).getByRole('button', { name: 'Ver en el mapa', exact: true }).click();
   await mapa.getByTitle('Mercado · 8 pagos').waitFor();
   assert.equal(cargas.length, 1);
   assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -62,9 +62,11 @@ export function MapaTrayecto({
   const setMarcando = onMarcando;
   const [aviso, setAviso] = useState<string | null>(null);
   const [ubicando, setUbicando] = useState(false);
+  const [lugarBuscado, setLugarBuscado] = useState<LugarMapa | null>(null);
   const consultaPunto = useRef(0);
   const marcandoLugar = Boolean(seleccionLugar);
   useEffect(() => {
+    setLugarBuscado(null);
     if (!marcandoLugar) return;
     consultaPunto.current += 1;
     setUbicando(false);
@@ -160,7 +162,7 @@ export function MapaTrayecto({
         etiqueta={modoLugar ? 'Mapa para marcar el lugar de embarque' : 'Mapa para programar el trayecto'}
         centro={{ lat: 8.4, lng: -66 }} zoom={6}
         encuadre={modoLugar ? [] : extremos} claveEncuadre={[claveA, claveB].join('/')}
-        enfocar={modoLugar?.enfocar}
+        enfocar={modoLugar && lugarBuscado ? { lat: lugarBuscado.lat, lng: lugarBuscado.lng, clave: `sitio:${lugarBuscado.lat},${lugarBuscado.lng}`, zoom: 16 } : modoLugar?.enfocar}
         marcas={modoLugar?.marcas ?? marcas}
         lineas={modoLugar ? [] : [{ puntos: geometria?.puntos.map(coordenadasGoogle) ?? extremos, opacidad: geometria?.sobreCalles ? 0.85 : 0.45 }]}
         onToque={modoLugar?.onToque ?? (p => { void tocar(p.lat, p.lng); })} />
@@ -192,8 +194,10 @@ export function MapaTrayecto({
       </div>
 
       {marcandoLugar && <div className={styles.arriba}>
-        <p className={styles.indicacionLugar}>Toca el punto de embarque. Arrastra el pin para ajustarlo.</p>
+        <BuscadorSitios modo="pais" ciudades={ciudades} etiqueta="Buscar el lugar de embarque"
+          placeholder="Buscar parada, terminal o sector" onElegir={setLugarBuscado} />
       </div>}
+      {marcandoLugar && <div className={styles.abajo}><span>Toca el mapa donde se aborda y ajusta el pin.</span></div>}
       <div className={styles.abajo} hidden={marcandoLugar} aria-live="polite">
         {aviso ? (
           <span className={styles.avisoMapa}>{aviso}</span>

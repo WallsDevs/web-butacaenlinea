@@ -405,7 +405,7 @@ export const crearUsuarioEmpresa = (datos: {
   username: string;
   password: string;
   nombreCorto: string;
-  rol: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa';
+  rol: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa' | 'propietario';
   taquillaId?: string;
   cedula?: string;
   email?: string;
@@ -415,7 +415,7 @@ export const actualizarUsuarioEmpresa = (
   datos: {
     nombreCorto?: string;
     password?: string;
-    rol?: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa';
+    rol?: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa' | 'propietario';
     taquillaId?: string | null;
     cedula?: string;
   }
@@ -838,7 +838,7 @@ export interface MovimientoWallet {
   nota?: string | null;
 }
 export const getWallet = () =>
-  api<{ saldoBs: number; movimientos: MovimientoWallet[] }>('/api/wallet');
+  api<{ saldoBs: number; saldoPendienteDispersionBs?: number; movimientos: MovimientoWallet[] }>('/api/wallet');
 /** Con `comprobante` (captura del pago) va como multipart; sin él, JSON. */
 export const reportarRecarga = (montoBs: number, referencia: string, banco?: string, comprobante?: File | null) => {
   let body: unknown = { montoBs, referencia, banco };
@@ -1276,8 +1276,8 @@ export const guardarServicioUrbano = (
   unidadId: string,
   datos: {
     rutasUrbanaIds: string[];
-    repartoUrbano: { lineaPct: number; propietarioPct: number; conductorPct: number };
-    propietarioUsuarioId: number | null;
+    repartoUrbano?: { lineaPct: number; propietarioPct: number; conductorPct: number };
+    propietarioUsuarioId?: number | null;
   }
 ) => api<{ guardado: boolean }>(`/api/unidades/${unidadId}/servicio-urbano`, { method: 'POST', body: datos });
 
@@ -1399,7 +1399,7 @@ export const pagarCobroTaquilla = (documentId: string) =>
 // Retiros
 export const solicitarRetiro = (montoBs: number, datosPago: string) =>
   api<{ movimientoId: string }>('/api/wallet/retiros', { method: 'POST', body: { montoBs, datosPago } });
-export const getWalletLinea = () => api<{ saldoBs: number; movimientos: MovimientoWallet[] }>('/api/empresa/wallet');
+export const getWalletLinea = () => api<{ saldoBs: number; disponibleBs?: number; movimientos: MovimientoWallet[] }>('/api/empresa/wallet');
 export interface RepartoConductor {
   lineaId: number; linea: string; conductorId: number | null; conductor: string | null;
   urbanos: number; extraurbanos: number; cobradoBs: number; conductorBs: number;
@@ -1461,6 +1461,8 @@ export type EstadoContrato = 'vigente' | 'por_vencer' | 'vencido';
 export interface Contrato {
   documentId: string;
   linea: { documentId: string; nombre: string; slug: string };
+  central?: { documentId: string; nombre: string } | null;
+  politicaReparto?: import('./organizacion').PoliticaReparto | null;
   version: number;
   plan: ClavePlan;
   modulos: ClaveModulo[];
@@ -1480,6 +1482,8 @@ export interface Contrato {
 export interface ResumenContratoLinea {
   linea: { documentId: string; nombre: string; slug: string; activa: boolean };
   contrato: Contrato | null;
+  central?: { documentId: string; nombre: string } | null;
+  excepcionReparto?: (import('./organizacion').PoliticaReparto & { contratoId: string }) | null;
 }
 /** Lo que ve el personal de una línea: `sinContrato` y `vencido` = nada abierto. */
 export interface MiContrato {
@@ -1495,7 +1499,8 @@ export const getCatalogoPlanes = () => api<PlanCatalogo[]>('/api/admin/contratos
 export const getAdminContratos = () => api<ResumenContratoLinea[]>('/api/admin/contratos');
 export const getHistorialContratos = (lineaId: string) => api<Contrato[]>(`/api/admin/contratos/linea/${lineaId}`);
 export const crearContrato = (datos: {
-  lineaId: string;
+  lineaId?: string;
+  centralId?: string;
   plan?: ClavePlan;
   modulos: ClaveModulo[];
   comisionPct: number;
@@ -1504,6 +1509,7 @@ export const crearContrato = (datos: {
   vigenteDesde?: string;
   plazoMeses?: number | null;
   notas?: string;
+  politicaReparto?: import('./organizacion').PoliticaReparto;
 }) => api<Contrato>('/api/admin/contratos', { method: 'POST', body: datos });
 export const getMiContrato = () => api<MiContrato>('/api/contratos/mio');
 
@@ -1512,6 +1518,7 @@ export type EstadoFactura = 'pendiente' | 'por_verificar' | 'pagada' | 'vencida'
 export interface Factura {
   documentId: string;
   linea: { documentId: string; nombre: string; slug: string };
+  central?: { documentId: string; nombre: string } | null;
   contratoDocumentId: string;
   periodo: string;
   buses: number;
@@ -1527,7 +1534,7 @@ export interface Factura {
   pagoReportadoEn: string | null;
   verificadaEn: string | null;
   notaRechazo: string | null;
-  detalle: { documentId: string; numero: string; placa: string | null; estado: string }[] | null;
+  detalle: { documentId: string; numero: string; placa: string | null; estado: string; linea?: string }[] | null;
 }
 export const getAdminFacturas = (params?: { estado?: string; linea?: string }) => {
   const q = new URLSearchParams();
@@ -1544,9 +1551,9 @@ export const vencerFacturas = () =>
   api<{ vencidas: number }>('/api/admin/facturas/vencer', { method: 'POST', body: {} });
 export const verificarFactura = (documentId: string, aprobada: boolean, nota?: string) =>
   api<Factura>(`/api/admin/facturas/${documentId}/verificar`, { method: 'POST', body: { aprobada, nota } });
-export const getMisFacturas = () => api<Factura[]>('/api/empresa/facturas');
-export const reportarPagoFactura = (documentId: string, referencia: string, banco?: string) =>
-  api<Factura>(`/api/empresa/facturas/${documentId}/pagar`, { method: 'POST', body: { referencia, banco } });
+export const getMisFacturas = (titular: 'empresa' | 'central' = 'empresa') => api<Factura[]>(`/api/${titular}/facturas`);
+export const reportarPagoFactura = (documentId: string, referencia: string, banco?: string, titular: 'empresa' | 'central' = 'empresa') =>
+  api<Factura>(`/api/${titular}/facturas/${documentId}/pagar`, { method: 'POST', body: { referencia, banco } });
 
 // ── Rastreo de la flota (Mantenimiento y Urbano) ─────────────────────────────
 export interface UnidadEnVivo {

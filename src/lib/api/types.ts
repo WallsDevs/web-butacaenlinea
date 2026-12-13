@@ -685,6 +685,7 @@ export interface UsuarioSesion {
   documento?: string;
   role?: { type: string; name: string };
   linea?: { documentId: string; nombre: string; slug: string };
+  central?: { documentId: string; nombre: string } | null;
   taquilla?: { documentId: string; nombre: string; serieFolio: string };
 }
 

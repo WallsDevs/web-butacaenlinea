@@ -25,6 +25,7 @@ export function WalletEmpresa() {
   const [error, setError] = useState<string | null>(null);
 
   const { data: wallet, error: errorWallet } = useQuery({ queryKey: ['wallet-linea'], queryFn: getWalletLinea, retry: 1 });
+  const disponible = wallet?.disponibleBs ?? wallet?.saldoBs;
   const { data: cuentas } = useQuery({ queryKey: ['cuentas-retiro'], queryFn: getCuentasRetiro });
   const elegida = (cuentas ?? []).find((c) => c.id === cuentaId) ?? (cuentas ?? []).find((c) => c.predeterminada) ?? cuentas?.[0];
 
@@ -40,7 +41,7 @@ export function WalletEmpresa() {
       setMensaje(null);
       if (e instanceof ApiError && e.code === 'saldo_insuficiente') {
         const d = e.details as { disponibleBs?: number };
-        setError(`Saldo insuficiente: disponible ${bs(d?.disponibleBs ?? wallet?.saldoBs ?? 0)} (descontando retiros ya en proceso).`);
+        setError(`Puedes retirar hasta ${bs(d?.disponibleBs ?? disponible ?? 0)}.`);
       } else {
         setError('No se pudo solicitar el retiro. Revisa el monto.');
       }
@@ -50,9 +51,9 @@ export function WalletEmpresa() {
   return (
     <section className={`${css.caja} ${css.balance}`}>
       <h2 className={css.titulo}>Saldo disponible</h2>
-      <strong>{wallet ? bs(wallet.saldoBs) : errorWallet ? '—' : '…'}</strong>
+      <strong>{disponible != null ? bs(disponible) : errorWallet ? '—' : '…'}</strong>
       <p className={css.nota}>
-        {errorWallet ? 'No se pudo consultar el saldo de la línea.' : 'Saldo neto después de la comisión de Butaca.'}
+        {errorWallet ? 'No se pudo consultar el saldo de la línea.' : 'Monto disponible para retiros manuales.'}
       </p>
 
       {mensaje && (

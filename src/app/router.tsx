@@ -86,6 +86,12 @@ const AdminCiudades = lazy(() => import('../features/admin/AdminCiudades'));
 const AdminIntegraciones = lazy(() => import('../features/admin/AdminIntegraciones'));
 const AdminConectores = lazy(() => import('../features/admin/AdminConectores'));
 const AdminContratos = lazy(() => import('../features/admin/AdminContratos'));
+const AdminCentrales = lazy(() => import('../features/admin/AdminCentrales'));
+const AdminBiblioteca = lazy(() => import('../features/admin/AdminBiblioteca'));
+const AdminDispersion = lazy(() => import('../features/admin/AdminDispersion'));
+const Central = lazy(() => import('../features/organizacion/Central'));
+const Propietario = lazy(() => import('../features/organizacion/Propietario'));
+const Dispersion = lazy(() => import('../features/organizacion/Dispersion'));
 const AdminFacturas = lazy(() => import('../features/admin/AdminFacturas'));
 const EmpresaFacturas = lazy(() => import('../features/empresa/EmpresaFacturas'));
 const FichaUnidad = lazy(() => import('../features/flota/FichaUnidad'));
@@ -195,6 +201,9 @@ export const router = createBrowserRouter([
           { path: 'pasajeros', element: <AdminPasajeros /> },
           { path: 'demanda', element: <AdminDemanda /> },
           { path: 'contratos', element: <AdminContratos /> },
+          { path: 'centrales', element: <AdminCentrales /> },
+          { path: 'biblioteca', element: <AdminBiblioteca /> },
+          { path: 'dispersion', element: <AdminDispersion /> },
           { path: 'integraciones', element: <AdminIntegraciones /> },
           { path: 'conectores', element: <AdminConectores /> },
           { path: 'liquidaciones', element: <AdminLiquidaciones /> },
@@ -208,6 +217,10 @@ export const router = createBrowserRouter([
           { path: 'seguridad', element: <AdminSeguridad /> },
         ],
       },
+      { path: '/central', element: <RequireAuth roles={['central']}><Central /></RequireAuth> },
+      { path: '/central/facturas', element: <RequireAuth roles={['central']}><EmpresaFacturas titular="central" /></RequireAuth> },
+      { path: '/propietario', element: <RequireAuth roles={['propietario']}><Propietario /></RequireAuth> },
+      { path: '/dispersion', element: <RequireAuth roles={['propietario', 'chofer']}><Dispersion /></RequireAuth> },
       {
         path: '/cuenta',
         element: (
@@ -327,7 +340,7 @@ export const router = createBrowserRouter([
       {
         path: '/perfil',
         element: (
-          <RequireAuth roles={['cliente', 'empresa', 'fiscal', 'cajero', 'chofer', 'colector', 'superadmin']}>
+          <RequireAuth roles={['cliente', 'empresa', 'fiscal', 'cajero', 'chofer', 'colector', 'superadmin', 'central', 'propietario']}>
             <Perfil />
           </RequireAuth>
         ),

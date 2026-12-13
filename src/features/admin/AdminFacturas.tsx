@@ -152,7 +152,7 @@ function FilaFactura({
   return (
     <tr>
       <td style={{ fontWeight: 600, textTransform: 'capitalize' }}>{nombreDePeriodo(f.periodo)}</td>
-      <td>{f.linea.nombre}</td>
+      <td>{f.central?.nombre ?? f.linea.nombre}</td>
       <td style={{ color: 'var(--text-soft)' }}>
         {f.buses} <span style={{ fontSize: 12, color: 'var(--text-faint)' }}>× {usd(f.montoBusUsd)}</span>
       </td>
@@ -191,7 +191,7 @@ function FilaFactura({
               style={{ fontSize: 13, padding: '10px 16px' }}
               disabled={verificar.isPending}
               onClick={() => {
-                if (confirm(`¿Confirmas que ${f.linea.nombre} pagó ${usd(f.montoUsd)} (ref. ${f.referencia})?`)) {
+                if (confirm(`¿Confirmas que ${f.central?.nombre ?? f.linea.nombre} pagó ${usd(f.montoUsd)} (ref. ${f.referencia})?`)) {
                   verificar.mutate({ id: f.documentId, aprobada: true });
                 }
               }}

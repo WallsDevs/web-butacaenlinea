@@ -29,6 +29,10 @@ import modal from './ModalRutaViaje.module.css';
 import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { IconoNav } from '../../app/iconos';
+import { DialogoCatalogo } from '../../components/ui/DialogoCatalogo';
+import { getRutasBiblioteca, prepararRutaBiblioteca } from '../../lib/api/biblioteca';
+import { claveLugar, errorCatalogo as errorBiblioteca, useActualizarCatalogo } from '../../lib/api/lugares';
+import org from '../organizacion/Organizacion.module.css';
 
 
 const NUEVA: FormRuta = {
@@ -161,6 +165,9 @@ export default function EmpresaRutas({ abrirNueva = 0, tipoParaSalida, edicion, 
   const ciudadOficial = (t: string) => (ciudades ?? []).find((c) => normalizar(c.nombre) === normalizar(t))?.nombre ?? null;
   const [filtro, setFiltro] = useState<Filtro>('todas');
   const [buscar, setBuscar] = useState('');
+  const [bibliotecaAbierta, abrirBiblioteca] = useState(false);
+  const [buscarBiblioteca, setBuscarBiblioteca] = useState('');
+  const actualizarCatalogo = useActualizarCatalogo();
 
   const slug = useAuth((s) => s.usuario)?.linea?.slug;
   const consultaRutas = useQuery({ queryKey: ['rutas', slug, 'catalogo'], queryFn: () => getRutasDeLinea(slug), enabled: conBoleteria && !tipoParaSalida });
@@ -184,6 +191,28 @@ export default function EmpresaRutas({ abrirNueva = 0, tipoParaSalida, edicion, 
       : 'No se pudo guardar.';
   const consultaUrbanas = useQuery({ queryKey: ['rutas-urbanas', slug], queryFn: getRutasUrbanas, enabled: conUrbanas && (!tipoParaSalida || tipoParaSalida === 'urbano') });
   const urbanas = conUrbanas ? consultaUrbanas.data : undefined;
+  const biblioteca = useQuery({ queryKey: ['biblioteca-rutas', slug], queryFn: () => getRutasBiblioteca(), enabled: bibliotecaAbierta, staleTime: 30_000 });
+  const importar = useMutation({
+    mutationFn: prepararRutaBiblioteca,
+    onSuccess: async plantilla => {
+      await actualizarCatalogo();
+      abrirBiblioteca(false);
+      if (plantilla.tipo === 'urbano' && conUrbanas) {
+        setErrorUrbana(null);
+        setForm(null);
+        setFormUrbana({ ...nuevaFormUrbana(), nombre: plantilla.nombre, circuito: plantilla.circuito,
+          paradas: plantilla.lugares.map((l, i) => ({ lugarId: l.id, nombre: l.nombre, lat: l.lat!, lng: l.lng!, orden: i + 1 })) });
+      } else if (plantilla.tipo !== 'urbano' && permiteProgramadas) {
+        const origen = plantilla.lugares[0];
+        const destino = plantilla.lugares[plantilla.lugares.length - 1];
+        setErrorRutaViaje(null);
+        setFormUrbana(null);
+        setForm({ ...NUEVA, tipoViaje: plantilla.tipo, origen: origen.ciudad ?? '', destino: destino.ciudad ?? '', idaYVuelta: plantilla.idaYVuelta,
+          origenLugarId: origen.id, destinoLugarId: destino.id, origenLugar: origen, destinoLugar: destino,
+          paradas: plantilla.lugares.slice(1, -1).map((l, i) => ({ lugarId: l.id, nombre: l.nombre, ciudad: l.ciudad, orden: i + 1 })) });
+      }
+    },
+  });
   const guardarUrbana = useMutation({
     mutationFn: (f: FormUrbana) =>
       guardarRutaUrbana(f.documentId, {
@@ -416,7 +445,12 @@ export default function EmpresaRutas({ abrirNueva = 0, tipoParaSalida, edicion, 
             <h2 id="titulo-catalogo">Catálogo de rutas</h2>
             {!cargando && !errorCatalogo && <p aria-live="polite">{visibles.length} {visibles.length === 1 ? 'ruta' : 'rutas'}{filtrado ? ` de ${filas.length}` : ' en la línea'}</p>}
           </div>
-          {filtrado && <button type="button" className={panel.restablecer} onClick={() => { setFiltro('todas'); setBuscar(''); }}>Restablecer filtros</button>}
+          <div className={org.acciones}>
+            {filtrado && <button type="button" className={panel.restablecer} onClick={() => { setFiltro('todas'); setBuscar(''); }}>Restablecer filtros</button>}
+            {(conUrbanas || permiteProgramadas) && <button type="button" className={ui.btnSecondary} onClick={() => {
+              importar.reset(); setBuscarBiblioteca(''); abrirBiblioteca(true);
+            }}>Usar ruta de la biblioteca</button>}
+          </div>
         </header>
         <div className={panel.filtros}>
           <label className={panel.campo}>Tipo de ruta
@@ -494,6 +528,23 @@ export default function EmpresaRutas({ abrirNueva = 0, tipoParaSalida, edicion, 
           </div>
         )}
       </section>}
+
+      {bibliotecaAbierta && <DialogoCatalogo titulo="Elegir ruta de la biblioteca" cerrar={() => { if (!importar.isPending) abrirBiblioteca(false); }}>
+        <div className={org.formulario}>
+          <label className={ui.field}><span>Buscar ruta</span><input className={ui.fieldInput} type="search" autoFocus
+            placeholder="Nombre o ciudad" value={buscarBiblioteca} onChange={e => setBuscarBiblioteca(e.target.value)} /></label>
+          {biblioteca.isPending && <p role="status">Cargando rutas…</p>}
+          {biblioteca.isError && <p role="alert" className={org.error}>No se pudo cargar la biblioteca.</p>}
+          {importar.isError && <p role="alert" className={org.error}>{errorBiblioteca(importar.error)}</p>}
+          <ul className={org.lista}>{(Array.isArray(biblioteca.data) ? biblioteca.data : []).filter(r =>
+            (r.tipo === 'urbano' ? conUrbanas : permiteProgramadas) && claveLugar([r.nombre, ...r.lugares.map(l => l.ciudad)].join(' ')).includes(claveLugar(buscarBiblioteca)))
+            .map(r => <li className={org.fila} key={r.documentId}>
+              <div><strong>{r.nombre}</strong><p className={org.suave}>{TIPOS_RUTA[r.tipo === 'urbano' ? 'urbana' : r.tipo]} · {r.lugares.length} lugares</p></div>
+              <button className={ui.btnPrimary} disabled={importar.isPending} onClick={() => importar.mutate(r.documentId)}>Usar ruta</button>
+            </li>)}</ul>
+          {biblioteca.data?.length === 0 && <p className={org.suave}>Todavía no hay rutas publicadas en la biblioteca.</p>}
+        </div>
+      </DialogoCatalogo>}
 
       {formUrbana && (
         <EditorRutaUrbana

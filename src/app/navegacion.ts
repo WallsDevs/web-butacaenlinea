@@ -36,15 +36,19 @@ export const MENU_ADMIN: EntradaNav[] = [
   {
     id: 'clientes',
     label: 'Clientes',
-    items: [sec('Empresas', '/admin/empresas'), sec('Pasajeros', '/admin/pasajeros'), sec('Demanda', '/admin/demanda'), sec('Contratos', '/admin/contratos'), sec('Integraciones', '/admin/integraciones'), sec('Conectores', '/admin/conectores')],
+    items: [sec('Empresas', '/admin/empresas'), sec('Centrales', '/admin/centrales'), sec('Pasajeros', '/admin/pasajeros'), sec('Demanda', '/admin/demanda'), sec('Contratos', '/admin/contratos'), sec('Integraciones', '/admin/integraciones'), sec('Conectores', '/admin/conectores')],
   },
   {
     id: 'finanzas',
     label: 'Finanzas',
-    items: [sec('Pagos', '/admin/pagos'), sec('Saldos', '/admin/saldo'), sec('Tarjetas NFC', '/admin/tarjetas-nfc'), sec('Liquidaciones', '/admin/liquidaciones'), sec('Facturas', '/admin/facturas'), sec('Tasas', '/admin/tasas')],
+    items: [sec('Pagos', '/admin/pagos'), sec('Saldos', '/admin/saldo'), sec('Cuentas de dispersión', '/admin/dispersion'), sec('Tarjetas NFC', '/admin/tarjetas-nfc'), sec('Liquidaciones', '/admin/liquidaciones'), sec('Facturas', '/admin/facturas'), sec('Tasas', '/admin/tasas')],
   },
-  { id: 'sistema', label: 'Sistema', items: [sec('Ciudades', '/admin/ciudades'), sec('Auditoría', '/admin/auditoria'), sec('Seguridad', '/admin/seguridad')] },
+  { id: 'sistema', label: 'Sistema', items: [sec('Biblioteca de rutas', '/admin/biblioteca'), sec('Ciudades', '/admin/ciudades'), sec('Auditoría', '/admin/auditoria'), sec('Seguridad', '/admin/seguridad')] },
 ];
+
+export const MENU_CENTRAL = [sec('Líneas y reportes', '/central'), sec('Facturas', '/central/facturas')];
+export const MENU_PROPIETARIO = [sec('Mis unidades', '/propietario'), sec('Dispersión', '/dispersion')];
+export const MENU_CONDUCTOR_WEB = [sec('Conductor', '/app-conductor'), sec('Dispersión', '/dispersion')];
 
 /**
  * Empresa: UN solo menú para todo lo que su administrador puede hacer —gestión,

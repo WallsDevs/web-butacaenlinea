@@ -13,6 +13,8 @@ export interface LugarEmbarque {
   lng: number | null;
   activo: boolean;
   rampas: RampaEmbarque[];
+  bibliotecaId?: number | null;
+  revisionBiblioteca?: 'pendiente' | 'descartada' | null;
 }
 type DatosLugar = Pick<LugarEmbarque, 'tipo' | 'nombre' | 'ciudad' | 'lat' | 'lng'>;
 const base = '/api/empresa/lugares';
@@ -50,6 +52,12 @@ export function errorCatalogo(error: unknown) {
       case 'coordenadas_invalidas': return 'Selecciona una ubicación en Venezuela o quita ambas coordenadas.';
       case 'ciudad_desconocida': return 'Selecciona una ciudad de la lista.';
       case 'lugar_en_uso': return 'Este cambio es incompatible con una ruta que usa el lugar. Revisa la ruta antes de cambiarlo.';
+      case 'lugar_biblioteca_repetido': return 'Este lugar ya existe en la biblioteca compartida.';
+      case 'lugar_biblioteca_parecido': return 'Revisa los lugares cercanos antes de guardar.';
+      case 'lugar_compartido': return 'Los datos de este lugar se actualizan desde la biblioteca compartida.';
+      case 'fusion_incompatible': return 'Selecciona un lugar del mismo tipo y ciudad.';
+      case 'lugares_ruta_incompatibles': return 'Revisa el tipo y la ciudad de los lugares elegidos.';
+      case 'ruta_biblioteca_no_disponible': return 'La ruta tiene lugares archivados o sustituidos. Elige otra ruta.';
       case 'lugar_invalido': return 'Revisa el nombre, la ciudad y la ubicación del lugar.';
       case 'rampa_invalida': return 'Revisa el nombre de la rampa y el terminal seleccionado.';
     }
