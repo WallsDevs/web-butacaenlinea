@@ -100,7 +100,6 @@ export default function MarketplaceHome() {
           <nav className={css.navegacion}>
             <span className={css.navHorizontal}>
               <a className={css.navLink} href="/pasajes">Pasajes</a>
-              <a className={css.navLink} href="/busetas">Busetas</a>
               <a className={css.navLink} href="#kilometros">Kilómetros</a>
               <a className={css.navLink} href="#nosotros">Quiénes somos</a>
             </span>
@@ -125,7 +124,6 @@ export default function MarketplaceHome() {
             <div className={css.menuMovil} onClick={() => setMenuAbierto(false)}>
               <a href="/pasajes" onClick={(e) => { e.preventDefault(); navigate('/pasajes'); }}>Pasajes por ciudad</a>
               <a href="#salidas">Salidas</a>
-              <a href="/busetas">Busetas</a>
               <a href="#kilometros">Kilómetros</a>
               <a href="#nosotros">Quiénes somos</a>
               <a href="/ayuda" onClick={(e) => { e.preventDefault(); navigate('/ayuda'); }}>Ayuda</a>

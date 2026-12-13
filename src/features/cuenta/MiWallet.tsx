@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../stores/auth';
 import { getMetodosPago, getPagoMovilPlataforma, getWallet, reportarRecarga } from '../../lib/api/endpoints';
@@ -12,6 +12,7 @@ import ui from '../../components/ui/ui.module.css';
 import css from './FinanzasPasajero.module.css';
 import { PaginaPasajero } from './CuentaLayout';
 import { useGuia } from '../guia/useGuia';
+import MetodosPago from './MetodosPago';
 
 const NOMBRE_MOV: Record<string, string> = {
   recarga: 'Recarga',
@@ -27,6 +28,11 @@ const nombreMov = (m: { tipo: string; unidad?: string | null }) =>
   m.tipo === 'pasaje' ? (m.unidad ? 'Pasaje urbano' : 'Boleto de viaje') : (NOMBRE_MOV[m.tipo] ?? m.tipo);
 
 const bs = (n: number) => `Bs ${n.toLocaleString('es-VE', { minimumFractionDigits: 2 })}`;
+function mostrarMetodos() {
+  const panel = document.getElementById('metodos-de-pago');
+  panel?.focus({ preventScroll: true });
+  panel?.scrollIntoView({ block: 'start' });
+}
 /** «100,50» y «1.250,00» (como se escribe aquí) valen igual que «100.50». */
 const montoDe = (texto: string): number => {
   const limpio = texto.trim().replace(/\s/g, '');
@@ -42,7 +48,10 @@ const montoDe = (texto: string): number => {
 export default function MiWallet() {
   const usuarioId = useAuth(s => s.usuario?.id);
   useSeo('Mi saldo — Butaca En Línea', undefined, { noindex: true });
-  const navigate = useNavigate();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash === '#metodos-de-pago') mostrarMetodos();
+  }, [hash]);
   const queryClient = useQueryClient();
   const [recargando, setRecargando] = useState(false);
   const dialogo = useRef<HTMLDialogElement>(null);
@@ -64,8 +73,9 @@ export default function MiWallet() {
   });
   const { data: pagoMovil, isLoading: cargandoPagoMovil } = useQuery({ queryKey: ['pago-movil-plataforma'], queryFn: getPagoMovilPlataforma, staleTime: 300_000 });
   // Sus métodos guardados en bolívares: desde cuál pagó, para que la plataforma ubique el pago
-  const { data: metodosGuardados } = useQuery({ queryKey: ['metodos-pago'], queryFn: getMetodosPago, staleTime: 300_000 });
-  const metodosBs = (metodosGuardados ?? []).filter((m) => m.tipo === 'pago_movil' || m.tipo === 'transferencia');
+  const claveMetodos = ['metodos-pago', usuarioId];
+  const metodos = useQuery({ queryKey: claveMetodos, queryFn: getMetodosPago, staleTime: 300_000 });
+  const metodosBs = (metodos.data ?? []).filter((m) => m.tipo === 'pago_movil' || m.tipo === 'transferencia');
   const metodoDesde = metodosBs.find((m) => m.documentId === form.desde) ?? metodosBs.find((m) => m.predeterminado) ?? metodosBs[0];
   const bancoReportado = metodoDesde ? [metodoDesde.banco, metodoDesde.telefonoPago].filter(Boolean).join(' · ') : '';
   // Solo se puede reportar con una cuenta de la plataforma publicada y un método propio guardado
@@ -127,11 +137,11 @@ export default function MiWallet() {
         {aviso && <p className={css.aviso} role="status">{aviso}</p>}
 
         <nav aria-label="Opciones de saldo" className={css.enlaces}>
-          <Link data-guia="wallet-metodos" to="/cuenta/metodos">Mis métodos de pago</Link>
-          <Link to="/busetas">Busetas en vivo</Link>
           <button type="button" onClick={() => iniciarGuia('recargar')}>¿Cómo recargo?</button>
           <button type="button" onClick={() => iniciarGuia('pagar-buseta')}>¿Cómo pago la buseta?</button>
         </nav>
+
+        <MetodosPago key={usuarioId} consulta={metodos} onCambio={() => queryClient.invalidateQueries({ queryKey: claveMetodos })} />
 
         <section data-guia="wallet-movimientos" className={css.panel} aria-labelledby="titulo-movimientos">
           <h2 className={css.titulo} id="titulo-movimientos">Movimientos</h2>
@@ -279,8 +289,13 @@ export default function MiWallet() {
                 {reportar.isPending ? 'Reportando…' : 'Reportar recarga'}
               </button>
             ) : pagoMovil && !cargandoPagoMovil ? (
-              <button className={ui.btnPrimary} onClick={() => navigate('/cuenta/metodos')}>
-                Guardar mi método de pago
+              <button type="button" className={ui.btnPrimary} onClick={() => {
+                dialogo.current?.close();
+                setRecargando(false);
+                limpiar();
+                mostrarMetodos();
+              }}>
+                Ir a métodos de pago
               </button>
             ) : null}
           </div>

@@ -10,6 +10,7 @@ import { fechaConAnio, fechaCorta, fechaParaInput, rangoDia, hoyISO } from '../.
 import { Cargando, PantallaCarga } from '../../components/ui/PantallaCarga';
 import { Isotipo } from '../../components/brand/LogoMark';
 import { IconoNav } from '../../app/iconos';
+import { useAuth } from '../../stores/auth';
 import { useBooking } from './useBooking';
 import { TarjetaSalida } from './TarjetaSalida';
 import { PanelAsientos } from './inicio/PanelAsientos';
@@ -56,7 +57,7 @@ function EstadoBusqueda({ modalidad, titulo, detalle, acciones, error, sinPasaje
   );
 }
 
-function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
+function TarjetaRutaUrbana({ ruta, conSesion }: { ruta: RutaUrbanaPublica; conSesion: boolean }) {
   const activas = ruta.busetasEnCamino;
   const modo = modoTarifaDe(ruta);
   const { tarifaCortaBs, tarifaLargaBs } = ruta;
@@ -78,12 +79,14 @@ function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
         <dt>Desde</dt><dd>{ruta.puntoEmbarque?.nombre || ruta.origen || 'Por confirmar'}</dd>
         {ruta.destino && <><dt>Hasta</dt><dd>{ruta.destino}</dd></>}
       </dl>
-      <div className={formulario.servicioRuta}>
-        <span className={formulario.busetasActivas} data-activa={activas > 0}>
-          {activas > 0 ? `${activas} ${activas === 1 ? 'buseta' : 'busetas'} en vivo` : 'Sin busetas en vivo'}
-        </span>
+      {(conSesion || ruta.paradas > 0) && <div className={formulario.servicioRuta}>
+        {conSesion && (
+          <span className={formulario.busetasActivas} data-activa={activas > 0}>
+            {activas > 0 ? `${activas} ${activas === 1 ? 'buseta' : 'busetas'} en vivo` : 'Sin busetas en vivo'}
+          </span>
+        )}
         {ruta.paradas > 0 && <small>{ruta.paradas} {ruta.paradas === 1 ? 'parada' : 'paradas'}</small>}
-      </div>
+      </div>}
       <div className={formulario.pieRuta}>
         <div className={formulario.tarifaRuta}>
           {tarifas.length > 0 ? tarifas.map(({ etiqueta, monto }) => (
@@ -93,9 +96,11 @@ function TarjetaRutaUrbana({ ruta }: { ruta: RutaUrbanaPublica }) {
             </div>
           )) : <small>Tarifa por confirmar</small>}
         </div>
-        <Link className={formulario.mapaRuta} to={`/mapa/${ruta.documentId}`} aria-label={`Ver recorrido de ${ruta.nombre}`}>
-          <IconoNav id="busetas" size={16}/> Ver recorrido
-        </Link>
+        {conSesion && (
+          <Link className={formulario.mapaRuta} to={`/mapa/${ruta.documentId}`} aria-label={`Ver recorrido de ${ruta.nombre}`}>
+            <IconoNav id="busetas" size={16}/> Ver recorrido
+          </Link>
+        )}
       </div>
     </li>
   );
@@ -139,7 +144,14 @@ export function BuscadorPasajes({ enPanel = false, modalidad = 'Nacional', elegi
   const programadas = useQuery({
     queryKey: ['rutas-publicas', 'trayectos', tipoViaje], queryFn: () => getTrayectosPasajes(tipoViaje), enabled: !urbano,
   });
-  const urbanas = useQuery({ queryKey: ['rutas-urbanas-publicas', 'inicio'], queryFn: ({ signal }) => getCatalogoRutasUrbanas(signal), enabled: urbano, refetchInterval: urbano ? 15_000 : false });
+  const pasajeroId = useAuth(s => s.jwt && s.usuario?.role?.type === 'cliente' ? s.usuario.id : undefined);
+  const conSesion = pasajeroId !== undefined;
+  const urbanas = useQuery({
+    queryKey: ['rutas-urbanas-publicas', 'inicio', pasajeroId],
+    queryFn: ({ signal }) => getCatalogoRutasUrbanas(conSesion, signal),
+    enabled: urbano,
+    refetchInterval: conSesion ? 15_000 : false,
+  });
   const catalogo = urbano ? urbanas : programadas;
   const rutas = catalogo.data;
   const seleccion = modalidad === 'Nacional' ? criterios : trayectos[modalidad];
@@ -277,7 +289,7 @@ export function BuscadorPasajes({ enPanel = false, modalidad = 'Nacional', elegi
             {!hayResultados && estadoResultados()}
             {recorridos.length > 0 && (
               <ul className={`${formulario.filasResultados} ${formulario.listaUrbana}`} aria-labelledby="titulo-resultados" tabIndex={0}>
-                {recorridos.map(r => <TarjetaRutaUrbana key={r.documentId} ruta={r}/>)}
+                {recorridos.map(r => <TarjetaRutaUrbana key={r.documentId} ruta={r} conSesion={conSesion}/>)}
               </ul>
             )}
             {lista.length > 0 && (

@@ -10,8 +10,6 @@ const ROL: Record<string, string> = { cliente: 'Pasajero', fiscal: 'Fiscal de l√
 const enlaces = [
   { id: 'boletos', nombre: 'Mis pasajes', ruta: '/cuenta/boletos' },
   { id: 'wallet', nombre: 'Mi saldo', ruta: '/cuenta/saldo' },
-  { id: 'busetas', nombre: 'Busetas', ruta: '/busetas' },
-  { id: 'metodos', nombre: 'M√©todos de pago', ruta: '/cuenta/metodos' },
   { id: 'ayuda', nombre: 'Ayuda y tutoriales', ruta: '/ayuda' },
 ];
 

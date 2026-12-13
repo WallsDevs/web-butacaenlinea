@@ -8,20 +8,22 @@ import { Letrero } from '../../components/ui/Letrero';
 import { IconoNav } from '../../app/iconos';
 import { bolivares as bs, modoTarifaDe } from '../../lib/urbano';
 import { Isotipo } from '../../components/brand/LogoMark';
+import { useAuth } from '../../stores/auth';
 import css from './MapaRuta.module.css';
 
 const MapaRecorrido = lazy(() => import('./MapaRecorrido').then(m => ({ default: m.MapaRecorrido })));
 
 export default function MapaRuta() {
-  useSeo('Recorrido de la buseta — Butaca En Línea');
-  const { rutaId } = useParams<{ rutaId: string }>();
+  useSeo('Recorrido de la buseta — Butaca En Línea', undefined, { noindex: true });
+  const { rutaId = '' } = useParams<{ rutaId: string }>();
+  const pasajeroId = useAuth(s => s.usuario?.id);
   const [rutaMapaAbierta, setRutaMapaAbierta] = useState<string>();
   const mapaAbierto = rutaMapaAbierta !== undefined && rutaMapaAbierta === rutaId;
 
   const { data: mapa, isLoading } = useQuery({
-    queryKey: ['mapa-ruta', rutaId],
-    queryFn: () => getMapaRutaUrbana(rutaId!),
-    enabled: Boolean(rutaId),
+    queryKey: ['mapa-ruta', rutaId, pasajeroId],
+    queryFn: ({ signal }) => getMapaRutaUrbana(rutaId, signal),
+    enabled: Boolean(rutaId) && pasajeroId !== undefined,
     retry: false,
   });
 
@@ -59,7 +61,7 @@ export default function MapaRuta() {
         </div>
       </header>
 
-      <BusetasCercanas key={rutaId} rutaId={rutaId} paradas={paradas} />
+      <BusetasCercanas key={`${pasajeroId}/${rutaId}`} rutaId={rutaId} paradas={paradas} />
 
       <div className={css.detalle}>
         <section className={css.panelMapa} aria-labelledby="titulo-mapa" data-abierto={mapaAbierto}>
