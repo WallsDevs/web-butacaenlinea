@@ -3,12 +3,12 @@ import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { asignarChoferUnidad, getChoferes, getUnidades } from '../../lib/api/endpoints';
-import { ApiError } from '../../lib/api/client';
 import { useModulos } from '../../lib/useModulos';
 import { useSeo } from '../../lib/seo';
 import { useAuth } from '../../stores/auth';
 import { TurnosUnidad } from '../flota/TurnosUnidad';
 import EmpresaSalidas from './EmpresaSalidas';
+import { mensajeDeError } from './salidasErrores';
 import FlotaEnVivo from './FlotaEnVivo';
 import ui from '../../components/ui/ui.module.css';
 import panel from './GestionLinea.module.css';
@@ -58,8 +58,7 @@ function Conductores({ conHistorial }: { conHistorial: boolean }) {
             </label>
           </div>
           <div className={panel.pieForm}>
-            {guardar.isError ? <p role="alert" className={panel.aviso}>{guardar.error instanceof ApiError && guardar.error.code === 'unidad_con_turno_abierto'
-              ? 'Esta unidad tiene un turno abierto. El conductor debe cerrarlo antes del relevo.' : 'No se pudo guardar la asignación.'}</p>
+            {guardar.isError ? <p role="alert" className={panel.aviso}>{mensajeDeError(guardar.error)}</p>
               : guardar.isSuccess ? <p role="status">Asignación guardada.</p>
               : unidad && !actual && <p className={panel.aviso}>Asigna un conductor para que esta buseta pueda iniciar turno.</p>}
             <button type="submit" className={ui.btnPrimary} disabled={!unidad || eleccion === null || eleccion === actual || guardar.isPending}>

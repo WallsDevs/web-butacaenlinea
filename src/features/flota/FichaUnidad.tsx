@@ -11,7 +11,7 @@ import {
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { IconoNav } from '../../app/iconos';
 import { capacidadPiso } from '../../lib/asientos';
-import { ApiError } from '../../lib/api/client';
+import { mensajeDeError } from '../empresa/salidasErrores';
 import { fechaCorta, hora } from '../../lib/time';
 import { useAuth } from '../../stores/auth';
 import { TurnosUnidad } from './TurnosUnidad';
@@ -213,8 +213,7 @@ export default function FichaUnidad() {
               : 'Asigna un conductor a esta buseta para que pueda iniciar el turno de una salida programada.'}
           </p>
           {asignarChofer.isError && <p role="alert" style={{ color: 'var(--bad-text)', marginTop: 6 }}>
-            {asignarChofer.error instanceof ApiError && asignarChofer.error.code === 'unidad_con_turno_abierto'
-              ? 'Cierra el turno de esta unidad antes de cambiar su conductor.' : 'No se pudo cambiar el conductor asignado.'}
+            {mensajeDeError(asignarChofer.error)}
           </p>}
           {unidad.choferAsignado && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginTop: 12 }}>

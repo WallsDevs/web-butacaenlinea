@@ -217,7 +217,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
           <button type="button" className={styles.cerrar} onClick={cerrar} disabled={crear.isPending} aria-label="Cerrar">✕</button>
         </div>
 
-        <div className={styles.modalCuerpo} inert={crear.isPending}>
+        <div className={styles.modalCuerpo} inert={crear.isPending} onChange={() => setError(null)}>
           <section className={styles.seccion}>
             <h3 className={styles.rotulo} id="titulo-tipo-salida">Tipo de salida</h3>
             <div className={styles.tiposSalida} role="group" aria-labelledby="titulo-tipo-salida">
@@ -285,7 +285,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
               : flota.isError ? <p className={styles.nota} role="alert">No se pudieron cargar las unidades. <button className={styles.enlace} type="button" onClick={() => void flota.refetch()}>Reintentar</button></p>
               : unidad && !unidad.choferAsignado
                 ? <p className={styles.aviso} role="status">La unidad {unidad.numero} está sin conductor. Asígnale uno a la unidad para habilitar el turno.</p>
-                : !unidad && <p className={styles.nota}>Para iniciar el turno, la salida debe tener una unidad con conductor.</p>}
+                : !unidad && <p className={styles.nota}>Puedes guardar la salida y asignar la unidad con su conductor antes de partir.</p>}
           </section>
           <section className={styles.seccion}>
             <div className={styles.rotulo}>Cuándo sale</div>
@@ -400,6 +400,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
           {tipo !== 'nacional' && <section className={styles.seccion}>
             <DuracionTurno horas={horasTurno} cambiar={setHorasTurno} salida={salidas.length === 1 ? salidas[0].fechaHoraSalida : undefined} />
           </section>}
+          {tipo === 'nacional' && unidad && <p className={styles.nota}>La llegada estimada se usa para programar. El conductor debe cerrar el turno anterior antes de iniciar otro.</p>}
 
           {tipo !== 'urbano' && <section className={styles.seccion}>
             <div className={styles.dosColumnas}>
