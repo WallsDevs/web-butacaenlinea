@@ -10,7 +10,6 @@
   width: 100vw;
 }
 
-/* Botón de pantalla completa: bajo el zoom, con la misma factura que los controles de Leaflet */
 .pantallaCompleta {
   position: absolute;
   z-index: 500;
@@ -33,7 +32,7 @@
 /* El tablero flotante: una tarjeta que se arrastra por su cabecera y se pliega a una píldora */
 .tablero {
   position: absolute;
-  z-index: 500; /* por encima de las capas de Leaflet (400) y debajo de sus controles emergentes */
+  z-index: 500;
   width: 320px;
   max-width: calc(100% - 32px);
   max-height: calc(100% - 32px);

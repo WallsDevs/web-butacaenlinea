@@ -433,6 +433,7 @@ export const programarSalida = (datos: {
   fechaHoraSalida: string;
   rampa?: string;
   rampaId?: number | null;
+  duracionTurnoMin?: number | null;
   /** Regreso vacío u otro viaje sin pasajeros: no sale a la venta. */
   sinPasajeros?: boolean;
 }) => api<{ documentId: string }>('/api/empresa/salidas', { method: 'POST', body: datos });
@@ -447,11 +448,17 @@ export const programarSerie = (datos: {
   unidadId?: string;
   rampa?: string;
   rampaId?: number | null;
+  duracionTurnoMin?: number | null;
   sinPasajeros?: boolean;
 }) => api<{ serieId: string; creadas: number; documentIds: string[] }>('/api/empresa/salidas/serie', { method: 'POST', body: datos });
 
 export const actualizarRampaSalida = (documentId: string, rampaId: number | null) =>
   api<SalidaDto>(`/api/salidas/${documentId}`, { method: 'PUT', body: { data: { rampaId } } });
+
+export const cambiarDuracionTurno = (documentId: string, duracionTurnoMin: number | null) =>
+  api<{ duracionTurnoMin: number | null; venceTurnoEn: string | null }>(
+    `/api/empresa/salidas/${encodeURIComponent(documentId)}/duracion-turno`, { method: 'PUT', body: { duracionTurnoMin } },
+  );
 
 /** La misma unidad a varias salidas: las que no se pueden vuelven con el motivo, las demás quedan. */
 export const reasignarVarias = (documentIds: string[], cambios: { unidadId: string | null }) =>
@@ -1661,17 +1668,49 @@ export interface TurnoDeUnidad {
   tipoViaje: string;
   abiertoEn: string | null;
   cerradoEn: string | null;
+  venceEn?: string | null;
   conductor: string | null;
   unidad: string | null;
   ruta: string | null;
+  rutaId?: string | null;
   km: number;
-  cierre: { pasajeros: number; cobradoBs: number } | null;
+  vueltas?: number;
+  cierre: { pasajeros: number; cobradoBs: number; motivo?: string } | null;
+}
+export interface TotalesTurnos {
+  turnos: number; activos: number; pasajeros: number; cobradoBs: number; abonoConductorBs: number;
+  km: number; vueltas: number; minutos: number;
+}
+export interface MetricasDeTurno {
+  lugaresPago: { conGps: number; sinGps: number; puntos: { lat: number; lng: number; nombre: string | null; pagos: number; qr: number; tarjeta: number }[] };
+  vueltas: { inicio: string; fin: string; segundos: number }[];
+  promedioSegundos: number | null;
+  recorridoRuta: { lat: number; lng: number }[];
 }
 export interface RegistroTurno {
   turno: TurnoDeUnidad;
   pasajeros: { nombre: string | null; hora: string | null; tipo: 'cobro' | 'validacion'; boleto: string | null; medio: string | null; montoBs: number | null }[];
   recorrido: { total: number; puntos: { lat: number; lng: number; hora: string }[] };
+  resumen?: TotalesTurnos;
+  metricas?: MetricasDeTurno | null;
 }
-export const getTurnosUnidad = (unidadId: string, pagina: number) =>
-  api<TurnoDeUnidad[]>(`/api/empresa/turnos-conductor?${new URLSearchParams({ unidadId, pagina: String(pagina) })}`);
+export interface FiltroTurnos { dia?: string; rutaId?: string; unidadId?: string }
+function parametrosTurnos(filtro: FiltroTurnos, pagina?: number) {
+  const q = new URLSearchParams();
+  if (filtro.dia) q.set('dia', filtro.dia);
+  if (filtro.rutaId) q.set('rutaId', filtro.rutaId);
+  if (filtro.unidadId) q.set('unidadId', filtro.unidadId);
+  if (pagina !== undefined) q.set('pagina', String(pagina));
+  return q;
+}
+export const getTurnosEmpresa = (filtro: FiltroTurnos, pagina: number) =>
+  api<TurnoDeUnidad[]>(`/api/empresa/turnos-conductor?${parametrosTurnos(filtro, pagina)}`);
+export const getResumenTurnos = (filtro: FiltroTurnos) =>
+  api<{ totales: TotalesTurnos; rutas: (TotalesTurnos & { rutaId: string | null; ruta: string | null })[] }>(
+    `/api/empresa/turnos-conductor/resumen?${parametrosTurnos(filtro)}`,
+  );
+export const getMetricasRutaTurnos = (rutaId: string, filtro: FiltroTurnos) =>
+  api<MetricasDeTurno & { totales: TotalesTurnos; vueltasMedidas: number }>(
+    `/api/empresa/turnos-conductor/rutas/${encodeURIComponent(rutaId)}?${parametrosTurnos(filtro)}`,
+  );
 export const getRegistroTurno = (id: string) => api<RegistroTurno>(`/api/turnos-conductor/${encodeURIComponent(id)}/registro`);

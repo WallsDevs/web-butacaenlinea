@@ -6,7 +6,6 @@
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid var(--border);
-  /* Encierra los z-index de Leaflet (400 capas, 1000 controles) */
   isolation: isolate;
   z-index: 0;
   background: var(--tint-50);
@@ -165,6 +164,4 @@
   .arriba { flex-direction: column-reverse; align-items: stretch; }
   .puntas { align-self: flex-start; }
   .abajo { right: 10px; }
-  /* En el teléfono se acerca con los dedos */
-  .marco :global(.leaflet-control-zoom) { display: none; }
 }

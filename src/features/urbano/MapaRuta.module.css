@@ -109,7 +109,6 @@
 .panel, .mensaje { padding: 20px 22px; scroll-margin-top: 80px; }
 .panelMapa { --alto-mapa: clamp(340px, 48svh, 478px); padding: 0 10px; }
 .panelMapa[data-abierto='true'], .panelMapa:has(.sinMapa) { padding-bottom: 10px; }
-.panelMapa :global(.leaflet-tile-pane) { filter: saturate(.68); }
 .encabezado { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .encabezado h2 {
   font-size: 21px;

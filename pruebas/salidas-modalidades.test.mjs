@@ -250,11 +250,14 @@ test('la línea programa cada modalidad desde Despacho', async t => {
       const bus = integrada ? buses[1] : buses[0];
       await dialogo.getByLabel('Unidad de la salida').selectOption(bus.documentId);
       if (!bus.choferAsignado) await dialogo.getByText(/sin conductor.*habilitar el turno/).waitFor();
+      await dialogo.getByRole('spinbutton', { name: /Duración del turno/ }).fill('8');
+      await dialogo.getByText(/Cierre automático.*(?:17:30|5:30)/).waitFor();
       await dialogo.getByRole('button', { name: 'Programar 1 salida', exact: true }).click();
       const ficha = pagina.getByRole('region', { name: 'Agenda de salidas' }).getByRole('article').filter({ hasText: urbana.nombre });
       await ficha.getByText('Urbana', { exact: true }).waitFor();
       await ficha.getByText('NFC o QR', { exact: true }).waitFor();
       assert.equal(series[0].unidadId, bus.documentId);
+      assert.equal(series[0].duracionTurnoMin, 480);
       assert.equal(Object.hasOwn(series[0], 'choferId'), false);
       if (bus.choferAsignado) await ficha.getByText(bus.choferAsignado.nombre, { exact: true }).waitFor();
       else assert.equal(await ficha.getByRole('link', { name: 'Asignar conductor' }).getAttribute('href'), '/despacho?tab=conductores&unidad=' + bus.documentId);
@@ -355,6 +358,7 @@ test('la línea programa cada modalidad desde Despacho', async t => {
     const { pagina, altas, series, cambiosRampa } = await abrirEmpresa(t, navegador, origen, 390);
     const modal = pagina.getByRole('dialog', { name: 'Programar salidas' });
     await modal.getByRole('button', { name: 'Nacional', exact: true }).click();
+    assert.equal(await modal.getByRole('spinbutton', { name: /Duración del turno/ }).count(), 0);
     await modal.getByRole('radio', { name: 'Una vez' }).click();
     await modal.getByLabel('Fecha', { exact: true }).fill('2027-02-06');
     await modal.getByLabel('Salida: hora 1').fill('11:15');

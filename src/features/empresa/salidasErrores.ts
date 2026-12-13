@@ -54,6 +54,12 @@ export function explicarSalida(codigo: string, d: Detalles = {}): string {
       return 'El conductor se asigna en la ficha de la unidad, en Flota.';
     case 'salida_con_turno_abierto':
       return 'Esta salida tiene un turno abierto. El conductor debe cerrarlo antes de cambiar la unidad.';
+    case 'turno_ya_iniciado':
+      return 'Cierra el turno activo para cambiar su horario.';
+    case 'turno_nacional_cierre_manual':
+      return 'En una salida nacional, el conductor registra la llegada y cierra el turno.';
+    case 'duracion_turno_invalida':
+      return 'Revisa la duración del turno. El mínimo es un minuto.';
     case 'salida_de_otra_unidad':
       return 'La unidad de esta salida cambió. Actualiza la agenda para ver la asignación vigente.';
     case 'conductor_ocupado':

@@ -61,6 +61,7 @@ export const MENU_EMPRESA: EntradaNav[] = [
   despachoLinea,
   // Una sola pantalla: unidades y mapa en vivo como pestañas (cualquiera de esos módulos la abre)
   sec('Flota', '/empresa/flota', ['flota', 'mantenimiento', 'urbano']),
+  sec('Turnos', '/empresa/turnos', ['urbano', 'boleteria', 'mantenimiento']),
   {
     id: 'ventas',
     label: 'Ventas',
@@ -177,7 +178,8 @@ export const LATERAL_EMPRESA: SeccionLateral[] = [
   {
     id: 'operacion',
     label: 'Operación',
-    items: [{ ...despachoLinea, icono: 'flota' }, item('Flota', '/empresa/flota', 'flota', ['flota', 'mantenimiento', 'urbano'])],
+    items: [{ ...despachoLinea, icono: 'flota' }, item('Flota', '/empresa/flota', 'flota', ['flota', 'mantenimiento', 'urbano']),
+      item('Turnos', '/empresa/turnos', 'reportes', ['urbano', 'boleteria', 'mantenimiento'])],
   },
   {
     id: 'administracion',

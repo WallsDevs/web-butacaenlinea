@@ -25,3 +25,11 @@ export function enHora(dia: string, hora: string, masDias = 0): string {
   d.setDate(d.getDate() + masDias);
   return d.toISOString();
 }
+
+export function horasEnMinutos(valor: string): number | null {
+  return valor.trim() ? Math.round(Number(valor) * 60) : null;
+}
+
+export function duracionValida(valor: number | null) {
+  return valor === null || Number.isInteger(valor) && valor >= 1 && valor <= 2_147_483_647;
+}

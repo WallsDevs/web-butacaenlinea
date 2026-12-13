@@ -11,6 +11,12 @@
 .manifiesto li { display: flex; align-items: start; justify-content: space-between; gap: 12px; font-size: .875rem; border-bottom: 1px solid var(--border); padding: 8px 0; }
 .manifiesto li > span:last-child { text-align: right; }
 .paginas { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding-top: 8px; }
+.mapaTurno { display: grid; gap: 8px; align-content: start; }
+.mapaTurno button { justify-self: start; }
+.mapaTurno p, .mapaTurno h3 { margin: 0; }
+.zonas { list-style: none; margin: 0; padding: 0; }
+.zonas li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.zonas li small { display: block; }
 @media (max-width: 700px) {
   .detalle { grid-template-columns: 1fr; }
   .fila { grid-template-columns: minmax(0,1fr) auto auto; gap: 5px 8px; }

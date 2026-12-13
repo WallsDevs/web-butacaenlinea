@@ -54,3 +54,16 @@ export function fechaParaInput(d: Date): string {
 }
 
 export const hoyISO = () => fechaParaInput(new Date());
+
+const fechaHoraVe = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+});
+
+export const horaLimiteVenezuela = (iso: string) => fechaHoraVe.format(new Date(iso));
+
+export function duracionEnSegundos(segundos: number) {
+  const h = Math.floor(segundos / 3600);
+  const m = Math.floor(segundos % 3600 / 60);
+  const s = segundos % 60;
+  return [h ? h + ' h' : '', m ? m + ' min' : '', s || !segundos ? s + ' s' : ''].filter(Boolean).join(' ');
+}

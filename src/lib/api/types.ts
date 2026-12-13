@@ -91,6 +91,8 @@ export interface UnidadResumenDto {
 }
 
 export interface SalidaDto {
+  duracionTurnoMin?: number | null;
+  venceTurnoEn?: string | null;
   enlaceSeguimiento?: string;
   rampaId?: number | null;
   embarqueLugarId?: number | null;
