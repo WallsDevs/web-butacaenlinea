@@ -6,7 +6,6 @@ import { getMisPasajes } from '../../lib/api/endpoints';
 import { NOMBRE_TIPO_VIAJE, type BoletoMio, type PasajeAbordoMio, type TipoSalida } from '../../lib/api/types';
 import { hora, fechaConAnio } from '../../lib/time';
 import { useSeo } from '../../lib/seo';
-import { bolivares } from '../../lib/urbano';
 import { StatusChip } from '../../components/ui/StatusChip';
 import { PuntoSalida } from '../../components/ui/PuntoSalida';
 import { PaginaPasajero } from './CuentaLayout';
@@ -78,16 +77,17 @@ function GrupoBoletos({ titulo, boletos }: { titulo: string; boletos: BoletoMio[
 
 function GrupoAbordo({ pasajes }: { pasajes: PasajeAbordoMio[] }) {
   if (!pasajes.length) return null;
+  const hayUrbanos = pasajes.some(p => p.tipoViaje === 'urbano');
   return (
     <section className={styles.grupo}>
       <h2>Pasajes a bordo <span>{pasajes.length}</span></h2>
-      <table aria-label="Pasajes a bordo">
+      <table className={styles.tablaAbordo} aria-label="Pasajes a bordo">
         <thead><tr>
           <th scope="col">Recorrido</th><th scope="col">Fecha de pago</th>
-          <th scope="col">Medio de pago</th><th scope="col">Importe</th>
+          <th scope="col">Medio de pago</th>{hayUrbanos && <th scope="col">Lugar de pago</th>}
         </tr></thead>
         <tbody>{pasajes.map(p => (
-          <tr key={p.documentId}>
+          <tr key={p.documentId} data-urbano={p.tipoViaje === 'urbano' || undefined}>
             <th scope="row" className={styles.viaje}>
               {p.ruta || (p.unidad ? `Unidad ${p.unidad}` : 'Pasaje a bordo')}
               <small>{[NOMBRE_TIPO_VIAJE[p.tipoViaje], p.linea, p.ruta && p.unidad && `Unidad ${p.unidad}`].filter(Boolean).join(' · ')}</small>
@@ -97,7 +97,19 @@ function GrupoAbordo({ pasajes }: { pasajes: PasajeAbordoMio[] }) {
               {p.fecha ? <><time dateTime={p.fecha}>{fechaConAnio(p.fecha)}</time><small>{hora(p.fecha)}</small></> : '—'}
             </td>
             <td className={styles.puesto}>{p.medio === 'nfc' ? 'Tarjeta Butaca' : 'QR'}</td>
-            <td className={styles.estado}><strong>{bolivares(p.montoBs)}</strong><small>Pagado</small></td>
+            {hayUrbanos && (
+              <td className={styles.lugarPago}>
+                {p.tipoViaje === 'urbano' ? <>
+                  <small>Lugar de pago</small>
+                  {p.lugarPago ? (
+                    <a href={`https://www.google.com/maps/search/?api=1&query=${p.lugarPago.lat},${p.lugarPago.lng}`}
+                      target="_blank" rel="noreferrer">
+                      {p.lugarPago.paradaCercana ? `Cerca de ${p.lugarPago.paradaCercana}` : 'Ver ubicación aproximada'}
+                    </a>
+                  ) : <span>Sin ubicación registrada</span>}
+                </> : '—'}
+              </td>
+            )}
           </tr>
         ))}</tbody>
       </table>

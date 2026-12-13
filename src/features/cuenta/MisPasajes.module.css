@@ -35,6 +35,9 @@
 .viaje a:focus-visible::after { outline: 2px solid var(--blue-600); outline-offset: -3px; }
 .grupo small { display: block; margin-top: 3px; color: var(--text-muted); font-size: 13px; font-weight: 400; }
 .estado > span { white-space: normal; }
+.lugarPago small { display: none; }
+.lugarPago a { color: var(--blue-700); font-weight: 600; text-decoration: underline; }
+.lugarPago span { color: var(--text-muted); }
 .aviso { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 14px 20px; }
 .accion { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--blue-700); }
 .accion:hover, .accion:focus-visible { text-decoration: underline; }
@@ -56,6 +59,16 @@
   .puesto small { display: inline; margin-left: 8px; }
   .estado { grid-area: estado; }
   .grupo .estado { text-align: end; }
+  .grupo .tablaAbordo tbody tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'ruta ruta' 'fecha puesto';
+    row-gap: 8px;
+  }
+  .grupo .tablaAbordo tbody tr[data-urbano] { grid-template-areas: 'ruta ruta' 'fecha puesto' 'lugar lugar'; }
+  .tablaAbordo .puesto { text-align: end; }
+  .tablaAbordo .lugarPago { grid-area: lugar; }
+  .tablaAbordo tr:not([data-urbano]) .lugarPago { display: none; }
+  .grupo .lugarPago small { display: block; }
 }
 .filtros {
   display: flex;
