@@ -6,7 +6,7 @@
   container-type: inline-size;
 }
 
-.cabecera, .herramientas, .buscador, .ubicacion, .encabezado, .encabezado h2, .sinServicio {
+.cabecera, .buscador, .encabezado, .encabezado h2, .sinServicio {
   display: flex;
   align-items: center;
 }
@@ -18,15 +18,17 @@
   letter-spacing: -.045em;
   line-height: 1.12;
 }
-.herramientas { flex: 0 1 540px; min-width: 0; gap: 8px; }
-.buscador, .ubicacion {
+.buscador {
+  flex: 0 1 540px;
+  min-width: 0;
+  padding-inline-start: 13px;
   min-height: 44px;
   border: 1px solid var(--border-input);
   border-radius: var(--r-11);
   background: var(--surface);
+  color: var(--text-soft);
 }
-.buscador { flex: 1; min-width: 0; padding-inline-start: 13px; color: var(--text-soft); }
-.buscador svg, .ubicacion svg { flex: none; }
+.buscador svg { flex: none; }
 .buscador:focus-within { border-color: var(--blue-600); outline: 2px solid var(--tint-200); }
 .buscador input {
   width: 100%;
@@ -40,19 +42,7 @@
   font-size: 15px;
 }
 .buscador input::placeholder { color: var(--text-soft); }
-.ubicacion {
-  justify-content: center;
-  gap: 6px;
-  padding-inline: 14px;
-  color: var(--blue-700);
-  font-size: 14px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.ubicacion:hover, .ubicacion[aria-pressed="true"] { background: var(--tint-50); border-color: var(--blue-200); }
-.ubicacion:disabled { opacity: .7; }
-.ubicacion:focus-visible, .estado button:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
-.aviso { margin: -8px 0 16px; color: var(--text-muted); font-size: 14px; }
+.estado button:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
 
 .directorio {
   overflow: hidden;
@@ -71,9 +61,9 @@
   font-size: 13px;
   letter-spacing: 0;
 }
-.sinServicio, .enCamino { gap: 7px; font-size: 13px; font-weight: 600; }
+.sinServicio, .enServicio { gap: 7px; font-size: 13px; font-weight: 600; }
 .sinServicio { color: var(--text-muted); }
-.sinServicio::before, .enCamino::before {
+.sinServicio::before, .enServicio::before {
   content: '';
   flex: none;
   width: 7px;
@@ -103,7 +93,7 @@
 .enlace:hover, .enlace:focus-visible { color: var(--blue-700); text-decoration: underline; }
 .enlace:focus-visible::after { outline: 2px solid var(--blue-600); outline-offset: -3px; }
 .detalle, .cartel { display: block; margin-top: 2px; color: var(--text-muted); font-size: 13px; font-weight: 400; }
-.enCamino {
+.enServicio {
   width: fit-content;
   display: flex;
   align-items: center;
@@ -113,7 +103,7 @@
   background: var(--ok-bg);
   color: var(--ok-text);
 }
-.enCamino::before { background: var(--ok-dot); }
+.enServicio::before { background: var(--ok-dot); }
 .linea, .paradas { color: var(--text-muted); }
 .paradas strong { display: block; color: var(--text); }
 .tarifa { color: var(--text); font-weight: 600; }
@@ -132,7 +122,7 @@
 
 @container (max-width: 760px) {
   .cabecera { align-items: stretch; flex-direction: column; }
-  .herramientas { flex-basis: auto; }
+  .buscador { flex-basis: auto; }
 }
 @container (max-width: 620px) {
   .encabezado { padding: 14px 16px; }
@@ -154,15 +144,7 @@
   .flecha { grid-area: flecha; align-self: center; }
 }
 @container (max-width: 420px) {
-  .cabecera {
-    display: grid;
-    align-items: center;
-    grid-template-columns: 1fr auto;
-    gap: 12px 8px;
-  }
+  .cabecera { gap: 12px; }
   .cabecera h1 { font-size: clamp(24px, 8cqi, 30px); }
-  .herramientas { display: contents; }
-  .buscador { grid-column: 1 / -1; grid-row: 2; }
-  .ubicacion { grid-column: 2; grid-row: 1; padding-inline: 10px; }
   .buscador input { font-size: 16px; }
 }

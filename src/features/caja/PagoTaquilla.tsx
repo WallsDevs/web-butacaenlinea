@@ -57,6 +57,7 @@ export default function PagoTaquilla() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['wallet'] });
       queryClient.invalidateQueries({ queryKey: ['mis-boletos'] });
+      queryClient.invalidateQueries({ queryKey: ['mis-pasajes'] });
     },
     onError: (e) => {
       if (e instanceof ApiError && e.code === 'saldo_insuficiente') {
@@ -97,7 +98,7 @@ export default function PagoTaquilla() {
             <h2>Total pagado</h2>
             <strong className={css.importe}>{bs(r.totalBs)}</strong>
             <p>Saldo restante · {bs(r.saldoBs)}</p>
-            <Link className={ui.btnSecondary} to="/cuenta/boletos">Ver mis boletos</Link>
+            <Link className={ui.btnSecondary} to="/cuenta/boletos">Ver mis pasajes</Link>
           </section>
         </div>
       </PantallaPago>
@@ -123,7 +124,7 @@ export default function PagoTaquilla() {
         <div className={css.panel}>
           <h2>{data.taquilla.nombre}</h2>
           {data.taquilla.terminal && <p>{data.taquilla.terminal}</p>}
-          {error ? <div role="alert">{error} <Link to="/cuenta/boletos">Ver mis boletos</Link></div> :
+          {error ? <div role="alert">{error} <Link to="/cuenta/boletos">Ver mis pasajes</Link></div> :
             <p role="status">El importe aparecerá aquí cuando el cajero prepare tu cobro.</p>}
         </div>
       </PantallaPago>
@@ -159,7 +160,7 @@ export default function PagoTaquilla() {
           </div>}
           {error && <div className={css.error} role="alert">{error}{' '}
             {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente'
-              ? <Link to="/cuenta/saldo">Recargar</Link> : <Link to="/cuenta/boletos">Ver mis boletos</Link>}
+              ? <Link to="/cuenta/saldo">Recargar</Link> : <Link to="/cuenta/boletos">Ver mis pasajes</Link>}
           </div>}
         </section>
       </div>

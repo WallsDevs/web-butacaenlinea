@@ -57,3 +57,22 @@
   .estado { grid-area: estado; }
   .grupo .estado { text-align: end; }
 }
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.filtros button {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--navy);
+  font-size: 14px;
+  font-weight: 600;
+}
+.filtros button:hover { border-color: var(--blue-600); }
+.filtros button[aria-pressed="true"] { border-color: var(--blue-700); background: var(--blue-700); color: white; }
+.filtros button:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }

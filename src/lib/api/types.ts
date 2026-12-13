@@ -91,6 +91,7 @@ export interface UnidadResumenDto {
 }
 
 export interface SalidaDto {
+  enlaceSeguimiento?: string;
   rampaId?: number | null;
   embarqueLugarId?: number | null;
   documentId: string;
@@ -116,6 +117,17 @@ export interface SalidaDto {
   unidad?: UnidadResumenDto;
   linea?: { documentId: string; nombre: string; slug: string };
   reporteSalida?: ReporteSalida | null;
+}
+
+export interface SeguimientoNacional {
+  ruta: { origen: string | null; destino: string | null };
+  linea: string | null;
+  estado: SalidaDto['estado'] | null;
+  unidad: string | null;
+  saleEn: string | null;
+  llegadaProgramada: string | null;
+  llegadaReal: string | null;
+  posicion: { lat: number; lng: number; hora: string; enVivo: boolean } | null;
 }
 
 export interface ReporteSalida {
@@ -239,6 +251,7 @@ export interface ResultadoEmision {
 
 // ── Boleto público ("Mi boleto") ─────────────────────────────────────────────
 export interface BoletoPublico {
+  enlaceSeguimiento?: string;
   folio: string;
   qrId: string;
   /** null si el servidor no pudo firmarlo en ese momento (el boleto existe igual) */
@@ -329,6 +342,25 @@ export interface BoletoMio {
     ruta?: Pick<RutaDto, 'origen' | 'destino' | 'tipoViaje' | 'puntoEmbarque'>;
     unidad?: { numero: string };
   };
+}
+
+export interface PasajeAbordoMio {
+  documentId: string;
+  tipoViaje: 'urbano' | 'extraurbano';
+  fecha: string | null;
+  montoBs: number;
+  ruta: string | null;
+  unidad: string | null;
+  linea: string | null;
+  medio: 'qr' | 'nfc';
+  origen: string | null;
+  destino: string | null;
+}
+
+export interface PaginaMisPasajes {
+  boletos: BoletoMio[];
+  abordo: PasajeAbordoMio[];
+  siguientePagina: number | null;
 }
 
 export interface MetodoPagoCliente {

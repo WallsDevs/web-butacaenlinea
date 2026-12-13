@@ -77,7 +77,7 @@ export default function RecuperarBoletos() {
           <button className={ui.btnPrimary} type="submit" disabled={!listo || buscar.isPending} style={{ padding: 14, fontSize: 15 }}>
             {buscar.isPending ? 'Buscando…' : 'Buscar mis boletos'}
           </button>
-          <p className={css.nota}>Por ahora se recuperan los boletos pagados con Pago Móvil. Si compraste con una cuenta de Butaca, tus boletos están en <Link to="/ingresar?next=%2Fcuenta%2Fboletos">Mis boletos</Link>.</p>
+          <p className={css.nota}>Por ahora se recuperan los boletos pagados con Pago Móvil. Si compraste con una cuenta de Butaca, tus boletos están en <Link to="/ingresar?next=%2Fcuenta%2Fboletos">Mis pasajes</Link>.</p>
         </form>
         <ComprobanteMuestra activo={activo} />
       </div>

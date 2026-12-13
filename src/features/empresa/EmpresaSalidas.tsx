@@ -357,6 +357,7 @@ export default function EmpresaSalidas({ abrirProgramar }: { abrirProgramar: num
                           : <StatusChip tono="neutral" size="sm">Programada</StatusChip>}
                       </div>
                       <div className={styles.acciones}>
+                        {s.enlaceSeguimiento && <Link className={styles.enlace} to={s.enlaceSeguimiento} target="_blank" rel="noopener noreferrer">Seguimiento</Link>}
                         {puedeEditar && !esFiscal && (
                           <button
                             type="button"

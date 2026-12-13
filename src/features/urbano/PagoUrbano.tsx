@@ -160,6 +160,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
       }
       quitarIntento(solicitud);
       void queryClient.invalidateQueries({ queryKey: ['wallet'] });
+      void queryClient.invalidateQueries({ queryKey: ['mis-pasajes'] });
     },
     onError: (e, solicitud) => {
       if (e instanceof ApiError && e.status >= 400 && e.status < 500

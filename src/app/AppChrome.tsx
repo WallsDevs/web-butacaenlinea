@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { matchPath, useLocation, useNavigate } from 'react-router';
 import { LogoLockup } from '../components/brand/LogoMark';
 import { PillTabs } from '../components/ui/PillTabs';
 import { NavPrincipal } from './NavPrincipal';
@@ -101,6 +101,7 @@ export function AppChrome() {
                 ? { menu: SECCIONES_CUENTA, tagline: 'Mi cuenta', home: '/cuenta' }
                 : null;
   const hogarDelRol = rol ? HOGAR_POR_ROL[rol] : undefined;
+  const regresoDirecto = matchPath('/mapa/:rutaId', path) ? '/busetas' : (nav?.home ?? '/');
   // En escritorio todos los roles con panel navegan por la barra lateral, el pasajero incluido
   const lateral: SeccionLateral[] | null =
     nav && rol
@@ -136,8 +137,7 @@ export function AppChrome() {
           type="button"
           className={styles.atras}
           aria-label="Volver"
-          // Sin historial (se abrió el enlace directo) vuelve al inicio en vez de salir de la app
-          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(nav?.home ?? '/', { replace: true }))}
+          onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate(regresoDirecto, { replace: true }))}
         >
           <IconoNav id="volver" />
         </button>

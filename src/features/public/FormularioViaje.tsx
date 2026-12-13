@@ -1,7 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { Link } from 'react-router';
 import { MODALIDADES, type Modalidad } from '../../lib/api/types';
-import { IconoNav } from '../../app/iconos';
 import { fechaCorta, fechaParaInput, hoyISO } from '../../lib/time';
 import { SelectorTrayecto } from './SelectorTrayecto';
 import { CalendarioViaje } from './CalendarioViaje';
@@ -98,12 +96,6 @@ export function FormularioViaje({ modalidad, elegirModalidad, enPanel, origenes,
           </div>
         )}
         <div className={styles.formulario}>
-          {enPanel && (modalidad === 'Urbano' || modalidad === 'Extraurbano') && (
-            <div className={styles.pagoUrbano}>
-              <div><h3>Pagar al subir</h3><p>Acerca tu tarjeta NFC a la tablet o escanea el QR de la unidad para pagar con tu saldo.</p></div>
-              <Link to="/pagar"><IconoNav id="escaner" size={20}/>Escanear QR para pagar</Link>
-            </div>
-          )}
           <div className={styles.ciudades} data-guia="buscar-ciudades">
             <CampoTrayecto titulo="Desde" valor={origen} opciones={origenes} ejemplo={`Ej. ${ejemploOrigen}`}
               opcional={modalidad === 'Urbano' ? 'Todas las paradas' : enPanel ? 'Todos los orígenes' : undefined} editable={consultaLibre} cambiar={valor => cambiarTrayecto(valor, consultaLibre ? destino : '')}/>

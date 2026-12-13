@@ -102,7 +102,7 @@ export const SECCIONES_COLECTOR: SeccionModulo[] = [
 export const SECCIONES_CUENTA: SeccionModulo[] = [
   // Lo primero: buscar y comprar el pasaje (con el próximo viaje y el saldo)
   { id: 'viajar', label: 'Viajar', ruta: '/cuenta' },
-  { id: 'boletos', label: 'Mis boletos', ruta: '/cuenta/boletos' },
+  { id: 'boletos', label: 'Mis pasajes', ruta: '/cuenta/boletos' },
   { id: 'pagar', label: 'Pagar pasaje', ruta: '/pagar', destacada: true },
   { id: 'wallet', label: 'Mi saldo', ruta: '/cuenta/saldo' },
   // En el teléfono estos accesos están en Perfil.

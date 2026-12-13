@@ -1,0 +1,60 @@
+:global(html):has(.pantalla),
+:global(body):has(.pantalla) { min-height: 100dvh; }
+
+/* El espacio reservado para la barra inferior ya está en el cuerpo. */
+:global(#root):has(> .pantalla) {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--espacio-barra-inferior, 0px));
+  min-height: 0;
+}
+
+.pantalla {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  width: min(100%, 628px);
+  margin-inline: auto;
+  padding: clamp(10px, 3dvh, 24px) clamp(12px, 4vw, 24px) 8px;
+  gap: clamp(8px, 2dvh, 16px);
+  container: pasajero / inline-size;
+}
+.cabecera { display: grid; gap: clamp(4px, 1.4dvh, 12px); }
+.saldo { justify-self: center; justify-content: center; flex-wrap: wrap; max-width: 100%; text-align: center; }
+.saldo svg { flex: none; }
+.escaner {
+  position: relative;
+  display: grid;
+  place-items: start center;
+  container-type: size;
+  --marco-escaner: min(180px, 50cqi, 52cqb);
+  --padding-pista-escaner: clamp(10px, 10cqb, 32px) 12px clamp(6px, 4cqb, 14px);
+  --gap-error-escaner: clamp(5px, 4cqb, 14px);
+  --padding-error-escaner: clamp(6px, 6cqb, 18px) 12px;
+}
+.escaner > div:first-child {
+  width: min(100cqi, max(320px, 100cqb));
+  height: min(100cqi, 100cqb);
+}
+.reintentar { min-height: 44px; padding: 6px 14px; }
+.error {
+  position: absolute;
+  z-index: 3;
+  inset: 8px 12px auto;
+  justify-self: center;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 10px;
+  border-radius: var(--r-8);
+  background: var(--bad-bg);
+  color: var(--bad-text);
+  text-align: center;
+  font-size: 13px;
+}
+
+@media (max-height: 420px) {
+  .pantalla { padding-block: 6px; gap: 6px; }
+  .cabecera h1 { font-size: 22px; }
+  .cabecera .saldo { min-height: 36px; padding-block: 2px; font-size: 14px; }
+}

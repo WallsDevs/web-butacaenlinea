@@ -29,7 +29,10 @@ test('directorio de busetas en la cuenta del pasajero', async t => {
   t.after(() => navegador.close());
 
   async function abrir(sub, listar) {
-    const pagina = await navegador.newPage({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block' });
+    const pagina = await navegador.newPage({
+      viewport: { width: 1440, height: 900 }, serviceWorkers: 'block',
+      permissions: ['geolocation'], geolocation: { latitude: 7.77, longitude: -72.23 },
+    });
     sub.after(() => pagina.close());
     pagina.setDefaultTimeout(8000);
     await pagina.addInitScript(() => {
@@ -43,6 +46,10 @@ test('directorio de busetas en la cuenta del pasajero', async t => {
       if (url.origin === origen) return peticion.continue();
       if (url.origin !== api) return peticion.abort();
       if (url.pathname === '/api/urbano/rutas') return listar(peticion, url.searchParams);
+      if (url.pathname === '/api/urbano/busetas-cercanas') {
+        assert.deepEqual(peticion.request().postDataJSON(), { lat: 7.77, lng: -72.23 });
+        return peticion.fulfill({ json: { data: [{ numero: '15', ruta: activa.nombre, rutaId: activa.documentId, distanciaMaximaMetros: 250 }] } });
+      }
       if (url.pathname === '/api/urbano/rutas/' + activa.documentId + '/mapa') {
         return peticion.fulfill({ json: { data: { ...activa, paradas: [], recorrido: [], unidades: [] } } });
       }
@@ -67,8 +74,9 @@ test('directorio de busetas en la cuenta del pasajero', async t => {
       return r.fulfill({ json: { data } });
     });
     const busqueda = pagina.getByRole('searchbox');
-    const enlace = pagina.getByRole('link', { name: activa.nombre, exact: true });
-    const fila = pagina.getByRole('row').filter({ has: enlace });
+    const enlaceDeRuta = pagina.getByRole('link', { name: activa.nombre, exact: true });
+    const fila = pagina.getByRole('table').getByRole('row').filter({ has: enlaceDeRuta });
+    const enlace = fila.getByRole('link', { name: activa.nombre, exact: true });
     const linea = fila.getByText(activa.linea, { exact: true });
     await enlace.waitFor();
     const tabla = await pagina.getByRole('table').boundingBox();
@@ -87,7 +95,12 @@ test('directorio de busetas en la cuenta del pasajero', async t => {
     assert((await linea.boundingBox()).y >= caja.y + caja.height, 'en el teléfono la línea debe aparecer debajo de la ruta');
     assert(caja.x >= 0 && caja.x + caja.width <= 361);
     assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-    await enlace.click();
+    const cercanas = pagina.getByRole('region', { name: 'Busetas cerca de ti' });
+    await cercanas.getByRole('button', { name: 'Usar mi ubicación' }).click();
+    await cercanas.getByText('Unidad 15').waitFor();
+    await cercanas.getByText('Hasta 250 m').waitFor();
+    assert.equal(await pagina.locator('.leaflet-container').count(), 0);
+    await cercanas.getByRole('link', { name: activa.nombre }).click();
     await pagina.waitForURL('**/mapa/' + activa.documentId);
     await pagina.getByRole('heading', { name: activa.nombre }).waitFor();
   });

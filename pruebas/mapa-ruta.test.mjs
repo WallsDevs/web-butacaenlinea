@@ -55,10 +55,22 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   });
   const sinDatos = { ...ruta, nombre: 'Ruta sin trazado', recorrido: [], paradas: [], letreros: [], unidades: [] };
   const rutas = { '/api/urbano/rutas/circuito/mapa': ruta, '/api/urbano/rutas/vacia/mapa': sinDatos };
+  const consultasCercanas = [];
   await pagina.route('**/*', peticion => {
     const url = new URL(peticion.request().url());
     if (url.origin === origen) return peticion.continue();
     if (url.origin === api) {
+      if (url.pathname === '/api/urbano/busetas-cercanas') {
+        assert.equal(peticion.request().method(), 'POST');
+        const consulta = peticion.request().postDataJSON();
+        consultasCercanas.push(consulta);
+        const data = consulta.rutaId === 'circuito' ? [
+          { numero: '07', ruta: ruta.nombre, rutaId: 'circuito', distanciaMaximaMetros: 500 },
+          { numero: '09', ruta: ruta.nombre, rutaId: 'circuito', distanciaMaximaMetros: 2000, parada: consulta.paradaOrden === 2 ? 'Mercado' : 'Universidad' },
+          { numero: '13', ruta: ruta.nombre, rutaId: 'circuito', distanciaMaximaMetros: 1000 },
+        ] : [];
+        return peticion.fulfill({ json: { data } });
+      }
       const data = rutas[url.pathname] ?? [];
       return peticion.fulfill({ json: { data } });
     }
@@ -68,6 +80,23 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   await pagina.goto(origen + '/mapa/circuito');
   await pagina.getByRole('heading', { name: ruta.nombre }).waitFor();
   const mapa = pagina.locator('.leaflet-container');
+  assert.equal(await mapa.count(), 0, 'el mapa no se carga al abrir la ficha');
+  assert.equal(consultasCercanas.length, 0, 'la ubicación se consulta por decisión del pasajero');
+  const cercanas = pagina.getByRole('region', { name: 'Busetas cerca de ti' });
+  await cercanas.getByRole('button', { name: 'Usar mi ubicación' }).click();
+  await cercanas.getByText('Unidad 07', { exact: true }).waitFor();
+  await cercanas.getByText('Entre 250 y 500 m', { exact: true }).waitFor();
+  await cercanas.getByRole('heading', { name: 'A 500 m o menos' }).waitFor();
+  await cercanas.getByRole('heading', { name: 'En camino a Universidad' }).waitFor();
+  await cercanas.getByText('Hasta 2 km', { exact: true }).waitFor();
+  assert.deepEqual(consultasCercanas[0], { lat: 10.5, lng: -66.9, rutaId: 'circuito' });
+  assert.equal(await cercanas.getByText('Unidad 13', { exact: true }).count(), 0);
+  await cercanas.getByRole('combobox', { name: 'Tu parada' }).selectOption('2');
+  await cercanas.getByRole('heading', { name: 'En camino a Mercado' }).waitFor();
+  assert.equal(consultasCercanas.at(-1).paradaOrden, 2);
+  assert.equal(await pagina.getByText('Unidad 12', { exact: true }).count(), 0);
+  assert.equal(await mapa.count(), 0, 'ver las busetas cercanas tampoco carga el mapa');
+  await pagina.getByRole('button', { name: 'Ver mapa' }).click();
   async function comprobarEncuadre() {
     await t.waitFor(async () => {
       const m = await medir(mapa);
@@ -78,8 +107,8 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
     });
   }
   await comprobarEncuadre();
-  await pagina.getByRole('region', { name: 'Busetas en vivo' }).getByText('Unidad 12', { exact: true }).waitFor();
-  const parada = pagina.getByText('Mercado', { exact: true });
+  assert.equal(await mapa.locator('.leaflet-marker-icon').count(), ruta.paradas.length);
+  const parada = pagina.getByRole('region', { name: 'Paradas', exact: true }).getByText('Mercado', { exact: true });
   const mapaEscritorio = await mapa.boundingBox();
   const paradaEscritorio = await parada.boundingBox();
   assert(paradaEscritorio.x >= mapaEscritorio.x + mapaEscritorio.width ||
@@ -90,6 +119,9 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   assert.equal(await mapa.locator('.leaflet-marker-icon[tabindex="0"]').count(), 0);
 
   await pagina.setViewportSize({ width: 320, height: 600 });
+  const volver = pagina.getByRole('button', { name: 'Volver', exact: true });
+  assert.equal(await volver.count(), 1);
+  assert.equal(await pagina.getByRole('link', { name: 'Otras busetas' }).count(), 0);
   await comprobarEncuadre();
   const mapaMovil = await mapa.boundingBox();
   assert((await parada.boundingBox()).y >= mapaMovil.y + mapaMovil.height, 'en móvil las paradas deben quedar debajo del mapa');
@@ -126,5 +158,8 @@ test('la ficha urbana adapta sus letreros y paradas manteniendo el mapa fijo y c
   assert.equal(await mapa.count(), 0);
   assert.equal(await etiquetas.count(), 0);
   await pagina.getByText(/aún no ha publicado las paradas/i).waitFor();
-  await pagina.getByText(/ninguna unidad está transmitiendo/i).waitFor();
+  await cercanas.getByRole('button', { name: 'Usar mi ubicación' }).click();
+  await cercanas.getByText('No hay busetas cerca en este momento.').waitFor();
+  await volver.click();
+  await pagina.waitForURL(origen + '/busetas');
 });

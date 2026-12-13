@@ -1,6 +1,6 @@
 import { resolverPuntoEmbarque } from '../../lib/embarque';
 import { useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { getBoletoPorCodigo } from '../../lib/api/endpoints';
 import { NOMBRE_TIPO_VIAJE } from '../../lib/api/types';
@@ -110,7 +110,7 @@ export default function Boleto() {
   return (
     <main className={styles.pagina}>
       <button type="button" className={`${ui.volver} no-print`} onClick={volver} style={{ marginBottom: 8 }}>
-        <IconoNav id="volver" size={18} /> {esCliente ? 'Mis boletos' : 'Volver'}
+        <IconoNav id="volver" size={18} /> {esCliente ? 'Mis pasajes' : 'Volver'}
       </button>
       <header className={styles.encabezado}>
         <h1>Tu boleto</h1>
@@ -169,6 +169,7 @@ export default function Boleto() {
           }}
         />
         <aside className={`${styles.herramientas} no-print`} aria-label="Opciones del boleto">
+          {boleto.enlaceSeguimiento && <Link className={ui.btnPrimary} to={boleto.enlaceSeguimiento}>Seguir mi viaje</Link>}
           {grupo && grupo.length > 1 && (
             <div className={styles.puestos} role="group" aria-label="Boletos de esta compra">
               {grupo.map((g) => (

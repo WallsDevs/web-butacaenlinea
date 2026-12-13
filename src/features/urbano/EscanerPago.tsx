@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
+import { IconoNav } from '../../app/iconos';
+import { getWallet } from '../../lib/api/endpoints';
+import { bolivares } from '../../lib/urbano';
+import { useAuth } from '../../stores/auth';
 import { ScannerView } from '../chofer/ScannerView';
 import { useSeo } from '../../lib/seo';
-import { PaginaPasajero } from '../cuenta/CuentaLayout';
-import css from '../cuenta/PagoPasajero.module.css';
+import cuenta from '../cuenta/cuenta.module.css';
 import ui from '../../components/ui/ui.module.css';
+import css from './EscanerPago.module.css';
 
 /**
  * Escáner del pasajero (PWA): escanea el QR pegado en la buseta y va directo
@@ -16,6 +21,8 @@ import ui from '../../components/ui/ui.module.css';
 export default function EscanerPago() {
   useSeo('Pagar pasaje — Butaca En Línea', undefined, { noindex: true });
   const navigate = useNavigate();
+  const pasajeroId = useAuth(s => s.usuario?.role?.type === 'cliente' ? s.usuario.id : undefined);
+  const { data: wallet } = useQuery({ queryKey: ['wallet', pasajeroId], queryFn: getWallet, enabled: pasajeroId !== undefined });
   const [error, setError] = useState(false);
   const [intentoCamara, setIntentoCamara] = useState(0);
   const pausado = useRef(false);
@@ -56,17 +63,27 @@ export default function EscanerPago() {
   };
 
   return (
-    <PaginaPasajero titulo="Pagar pasaje">
+    <main className={css.pantalla}>
+      <header className={css.cabecera}>
+        <h1 className={cuenta.titulo}>Pagar pasaje</h1>
+        {pasajeroId !== undefined && (
+          <Link to="/cuenta/saldo" className={`${cuenta.saldoCompra} ${css.saldo}`}>
+            <IconoNav id="wallet" size={18} />
+            <span>Mi saldo</span>
+            {wallet && <strong>{bolivares(wallet.saldoBs)}</strong>}
+          </Link>
+        )}
+      </header>
       <div className={css.escaner}>
         <ScannerView key={intentoCamara} onDecode={alLeer} pausado={false} hint="Enfoca el QR de la buseta o de la taquilla"
           sinCamaraHint={<>
-            <p role="status">No pudimos abrir la cámara. Revisa el permiso de cámara para Butaca en tu navegador.</p>
-            <button type="button" className={ui.btnSecondary} onClick={() => setIntentoCamara(i => i + 1)}>
+            <p role="status">Activa el permiso de cámara para Butaca.</p>
+            <button type="button" className={`${ui.btnSecondary} ${css.reintentar}`} onClick={() => setIntentoCamara(i => i + 1)}>
               Volver a abrir la cámara
             </button>
           </>} />
         {error && <p className={css.error} role="alert">Escanea un código de buseta o taquilla de Butaca.</p>}
       </div>
-    </PaginaPasajero>
+    </main>
   );
 }
