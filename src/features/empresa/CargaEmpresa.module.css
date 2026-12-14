@@ -1,0 +1,17 @@
+.titulo { display: block; --skeleton-fondo: rgb(208 225 255 / .35); }
+.indicadores {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-18);
+  background: var(--border);
+  margin-bottom: 18px;
+}
+.indicadores > div {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: var(--surface);
+}

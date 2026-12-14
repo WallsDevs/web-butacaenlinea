@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Skeleton, SkeletonFilas } from '../../components/ui/Skeleton';
 import { useAuth } from '../../stores/auth';
 import { useQuery } from '@tanstack/react-query';
 import { getFlotaEnVivo, getMapaRutaUrbana, getRecorrido, type UnidadEnVivo } from '../../lib/api/endpoints';
@@ -129,7 +130,7 @@ export default function FlotaEnVivo() {
 
   return (
     <div ref={escenarioRef} className={styles.escenario} style={{ height: alto }}>
-      <MapaRecorrido
+      {isLoading ? <div style={{ height: '100%' }} role="status" aria-label="Cargando mapa de flota" aria-busy="true"><Skeleton alto="100%" /></div> : <MapaRecorrido
         puntos={trazo}
         rutaFondo={rutaFondo}
         paradas={paradas}
@@ -139,7 +140,7 @@ export default function FlotaEnVivo() {
         alto="100%"
         radio={0}
         zoomEn="topright"
-      />
+      />}
       {typeof document !== 'undefined' && document.fullscreenEnabled && (
         <button
           type="button"
@@ -170,7 +171,7 @@ export default function FlotaEnVivo() {
           <span className={`${styles.punto} ${enCamino ? '' : styles.apagado}`} aria-hidden />
           <span className={styles.titulo}>Unidades</span>
           <span className={styles.resumen}>
-            {isLoading ? 'Cargando…' : flota ? `${enCamino} con señal · ${flota.length} en total` : ''}
+            {flota ? `${enCamino} con señal · ${flota.length} en total` : ''}
           </span>
           <button
             type="button"
@@ -188,6 +189,7 @@ export default function FlotaEnVivo() {
         {!plegado && (
           <>
             <div className={styles.lista}>
+              {isLoading && <SkeletonFilas mensaje="Cargando unidades en vivo" />}
               {isError && <p role="alert" className={styles.error}>No se pudo actualizar la flota. <button onClick={() => void refetch()}>Reintentar</button></p>}
               {(flota ?? []).map((u) => (
                 <button key={u.documentId} type="button" aria-pressed={elegida === u.documentId} className={`${styles.fila} ${elegida === u.documentId ? styles.filaElegida : ''}`} onClick={() => elegir(u.documentId)}>
@@ -205,7 +207,7 @@ export default function FlotaEnVivo() {
               ))}
               {!isLoading && !isError && !flota?.length && <div style={{ padding: 14, fontSize: 13, color: 'var(--text-soft)' }}>Aún no hay unidades registradas en la línea.</div>}
             </div>
-            <div className={styles.pie}>
+            {flota && <div className={styles.pie}>
               {unidad ? (
                 <>
                   <strong style={{ color: 'var(--text)' }}>Unidad {unidad.numero}</strong>
@@ -218,7 +220,7 @@ export default function FlotaEnVivo() {
               ) : (
                 flota?.length ? 'Elige una unidad para ver su recorrido. Las marcas grises indican más de 10 minutos sin señal.' : 'La ubicación se actualiza mientras el conductor tiene un turno abierto.'
               )}
-            </div>
+            </div>}
           </>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Skeleton, SkeletonFilas } from '../../../components/ui/Skeleton';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ajusteRepuesto, crearRepuesto, entradaRepuesto, getMovimientosRepuesto, getRepuestos, getTableroMantenimiento } from '../../../lib/api/endpoints';
@@ -29,8 +30,10 @@ export default function MantenimientoFlota() {
 
 function Tablero({ onInventario }: { onInventario: () => void }) {
   const navigate = useNavigate();
-  const { data, isLoading } = useQuery({ queryKey: ['tablero-mant'], queryFn: getTableroMantenimiento, refetchInterval: 120_000 });
-  if (isLoading || !data) return <div className={styles.notaSuave} style={{ marginTop: 20 }}>Cargando…</div>;
+  const { data, isError, refetch } = useQuery({ queryKey: ['tablero-mant'], queryFn: getTableroMantenimiento, refetchInterval: 120_000 });
+  if (!data) return <div className={styles.cardHistorial}>{isError
+    ? <p className={styles.notaSuave} role="alert">No se pudo cargar mantenimiento. <button type="button" className={ui.btnGhost} onClick={() => void refetch()}>Reintentar</button></p>
+    : <SkeletonFilas mensaje="Cargando el tablero de mantenimiento" columnas={5} />}</div>;
   const t = data.totales;
   const costoKm = t.km90 > 0 ? t.costo90Usd / t.km90 : null;
   const filas = [...data.unidades].sort((a, b) => b.vencidos - a.vencidos || Number(Boolean(b.enTaller)) - Number(Boolean(a.enTaller)) || b.porVencer - a.porVencer);
@@ -114,7 +117,7 @@ function Inventario() {
   const [nuevo, setNuevo] = useState(false);
   const [accion, setAccion] = useState<{ tipo: 'entrada' | 'ajuste'; r: RepuestoDto } | null>(null);
   const [abierto, setAbierto] = useState<string | null>(null);
-  const { data: repuestos, isLoading } = useQuery({ queryKey: ['repuestos'], queryFn: () => getRepuestos() });
+  const { data: repuestos, isPending, isError, refetch } = useQuery({ queryKey: ['repuestos'], queryFn: () => getRepuestos() });
   const q = busca.trim().toLowerCase();
   const lista = (repuestos ?? []).filter((r) => !q || r.nombre.toLowerCase().includes(q) || (r.codigo ?? '').toLowerCase().includes(q));
   const valor = (repuestos ?? []).reduce((s, r) => s + r.valorUsd, 0);
@@ -126,13 +129,15 @@ function Inventario() {
         <div>
           <div style={{ fontSize: 20, fontWeight: 700 }}>Inventario de repuestos</div>
           <div style={{ fontSize: 13, color: 'var(--text-soft)' }}>
-            {repuestos?.length ?? 0} repuestos · valor {usd(valor)}{bajos ? ` · ${bajos} bajo el mínimo` : ''}. Lo que se usa en una orden se descuenta solo.
+            {repuestos ? <>{repuestos.length} repuestos · valor {usd(valor)}{bajos ? ` · ${bajos} bajo el mínimo` : ''}</> : isPending && <Skeleton ancho={150} alto={12} />}
           </div>
         </div>
         <input className={ui.fieldInput} style={{ marginLeft: 'auto', width: 220 }} placeholder="Buscar por nombre o código" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar repuesto" />
         <button className={ui.btnPrimary} style={{ fontSize: 13, padding: '11px 18px' }} onClick={() => setNuevo(true)}>Nuevo repuesto</button>
       </div>
-      <div style={{ overflowX: 'auto' }}>
+      {isPending ? <SkeletonFilas mensaje="Cargando el inventario de repuestos" columnas={4} />
+        : isError && !repuestos ? <p className={styles.notaSuave} role="alert">No se pudo cargar el inventario. <button type="button" className={ui.btnGhost} onClick={() => void refetch()}>Reintentar</button></p>
+        : <div style={{ overflowX: 'auto' }}>
         <table className={styles.tabla}>
           <thead>
             <tr>
@@ -147,7 +152,7 @@ function Inventario() {
             {lista.map((r) => (
               <FilaInventario key={r.documentId} r={r} abierto={abierto === r.documentId} onAlternar={() => setAbierto((a) => (a === r.documentId ? null : r.documentId))} onAccion={(tipo) => setAccion({ tipo, r })} />
             ))}
-            {!isLoading && !lista.length && (
+            {!lista.length && (
               <tr>
                 <td colSpan={5} style={{ padding: 18, textAlign: 'center', color: 'var(--text-soft)', fontSize: 13 }}>
                   {q ? 'Ningún repuesto coincide con la búsqueda.' : 'Carga tus repuestos (aceite, filtros, pastillas…) con su stock y costo para descontarlos en las órdenes.'}
@@ -156,7 +161,7 @@ function Inventario() {
             )}
           </tbody>
         </table>
-      </div>
+      </div>}
       {nuevo && <ModalRepuesto onCerrar={() => setNuevo(false)} />}
       {accion && <ModalMovimiento tipo={accion.tipo} r={accion.r} onCerrar={() => setAccion(null)} />}
     </div>

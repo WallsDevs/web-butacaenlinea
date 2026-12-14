@@ -55,6 +55,17 @@ export function fechaParaInput(d: Date): string {
 
 export const hoyISO = () => fechaParaInput(new Date());
 
+const calendarioVe = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Caracas' });
+const periodoVe = new Intl.DateTimeFormat('es-VE', {
+  timeZone: 'America/Caracas', day: 'numeric', month: 'short', year: 'numeric',
+});
+
+export const diaVenezuela = (fecha: Date | number = Date.now()) => calendarioVe.format(fecha);
+
+export function periodoVenezuela(desde: string, hasta: string) {
+  return periodoVe.formatRange(new Date(desde + 'T12:00:00-04:00'), new Date(hasta + 'T12:00:00-04:00'));
+}
+
 const fechaHoraVe = new Intl.DateTimeFormat('es-VE', {
   timeZone: 'America/Caracas', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
 });

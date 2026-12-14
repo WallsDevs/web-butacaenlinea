@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { getRepartosAbordo } from '../../lib/api/endpoints';
 import { bolivares } from '../../lib/urbano';
 import { useAuth } from '../../stores/auth';
@@ -25,7 +26,7 @@ export function RepartosAbordo({ ambito }: { ambito: 'empresa' | 'admin' }) {
       {consulta.isError || consulta.isPaused ? (
         <EstadoFinanzas icono="wallet" mensaje="No se pudo actualizar el reparto." reintentar={() => void consulta.refetch()} />
       ) : consulta.isPending ? (
-        <EstadoFinanzas icono="wallet" mensaje="Consultando cobros a bordo…" />
+        <SkeletonFilas mensaje="Cargando cobros a bordo" filas={2} columnas={3} />
       ) : !filas.length ? (
         <EstadoFinanzas icono="wallet" mensaje="Aún no hay pasajes cobrados a bordo hoy." />
       ) : (

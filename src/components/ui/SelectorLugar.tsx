@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SkeletonFilas } from './Skeleton';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { claveLugar, errorCatalogo, useActualizarCatalogo, useLugares, type LugarEmbarque, type TipoLugar } from '../../lib/api/lugares';
 import { getLugaresBiblioteca, usarLugarBiblioteca } from '../../lib/api/biblioteca';
@@ -69,7 +70,7 @@ export function SelectorLugar({ etiqueta, tipo, ciudad, lugarId, onCambio, nombr
       <div className={s.campos}>
         <input type="search" autoFocus className={ui.fieldInput} aria-label="Buscar lugar" placeholder="Nombre, ciudad, sector o alias" value={busqueda} onChange={e => buscar(e.target.value)}/>
         {lugares.isError ? <p role="alert">No se pudo cargar el catálogo. <button type="button" className={s.enlace} onClick={() => void lugares.refetch()}>Reintentar</button></p> :
-          lugares.isPending ? <p role="status">Cargando lugares…</p> :
+          lugares.isPending ? <SkeletonFilas mensaje="Cargando lugares" filas={2} /> :
           <div className={s.lista}>{opciones.map(l => {
             const faltaPin = requiereCoordenadas && (l.lat == null || l.lng == null);
             return <button type="button" key={l.id} aria-pressed={l.id === lugarId} onClick={() => faltaPin ? abrirEditor(l) : elegir(l)}>

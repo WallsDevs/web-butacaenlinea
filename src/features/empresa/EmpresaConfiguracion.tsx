@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { actualizarConfiguracionEmpresa, getLineas } from '../../lib/api/endpoints';
 import type { LineaDto } from '../../lib/api/types';
@@ -21,7 +22,7 @@ export default function EmpresaConfiguracion() {
       <div className={css.marcoConfig}><div className={css.columnasConfig}>
         {linea ? <DatosEmpresa key={linea.documentId} linea={linea} /> :
           <div className={css.panel}>
-            {isLoading ? <p role="status">Cargando los datos de la línea…</p> :
+            {isLoading ? <SkeletonFilas mensaje="Cargando los datos de la línea" columnas={2} /> :
               <p className={css.aviso} role="alert">No se pudieron cargar los datos de tu línea.<button onClick={() => void refetch()}>Reintentar</button></p>}
           </div>}
         <TasasLinea />

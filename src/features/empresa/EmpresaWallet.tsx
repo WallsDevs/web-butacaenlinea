@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { getWalletLinea } from '../../lib/api/endpoints';
 import { fechaCorta, hora } from '../../lib/time';
@@ -73,7 +74,7 @@ export default function EmpresaWallet() {
               ))}
             </div>
             {isError ? <EstadoFinanzas icono="wallet" mensaje="No se pudieron cargar los movimientos." reintentar={() => void refetch()}/> :
-              isLoading ? <EstadoFinanzas icono="wallet" mensaje="Consultando movimientos…"/> :
+              isLoading ? <SkeletonFilas mensaje="Cargando movimientos de saldo" columnas={4} /> :
               !visibles.length ? <EstadoFinanzas icono="wallet" mensaje={movimientos.length ? 'Sin movimientos de este tipo' : 'Todavía no hay movimientos'}/> :
               <table className={`${css.tabla} ${css.fichas}`} aria-label="Movimientos de saldo">
                 <thead><tr><th>Movimiento</th><th>Fecha</th><th>Estado</th><th className={css.importe}>Monto</th></tr></thead>

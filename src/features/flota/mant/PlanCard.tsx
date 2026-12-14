@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconoNav } from '../../../app/iconos';
 import { StatusChip } from '../../../components/ui/StatusChip';
@@ -106,7 +107,7 @@ export function PlanCard({ unidadId, esEmpresa }: { unidadId: string; esEmpresa:
         {plan ? 'No se pudo actualizar el plan. Se muestra la última consulta.' : 'No se pudo cargar el plan de esta unidad.'}
         <button type="button" onClick={() => void consulta.refetch()}>Reintentar</button>
       </div>}
-      {consulta.isLoading && <p className={css.mensaje} role="status">Cargando los servicios de la unidad…</p>}
+      {consulta.isLoading && <SkeletonFilas mensaje="Cargando servicios de la unidad" columnas={3} />}
 
       {plan && <>
         {servicios.length > 0 && <>

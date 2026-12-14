@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getMisFacturas, reportarPagoFactura, type Factura } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
@@ -142,7 +143,7 @@ export default function EmpresaFacturas({ titular = 'empresa' }: { titular?: 'em
             <p>Reporta la referencia del pago para que Butaca pueda verificarlo.</p>
           </div></div>
           {isError ? <EstadoFinanzas icono="facturas" mensaje="No se pudieron cargar las facturas." reintentar={() => void refetch()} /> :
-            isLoading ? <EstadoFinanzas icono="facturas" mensaje="Consultando facturas…" /> :
+            isLoading ? <SkeletonFilas mensaje="Cargando facturas" columnas={4} /> :
             !facturas?.length ? <EstadoFinanzas icono="facturas" mensaje="Aún no hay facturas" detalle="Se emiten el primer día de cada mes por las unidades activas de Mantenimiento." /> :
             <table className={`${css.tabla} ${css.fichas}`} aria-label={titular === 'central' ? 'Facturas de la central' : 'Facturas de la línea'}>
               <thead>

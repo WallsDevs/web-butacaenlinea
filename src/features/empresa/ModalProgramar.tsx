@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation } from '@tanstack/react-query';
 import { programarSerie, type SalidaParaSerie, type RutaUrbanaDto } from '../../lib/api/endpoints';
 import { NOMBRE_TIPO_VIAJE, type RutaDto, type TipoSalida, type UnidadDto } from '../../lib/api/types';
@@ -251,7 +252,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
                   </option>
                 ))}
               </select>
-            ) : carga.isLoading ? <p className={styles.nota} role="status">Cargando rutas…</p>
+            ) : carga.isLoading ? <SkeletonFilas mensaje="Cargando rutas para programar" filas={2} />
               : carga.isError ? <p className={styles.nota} role="alert">No se pudieron cargar las rutas. <button className={styles.enlace} type="button" onClick={() => void carga.refetch()}>Reintentar</button></p>
               : <p className={styles.sinRutas}>Aún no hay rutas de este tipo en la línea.</p>}
             {base && vuelta && (
@@ -281,7 +282,7 @@ export function ModalProgramar({ rutas, tipos, tipoInicial, cargaViajes, cargaUr
                 ))}
               </select>
             </label>
-            {flota.isLoading ? <p className={styles.nota} role="status">Cargando unidades…</p>
+            {flota.isLoading ? <SkeletonFilas mensaje="Cargando unidades disponibles" filas={2} />
               : flota.isError ? <p className={styles.nota} role="alert">No se pudieron cargar las unidades. <button className={styles.enlace} type="button" onClick={() => void flota.refetch()}>Reintentar</button></p>
               : unidad && !unidad.choferAsignado
                 ? <p className={styles.aviso} role="status">La unidad {unidad.numero} está sin conductor. Asígnale uno a la unidad para habilitar el turno.</p>

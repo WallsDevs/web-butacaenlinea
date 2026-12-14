@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getDatosPago, getDepositos, reportarDeposito, type DepositoTaquilla } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
@@ -25,7 +26,7 @@ const ESTADO: Record<DepositoTaquilla['estado'], { tono: 'ok' | 'warn' | 'bad' |
  */
 export function DepositosTaquilla() {
   const queryClient = useQueryClient();
-  const { data: depositos } = useQuery({ queryKey: ['depositos'], queryFn: getDepositos, refetchInterval: 60_000 });
+  const { data: depositos, isPending, isError, refetch } = useQuery({ queryKey: ['depositos'], queryFn: getDepositos, refetchInterval: 60_000 });
   const { data: cuentas } = useQuery({ queryKey: ['datos-pago'], queryFn: getDatosPago, staleTime: 600_000 });
   const [abierto, setAbierto] = useState<string | null>(null);
   const [referencia, setReferencia] = useState('');
@@ -52,6 +53,11 @@ export function DepositosTaquilla() {
   const lista = depositos ?? [];
   const porPagar = lista.filter((d) => d.estado === 'pendiente' || d.estado === 'rechazado');
   const deuda = porPagar.reduce((acc, d) => acc.set(d.moneda, (acc.get(d.moneda) ?? 0) + d.monto), new Map<string, number>());
+  if (!depositos && (isPending || isError)) return <section className={css.caja}>
+    <h2 className={css.titulo}>Depósitos a Butaca</h2>
+    {isError ? <p className={css.nota} role="alert">No se pudieron cargar los depósitos. <button className={css.enlace} type="button" onClick={() => void refetch()}>Reintentar</button></p>
+      : <SkeletonFilas mensaje="Cargando depósitos de taquilla" filas={1} columnas={2} />}
+  </section>;
   if (!lista.length) return null;
 
   return (

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation } from '@tanstack/react-query';
 import { DialogoCatalogo } from '../../components/ui/DialogoCatalogo';
 import { EditorLugar } from '../../components/ui/EditorLugar';
@@ -57,7 +58,7 @@ export default function LugaresEmbarque() {
       <label className={s.archivados}><input type="checkbox" checked={archivados} onChange={e => verArchivados(e.target.checked)}/>Incluir archivados</label>
     </div>
     {estado.isError && <p role="alert" className={s.error}>{errorCatalogo(estado.error)}</p>}
-    {catalogo.isPending ? <p className={css.estado} role="status">Cargando lugares…</p> :
+    {catalogo.isPending ? <SkeletonFilas mensaje="Cargando lugares de embarque" columnas={4} /> :
       catalogo.isError ? <p role="alert" className={css.estado}>No se pudieron cargar los lugares. <button type="button" onClick={() => void catalogo.refetch()}>Reintentar</button></p> :
       !filas.length ? <p className={css.estado}>{busqueda || tipo ? 'Ningún lugar coincide con los filtros.' : 'Crea el primer lugar para usarlo en las rutas de tu línea.'}</p> :
         <table><thead><tr><th scope="col">Lugar</th><th scope="col">Ciudad</th><th scope="col">Tipo</th><th scope="col">Acciones</th></tr></thead>

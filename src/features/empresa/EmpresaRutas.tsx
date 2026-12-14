@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useModulos } from '../../lib/useModulos';
 import { AvisoIntegracion } from '../../components/ui/AvisoIntegracion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -519,7 +520,7 @@ export default function EmpresaRutas({ abrirNueva = 0, tipoParaSalida, edicion, 
             ))}</tbody>
           </table>
         ) : cargando ? (
-          <div className={panel.vacio} role="status">Cargando rutas…</div>
+          <SkeletonFilas mensaje="Cargando rutas" columnas={4} />
         ) : !errorCatalogo && (
           <div className={panel.vacio} role="status">
             <span className={panel.iconoVacio}><IconoNav id="busetas" size={28} /></span>
@@ -533,7 +534,7 @@ export default function EmpresaRutas({ abrirNueva = 0, tipoParaSalida, edicion, 
         <div className={org.formulario}>
           <label className={ui.field}><span>Buscar ruta</span><input className={ui.fieldInput} type="search" autoFocus
             placeholder="Nombre o ciudad" value={buscarBiblioteca} onChange={e => setBuscarBiblioteca(e.target.value)} /></label>
-          {biblioteca.isPending && <p role="status">Cargando rutas…</p>}
+          {biblioteca.isPending && <SkeletonFilas mensaje="Cargando biblioteca de rutas" filas={2} columnas={2} />}
           {biblioteca.isError && <p role="alert" className={org.error}>No se pudo cargar la biblioteca.</p>}
           {importar.isError && <p role="alert" className={org.error}>{errorBiblioteca(importar.error)}</p>}
           <ul className={org.lista}>{(Array.isArray(biblioteca.data) ? biblioteca.data : []).filter(r =>

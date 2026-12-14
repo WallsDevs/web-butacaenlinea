@@ -11,6 +11,7 @@ import { Field } from '../../components/ui/Field';
 import { StatusChip } from '../../components/ui/StatusChip';
 import ui from '../../components/ui/ui.module.css';
 import styles from '../flota/flota.module.css';
+import { EditoresRutas } from './EditoresRutas';
 
 interface FormEmpresa {
   nombre: string;
@@ -39,6 +40,7 @@ export default function AdminEmpresas() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormEmpresa | null>(null);
   const [editando, setEditando] = useState<AdminEmpresa | null>(null);
+  const [editores, setEditores] = useState<AdminEmpresa | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [logo, setLogo] = useState<File | null>(null);
@@ -209,6 +211,9 @@ export default function AdminEmpresas() {
                   )}
                 </td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <button className={ui.btnGhost} style={{ fontSize: 13, marginRight: 12 }} onClick={() => setEditores(e)}>
+                    Editores de rutas
+                  </button>
                   <button className={ui.btnGhost} style={{ fontSize: 13, marginRight: 12 }} onClick={() => abrirEdicion(e)}>
                     Editar
                   </button>
@@ -236,6 +241,7 @@ export default function AdminEmpresas() {
           </tbody>
         </table>
       </div>
+      {editores && <EditoresRutas linea={editores} cerrar={() => setEditores(null)} />}
 
       {form && (
         <div className={styles.velo}>

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useModulos } from '../../lib/useModulos';
@@ -256,7 +257,7 @@ export default function EmpresaSalidas({ abrirProgramar }: { abrirProgramar: num
             <button type="button" className={panel.restablecer} onClick={() => void refetch()}>Reintentar</button>
           </div>
         ) : isLoading ? (
-          <div className={panel.vacio} role="status">Cargando salidas…</div>
+          <SkeletonFilas mensaje="Cargando la agenda de salidas" columnas={5} />
         ) : !lista.length ? (
           <div className={panel.vacio} role="status">
             <span className={panel.iconoVacio}><IconoNav id="flota" size={28} /></span>

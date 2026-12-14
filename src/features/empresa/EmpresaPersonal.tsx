@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { DialogoGestion } from './DialogoGestion';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { IconoNav } from '../../app/iconos';
@@ -19,9 +20,10 @@ import ui from '../../components/ui/ui.module.css';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import styles from '../flota/flota.module.css';
 
-const ROLES = ['cajero', 'chofer', 'colector', 'fiscal', 'empresa', 'propietario'] as const;
+const ROLES = ['cajero', 'chofer', 'colector', 'fiscal', 'editor_rutas', 'empresa', 'propietario'] as const;
 type RolPersonal = typeof ROLES[number];
-const NOMBRE_ROL: Record<string, string> = { cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', fiscal: 'Fiscal de línea', empresa: 'Administrador', propietario: 'Propietario' };
+const NOMBRE_ROL: Record<string, string> = { cajero: 'Cajero', chofer: 'Conductor', colector: 'Colector', fiscal: 'Fiscal de línea', editor_rutas: 'Editor de rutas', empresa: 'Administrador', propietario: 'Propietario' };
+const necesitaPin = (rol: string | null | undefined) => rol === 'chofer' || rol === 'colector' || rol === 'editor_rutas';
 
 /** Personal de la empresa: cajeros, conductores y administradores. */
 export default function EmpresaPersonal() {
@@ -86,7 +88,7 @@ export default function EmpresaPersonal() {
         code === 'no_puedes_cambiar_tu_rol'
           ? 'No puedes quitarte a ti mismo el rol de Administrador.'
           : code === 'pin_invalido'
-            ? 'La clave del personal a bordo son exactamente 6 dígitos.'
+            ? 'Ingresa una clave de 6 dígitos.'
             : code === 'password_corta'
               ? 'La contraseña debe tener al menos 6 caracteres.'
               : 'No se pudieron guardar los cambios.'
@@ -112,7 +114,7 @@ export default function EmpresaPersonal() {
     onError: (e) =>
       setError(
         (e as { code?: string }).code === 'pin_invalido'
-          ? 'La clave del personal a bordo son exactamente 6 dígitos.'
+          ? 'Ingresa una clave de 6 dígitos.'
           : 'No se pudo crear. ¿El usuario ya existe?'
       ),
   });
@@ -137,20 +139,13 @@ export default function EmpresaPersonal() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['empresa-usuarios'] }),
   });
 
-  /**
-   * El personal a bordo entra a la app del conductor con una CLAVE DE 6
-   * DÍGITOS, no con contraseña de texto: es un teclado numérico dentro de una
-   * buseta. Cajero y administrador siguen con contraseña normal, porque entran
-   * por la web.
-   */
-  const usaPin = form.rol === 'chofer' || form.rol === 'colector';
+  const usaPin = necesitaPin(form.rol);
   const claveOk = usaPin ? /^\d{6}$/.test(form.password) : form.password.length >= 6;
-  const claveOkAlEditar = form.password.length === 0 || claveOk;
+  const requiereClave = form.rol === 'editor_rutas' && !necesitaPin(editando?.rol);
+  const claveOkAlEditar = (!requiereClave && form.password.length === 0) || claveOk;
 
-  // Conductor/colector usan PIN de 6 dígitos y el resto contraseña: al cambiar de tipo
-  // la clave escrita deja de valer (y el campo la oculta), así que se limpia.
   const cambiarRol = (rol: typeof form.rol) => {
-    const pinNuevo = rol === 'chofer' || rol === 'colector';
+    const pinNuevo = necesitaPin(rol);
     setForm({ ...form, rol, password: pinNuevo !== usaPin ? '' : form.password });
   };
   // Qué falta para habilitar el botón (se muestra bajo el campo, no solo se deshabilita)
@@ -185,7 +180,7 @@ export default function EmpresaPersonal() {
             {usuarios && <span className={css.cantidad}>{usuarios.length}</span>}
           </div>
         </div>
-        {isLoading ? <p className={css.estado} role="status">Cargando personal…</p>
+        {isLoading ? <SkeletonFilas mensaje="Cargando personal" columnas={4} />
           : isError ? <p className={css.estado} role="alert">No se pudo cargar el personal.<button onClick={() => void refetch()}>Reintentar</button></p>
           : !usuarios?.length ? <p className={css.estado}>Aún no hay personal registrado en esta línea.</p>
           : <table aria-labelledby="equipo-linea">
@@ -218,7 +213,8 @@ export default function EmpresaPersonal() {
               {editando ? `Editar a ${editando.nombreCorto ?? editando.username}` : 'Agregar persona'}
             </h2>
             <p style={{ fontSize: 13, color: 'var(--text-soft)', marginBottom: 16 }}>
-              {editando?.rol === 'propietario' ? 'Puedes actualizar el nombre del propietario.' : editando
+              {form.rol === 'editor_rutas' ? 'Registra rutas y paradas desde la app con una clave de 6 dígitos.'
+                : editando?.rol === 'propietario' ? 'Puedes actualizar el nombre del propietario.' : editando
                 ? 'Puedes actualizar el nombre, el rol o la taquilla. Completa la clave solo si quieres reemplazarla.'
                 : usaPin
                   ? 'El personal a bordo ingresa a la app con su usuario y una clave de 6 dígitos.'
@@ -367,7 +363,7 @@ function ModalHistorial({ usuario, onCerrar }: { usuario: UsuarioEmpresa; onCerr
     <DialogoGestion titulo="titulo-historial-personal" cerrar={onCerrar} className={css.historial}>
         <h2 id="titulo-historial-personal">Asignaciones de {usuario.nombreCorto ?? usuario.username}</h2>
         {isError ? <p role="alert" className={css.aviso}>No se pudieron cargar las asignaciones.</p> : isLoading || !data ? (
-          <div style={{ padding: 24, textAlign: 'center', color: 'var(--text-soft)' }}>Cargando…</div>
+          <SkeletonFilas mensaje="Cargando asignaciones" columnas={3} />
         ) : (
           <>
             <div style={{ fontSize: 14, margin: '10px 0 14px' }}>
