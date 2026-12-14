@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useSearchParams } from 'react-router';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { useModulos } from '../../lib/useModulos';
@@ -30,7 +31,7 @@ export default function CatalogoRutas() {
       {modulos === null
         ? errorConsulta
           ? <p role="alert">No se pudo cargar el catálogo. <button type="button" className={ui.btnGhost} onClick={reintentar}>Reintentar</button></p>
-          : <p role="status">Cargando catálogo…</p>
+          : <SkeletonFilas mensaje="Cargando el catálogo de rutas" columnas={4} />
         : !habilitado ? <p>El catálogo requiere el módulo de boletería o de transporte urbano.</p>
         : activa === 'lugares' ? <LugaresEmbarque /> : <EmpresaRutas abrirNueva={nuevaRuta} />}
     </div>

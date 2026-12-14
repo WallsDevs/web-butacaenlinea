@@ -1,4 +1,5 @@
 import { urlMedia } from '../../lib/api/client';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getBoletosPorVerificar, getReembolsos, marcarReembolsado } from '../../lib/api/endpoints';
 import { useAuth } from '../../stores/auth';
@@ -106,7 +107,7 @@ export default function VerificacionPagos() {
           {!!pendientes?.length && <StatusChip tono="warn">{pendientes.length} en revisión</StatusChip>}
         </div>
         {isError ? <EstadoFinanzas icono="pagos" mensaje="No se pudieron cargar los pagos." reintentar={() => void refetch()} /> :
-          isLoading ? <EstadoFinanzas icono="pagos" mensaje="Consultando pagos…" /> :
+          isLoading ? <SkeletonFilas mensaje="Cargando pagos en revisión" columnas={4} /> :
           !pendientes?.length ? <EstadoFinanzas icono="cierre" mensaje="No hay pagos en revisión." /> :
           <table className={`${css.tabla} ${css.fichas}`} aria-label="Pagos en revisión">
             <thead><tr><th>Pasajero</th><th>Salida</th><th>Pago</th><th>Referencia</th></tr></thead>

@@ -333,7 +333,17 @@ export const getMovimientosRepuesto = (id: string) => api<MovimientoRepuesto[]>(
 
 // ── Módulo Empresa ───────────────────────────────────────────────────────────
 export interface DashboardEmpresa {
-  hoy: { boletos: number; anulados: number; totalUsd: number; comisionUsd: number; porCanal: Record<string, { boletos: number; totalUsd: number }> };
+  periodo: {
+    desde: string;
+    hasta: string;
+    boletos: number;
+    ventasUsd: number;
+    comisionUsd: number;
+    pasajesAbordo: number;
+    cobradoBs: number;
+    comisionBs: number;
+    porDia: { fecha: string; boletos: number; ventasUsd: number; pasajesAbordo: number; cobradoBs: number }[];
+  };
   porVerificar: number;
   proximasSalidas: {
     documentId: string;
@@ -350,7 +360,7 @@ export interface DashboardEmpresa {
   }[];
   liquidacionesPendientes: { documentId: string; fecha: string; comisionUsd: number; boletos: number }[];
 }
-export const getDashboardEmpresa = () => api<DashboardEmpresa>('/api/empresa/dashboard');
+export const getDashboardEmpresa = (dias: 7 | 30) => api<DashboardEmpresa>(`/api/empresa/dashboard?dias=${dias}`);
 
 interface DesgloseAbordo {
   clave: string;
@@ -400,12 +410,13 @@ export interface UsuarioEmpresa {
   cedula?: string | null;
   bloqueado: boolean;
 }
+type RolPersonalLinea = 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa' | 'propietario' | 'editor_rutas';
 export const getUsuariosEmpresa = () => api<UsuarioEmpresa[]>('/api/empresa/usuarios');
 export const crearUsuarioEmpresa = (datos: {
   username: string;
   password: string;
   nombreCorto: string;
-  rol: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa' | 'propietario';
+  rol: RolPersonalLinea;
   taquillaId?: string;
   cedula?: string;
   email?: string;
@@ -415,7 +426,7 @@ export const actualizarUsuarioEmpresa = (
   datos: {
     nombreCorto?: string;
     password?: string;
-    rol?: 'cajero' | 'chofer' | 'colector' | 'fiscal' | 'empresa' | 'propietario';
+    rol?: RolPersonalLinea;
     taquillaId?: string | null;
     cedula?: string;
   }
@@ -727,6 +738,12 @@ export interface AdminTasas {
 
 export const getAdminDashboard = () => api<AdminDashboard>('/api/admin/dashboard');
 export const getAdminEmpresas = () => api<AdminEmpresa[]>('/api/admin/empresas');
+const editoresRutasUrl = (lineaId: string) => `/api/admin/empresas/${encodeURIComponent(lineaId)}/editores-rutas`;
+export const getEditoresRutas = (lineaId: string) => api<UsuarioEmpresa[]>(editoresRutasUrl(lineaId));
+export const crearEditorRutas = (lineaId: string, datos: { nombreCorto: string; username: string; password: string }) =>
+  api<{ id: number }>(editoresRutasUrl(lineaId), { method: 'POST', body: datos });
+export const cambiarAccesoEditorRutas = (lineaId: string, id: number, bloqueado: boolean) =>
+  api<{ id: number; bloqueado: boolean }>(`${editoresRutasUrl(lineaId)}/${id}/acceso`, { method: 'PUT', body: { bloqueado } });
 
 /** Pasajero registrado visto desde Plataforma (solo lectura). */
 export interface AdminPasajero {
@@ -1701,10 +1718,12 @@ export interface RegistroTurno {
   resumen?: TotalesTurnos;
   metricas?: MetricasDeTurno | null;
 }
-export interface FiltroTurnos { dia?: string; rutaId?: string; unidadId?: string }
+export interface FiltroTurnos { dia?: string; desde?: string; hasta?: string; rutaId?: string; unidadId?: string }
 function parametrosTurnos(filtro: FiltroTurnos, pagina?: number) {
   const q = new URLSearchParams();
   if (filtro.dia) q.set('dia', filtro.dia);
+  if (filtro.desde) q.set('desde', filtro.desde);
+  if (filtro.hasta) q.set('hasta', filtro.hasta);
   if (filtro.rutaId) q.set('rutaId', filtro.rutaId);
   if (filtro.unidadId) q.set('unidadId', filtro.unidadId);
   if (pagina !== undefined) q.set('pagina', String(pagina));

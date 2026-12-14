@@ -1,12 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import { IconoNav } from '../../app/iconos';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
-import { Cargando } from '../../components/ui/PantallaCarga';
+import { Skeleton, SkeletonFilas } from '../../components/ui/Skeleton';
 import { StatusChip, type TonoChip } from '../../components/ui/StatusChip';
-import { getDashboardEmpresa } from '../../lib/api/endpoints';
+import { getDashboardEmpresa, type DashboardEmpresa } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
-import { fechaConAnio, fechaCorta, fechaLarga, hora } from '../../lib/time';
+import { fechaConAnio, fechaCorta, hora, periodoVenezuela } from '../../lib/time';
+import { bolivares } from '../../lib/urbano';
 import { useModulos } from '../../lib/useModulos';
 import { useAuth } from '../../stores/auth';
 import ui from '../../components/ui/ui.module.css';
@@ -15,43 +17,98 @@ import styles from './EmpresaDashboard.module.css';
 import { TIPOS_SALIDA } from './tiposSalida';
 
 const dolares = new Intl.NumberFormat('es-VE', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' });
+const numero = (valor: number) => valor.toLocaleString('es-VE');
 const estados: Record<string, [string, TonoChip]> = {
   programada: ['Programada', 'neutral'],
   abordando: ['Abordando', 'info'],
   en_ruta: ['En ruta', 'ok'],
 };
 
+function ActividadDiaria({ dias, aBordo, boleteria, conReportes }: {
+  dias: DashboardEmpresa['periodo']['porDia'];
+  aBordo: boolean;
+  boleteria: boolean;
+  conReportes: boolean;
+}) {
+  return <section className={styles.panel} aria-labelledby="actividad-diaria">
+    <header className={styles.cabeceraPanel}>
+      <h2 id="actividad-diaria">Actividad por día</h2>
+      {conReportes && <Link to="/empresa/reportes">Ver reportes <span aria-hidden="true">→</span></Link>}
+    </header>
+    {dias.length ? <table className={styles.diaria} aria-labelledby="actividad-diaria">
+      <thead><tr><th scope="col">Día</th>{aBordo && <th scope="col">A bordo</th>}{boleteria && <th scope="col">Boletería</th>}</tr></thead>
+      <tbody>{dias.map(dia => <tr key={dia.fecha}>
+        <th scope="row"><time dateTime={dia.fecha}>{fechaCorta(dia.fecha + 'T12:00:00')}</time></th>
+        {aBordo && <td><strong>{bolivares(dia.cobradoBs)}</strong><small>{numero(dia.pasajesAbordo)} {dia.pasajesAbordo === 1 ? 'pasaje' : 'pasajes'}</small></td>}
+        {boleteria && <td><strong>{dolares.format(dia.ventasUsd)}</strong><small>{numero(dia.boletos)} {dia.boletos === 1 ? 'boleto' : 'boletos'}</small></td>}
+      </tr>)}</tbody>
+    </table> : <p className={styles.vacio}><IconoNav id="reportes" size={22} />Sin ventas en este período.</p>}
+  </section>;
+}
+
 export default function EmpresaDashboard() {
   const linea = useAuth(s => s.usuario?.linea);
+  const [dias, setDias] = useState<7 | 30>(7);
   const { tiene } = useModulos();
   const conBoleteria = tiene('boleteria');
   const conUrbanas = tiene('urbano');
-  const { data, isLoading, error, refetch } = useQuery({
-    queryKey: ['empresa-dashboard', linea?.documentId],
-    queryFn: getDashboardEmpresa,
-    refetchInterval: 30_000,
+  const { data, isPending, error, refetch, isFetching } = useQuery({
+    queryKey: ['empresa-dashboard', linea?.documentId, dias],
+    queryFn: () => getDashboardEmpresa(dias),
+    staleTime: 60_000,
+    refetchInterval: 60_000,
     retry: 1,
   });
+  const periodo = data?.periodo;
+  const cabecera = <EncabezadoPantalla titulo="Resumen de la línea" seccion={linea?.nombre}
+    descripcion={periodo ? periodoVenezuela(periodo.desde, periodo.hasta) : `Últimos ${dias} días completos`}
+    acciones={<div className={styles.periodo}><label htmlFor="periodo-inicio-linea">Período</label>
+      <select id="periodo-inicio-linea" className={ui.fieldInput} value={dias} onChange={e => setDias(e.target.value === '30' ? 30 : 7)}>
+        <option value={7}>Últimos 7 días</option>
+        <option value={30}>Últimos 30 días</option>
+      </select>
+    </div>} />;
 
-  if (isLoading) return <Cargando mensaje="Preparando el inicio…" />;
-  const cabecera = <EncabezadoPantalla titulo="Resumen de la línea" seccion={linea?.nombre} descripcion={fechaLarga(new Date().toISOString())} />;
+  if (isPending) return <main className={marco.contenido}>
+    {cabecera}
+    <div className={styles.inicio} role="status" aria-label="Cargando resumen de la línea" aria-busy="true">
+      <div className={styles.indicadores} aria-hidden="true">
+        {Array.from({ length: conUrbanas && conBoleteria ? 4 : 2 }, (_, i) => <div key={i} className={styles.indicador}>
+          <Skeleton ancho="80%" alto={16} />
+          <div className={styles.cifraCarga}><Skeleton ancho="55%" alto={28} /></div>
+        </div>)}
+      </div>
+      <div className={styles.paneles}>
+        <section className={styles.panel}><header className={styles.cabeceraPanel}><h2>Actividad por día</h2></header>
+          <SkeletonFilas mensaje="Cargando actividad por día" columnas={3} /></section>
+        <section className={styles.panel}><header className={styles.cabeceraPanel}><h2>Pendientes</h2></header>
+          <SkeletonFilas mensaje="Cargando pendientes" filas={2} /></section>
+      </div>
+    </div>
+  </main>;
 
-  if (!data) return (
+  if (!data || !periodo) return (
     <main className={marco.contenido}>
       {cabecera}
       <div className={styles.estado} role="alert">
         <strong>No se pudo cargar el resumen</strong>
         <p>{error instanceof ApiError && error.status === 401 ? 'Vuelve a ingresar para consultar tu línea.' : 'Revisa la conexión y vuelve a intentarlo.'}</p>
-        <button type="button" className={ui.btnSecondary} onClick={() => refetch()}>Reintentar</button>
+        <button type="button" className={ui.btnSecondary} disabled={isFetching} onClick={() => refetch()}>Reintentar</button>
       </div>
     </main>
   );
 
+  const mostrarAbordo = conUrbanas || periodo.pasajesAbordo > 0;
+  const mostrarBoleteria = conBoleteria || periodo.boletos > 0 || !mostrarAbordo;
   const indicadores = [
-    { nombre: 'Ventas de hoy', valor: dolares.format(data.hoy.totalUsd), icono: 'ventas' },
-    { nombre: 'Boletos vendidos hoy', valor: data.hoy.boletos.toLocaleString('es-VE'), icono: 'boletos' },
-    { nombre: 'Comisión de plataforma hoy', valor: dolares.format(data.hoy.comisionUsd), icono: 'liquidaciones' },
-    { nombre: 'Pagos en revisión', valor: data.porVerificar.toLocaleString('es-VE'), icono: 'pagos', pendiente: data.porVerificar > 0, ruta: conBoleteria ? '/empresa/pagos' : undefined },
+    ...(mostrarAbordo ? [
+      { nombre: 'Pasajes a bordo', valor: numero(periodo.pasajesAbordo), icono: 'boletos' },
+      { nombre: 'Cobrado a bordo', valor: bolivares(periodo.cobradoBs), icono: 'cobros', comision: bolivares(periodo.comisionBs) },
+    ] : []),
+    ...(mostrarBoleteria ? [
+      { nombre: 'Boletos vendidos', valor: numero(periodo.boletos), icono: 'boletos' },
+      { nombre: 'Ventas de boletos', valor: dolares.format(periodo.ventasUsd), icono: 'ventas', comision: dolares.format(periodo.comisionUsd) },
+    ] : []),
   ];
   const proximas = data.proximasSalidas.filter(salida => salida.tipoViaje === 'urbano' ? conUrbanas : conBoleteria);
 
@@ -59,20 +116,38 @@ export default function EmpresaDashboard() {
     <main className={marco.contenido}>
       {cabecera}
       <div className={styles.inicio}>
-        {error && <p className={styles.actualizacion} role="status">Se muestra la última consulta. <button type="button" onClick={() => refetch()}>Actualizar</button></p>}
-        <dl className={styles.indicadores} aria-label="Indicadores de la línea">
+        {error && <p className={styles.actualizacion} role="status">Se muestra la última consulta. <button type="button" disabled={isFetching} onClick={() => refetch()}>Actualizar</button></p>}
+        <dl className={styles.indicadores} aria-label="Totales del período">
           {indicadores.map(indicador => (
-            <div key={indicador.nombre} className={styles.indicador} data-pendiente={indicador.pendiente || undefined}>
+            <div key={indicador.nombre} className={styles.indicador}>
               <dt><IconoNav id={indicador.icono} size={18} />{indicador.nombre}</dt>
-              <dd>{indicador.ruta
-                ? <Link to={indicador.ruta} aria-label={indicador.valor + ' pagos en revisión. Ver pagos'}>{indicador.valor}<span aria-hidden="true">→</span></Link>
-                : indicador.valor}</dd>
+              <dd>{indicador.valor}{indicador.comision && <small>Comisión de plataforma · {indicador.comision}</small>}</dd>
             </div>
           ))}
         </dl>
 
         <div className={styles.paneles}>
-          {(conBoleteria || conUrbanas) && <section className={styles.panel} aria-labelledby="proximas-salidas">
+          <ActividadDiaria dias={periodo.porDia} aBordo={mostrarAbordo} boleteria={mostrarBoleteria} conReportes={conBoleteria || conUrbanas} />
+          <section className={styles.panel} aria-labelledby="pendientes">
+            <header className={styles.cabeceraPanel}><h2 id="pendientes">Pendientes</h2></header>
+            {(conBoleteria || data.porVerificar > 0) && <div className={styles.pagosRevision}>
+              <span><IconoNav id="pagos" size={18} />Pagos en revisión</span>
+              {conBoleteria ? <Link to="/empresa/pagos" aria-label={`${numero(data.porVerificar)} ${data.porVerificar === 1 ? 'pago' : 'pagos'} en revisión. Ver pagos`}>
+                {numero(data.porVerificar)} <span aria-hidden="true">→</span>
+              </Link> : <strong>{numero(data.porVerificar)}</strong>}
+            </div>}
+            <h3 className={styles.rotuloPendientes}>Comisiones pendientes</h3>
+            {data.liquidacionesPendientes.length ? <ul className={styles.liquidaciones}>
+              {data.liquidacionesPendientes.map(liquidacion => <li key={liquidacion.documentId}>
+                <div><strong>{fechaConAnio(liquidacion.fecha.slice(0, 10) + 'T12:00:00')}</strong>
+                  <small>{liquidacion.boletos} {liquidacion.boletos === 1 ? 'boleto' : 'boletos'}</small></div>
+                <b>{dolares.format(liquidacion.comisionUsd)}</b>
+              </li>)}
+            </ul> : <p className={styles.vacio}><span className={styles.alDia}><IconoNav id="cierre" size={20} /></span>Al día con la plataforma.</p>}
+          </section>
+        </div>
+
+        {(conBoleteria || conUrbanas) && <section className={`${styles.panel} ${styles.salidas}`} aria-labelledby="proximas-salidas">
             <header className={styles.cabeceraPanel}>
               <h2 id="proximas-salidas">Próximas salidas</h2>
               <Link to="/despacho">Ver agenda <span aria-hidden="true">→</span></Link>
@@ -103,19 +178,7 @@ export default function EmpresaDashboard() {
                 })}</tbody>
               </table>
             ) : <p className={styles.vacio}><IconoNav id="flota" size={22} />No hay salidas próximas.</p>}
-          </section>}
-
-          <section className={styles.panel} aria-labelledby="comisiones-pendientes">
-            <header className={styles.cabeceraPanel}><h2 id="comisiones-pendientes">Comisiones pendientes</h2></header>
-            {data.liquidacionesPendientes.length ? <ul className={styles.liquidaciones}>
-              {data.liquidacionesPendientes.map(liquidacion => <li key={liquidacion.documentId}>
-                <div><strong>{fechaConAnio(liquidacion.fecha.slice(0, 10) + 'T12:00:00')}</strong>
-                  <small>{liquidacion.boletos} {liquidacion.boletos === 1 ? 'boleto' : 'boletos'}</small></div>
-                <b>{dolares.format(liquidacion.comisionUsd)}</b>
-              </li>)}
-            </ul> : <p className={styles.vacio}><span className={styles.alDia}><IconoNav id="cierre" size={22} /></span>Al día con la plataforma.</p>}
-          </section>
-        </div>
+        </section>}
       </div>
     </main>
   );

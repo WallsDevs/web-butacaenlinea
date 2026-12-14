@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { simularGoogleMaps } from './google-maps-falso.mjs';
 
-test('la línea consulta el día, la ruta y el turno sin cargar Google hasta pedir un mapa', async t => {
+test('la línea navega el historial, filtra períodos y carga Google al abrir el mapa', async t => {
   const api = 'http://api.butaca.test';
   const cacheDir = await mkdtemp(join(tmpdir(), 'butaca-turnos-linea-'));
   const servidor = await createServer({
@@ -22,6 +22,7 @@ test('la línea consulta el día, la ruta y el turno sin cargar Google hasta ped
   const navegador = await chromium.launch();
   t.after(() => navegador.close());
   const pagina = await navegador.newPage({ viewport: { width: 380, height: 780 }, serviceWorkers: 'block' });
+  await pagina.clock.setFixedTime(new Date('2026-12-14T01:00:00Z'));
   const jwt = 'e30.' + Buffer.from(JSON.stringify({ exp: 4102444800 })).toString('base64url') + '.firma';
   await pagina.addInitScript(jwt => {
     const usuario = { id: 1, username: 'empresa', role: { type: 'empresa' }, linea: { documentId: 'linea', slug: 'linea', nombre: 'Mi línea' } };
@@ -36,13 +37,16 @@ test('la línea consulta el día, la ruta y el turno sin cargar Google hasta ped
     recorridoRuta: [destino, { lat: 7.71, lng: -72.21 }],
     lugaresPago: { conGps: 8, sinGps: 0, puntos: [{ ...destino, nombre: 'Mercado', pagos: 8, qr: 2, tarjeta: 6 }] } };
   const consultas = [];
-  await pagina.route('**/*', r => {
+  let liberar;
+  const espera = new Promise(resolver => { liberar = resolver; });
+  await pagina.route('**/*', async r => {
     const url = new URL(r.request().url());
     if (url.origin === origen) return r.continue();
     if (url.origin !== api) return r.abort();
     if (url.pathname.includes('turnos-conductor')) {
       consultas.push(url);
       assert.equal(r.request().headers().authorization, 'Bearer ' + jwt);
+      await espera;
     }
     const datos = {
       '/api/contratos/mio': { modulos: ['urbano', 'flota'], suspendidos: [], vencido: false },
@@ -57,11 +61,18 @@ test('la línea consulta el día, la ruta y el turno sin cargar Google hasta ped
   });
   const cargas = await simularGoogleMaps(pagina);
   await pagina.goto(origen + '/empresa/turnos');
-  await pagina.getByRole('heading', { name: 'Turnos de la línea' }).waitFor();
+  await pagina.getByRole('status', { name: 'Cargando historial de turnos' }).waitFor();
+  assert.equal(await pagina.getByText('Sin turnos en este período.', { exact: true }).count(), 0);
+  liberar();
+  await pagina.getByRole('table', { name: 'Historial de turnos' }).getByText('Rebeca').waitFor();
+  assert(consultas.some(u => u.pathname.endsWith('/resumen') && u.searchParams.get('desde') === '2026-12-07' && u.searchParams.get('hasta') === '2026-12-13'));
+  await pagina.getByRole('button', { name: 'Por día', exact: true }).click();
+  await pagina.getByLabel('Día', { exact: true }).fill('2026-12-12');
+  await pagina.getByRole('button', { name: 'Por ruta', exact: true }).click();
   await pagina.getByRole('button', { name: 'Ver detalle de Centro ↔ Mercado' }).click();
   await pagina.getByText('Tiempo medio por vuelta · 12 min (2 medidas por GPS)').waitFor();
   assert.equal(cargas.length, 0);
-  assert(consultas.some(u => u.pathname.endsWith('/rutas/centro') && u.searchParams.has('dia')));
+  assert(consultas.some(u => u.pathname.endsWith('/rutas/centro') && u.searchParams.get('dia') === '2026-12-12'));
   await pagina.getByRole('button', { name: 'Ver en el mapa', exact: true }).click();
   const mapa = pagina.locator('[data-mapa-google=listo]:visible');
   await mapa.getByTitle('Mercado · 8 pagos').waitFor();
@@ -72,11 +83,13 @@ test('la línea consulta el día, la ruta y el turno sin cargar Google hasta ped
   await pagina.getByRole('button', { name: 'Ver en el mapa', exact: true }).click();
   assert.equal(await mapa.getAttribute('data-instancia-mapa'), instancia);
   await pagina.getByRole('button', { name: 'Ocultar mapa', exact: true }).click();
-  await pagina.getByRole('button', { name: /^Centro ↔ Mercado.*Rebeca/ }).click();
+  await pagina.getByRole('button', { name: 'Ver turnos de esta ruta', exact: true }).click();
+  await pagina.getByRole('button', { name: /^Ver turno de Rebeca.*Centro ↔ Mercado/ }).click();
+  assert(consultas.some(u => u.pathname.endsWith('/turnos-conductor') && u.searchParams.get('rutaId') === 'centro'));
   await pagina.getByRole('region', { name: 'Registro del turno' }).getByRole('button', { name: 'Ver en el mapa', exact: true }).click();
   await mapa.getByTitle('Mercado · 8 pagos').waitFor();
   assert.equal(cargas.length, 1);
   assert(await pagina.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   await pagina.getByRole('button', { name: 'Historial general', exact: true }).click();
-  await t.waitFor(() => assert(consultas.some(u => u.pathname.endsWith('/resumen') && !u.searchParams.has('dia'))));
+  await t.waitFor(() => assert(consultas.some(u => u.pathname.endsWith('/resumen') && !u.searchParams.size)));
 });

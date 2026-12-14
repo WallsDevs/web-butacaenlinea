@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { anularBoleto, buscarBoletos } from '../../lib/api/endpoints';
 import { hora, fechaCorta, hoyISO } from '../../lib/time';
@@ -67,7 +68,7 @@ export default function EmpresaBoletos() {
           {folio && <button className={css.enlace} onClick={() => setFolio('')}>Limpiar búsqueda</button>}
         </div>
         {isError ? <EstadoFinanzas icono="boletos" mensaje="No se pudieron cargar los boletos." reintentar={() => void refetch()} /> :
-          isLoading ? <EstadoFinanzas icono="boletos" mensaje="Buscando boletos…" /> :
+          isLoading ? <SkeletonFilas mensaje="Cargando boletos" columnas={5} /> :
           !boletos?.length ? <EstadoFinanzas icono="boletos" mensaje={folio ? 'Sin coincidencias para ese folio' : 'Sin boletos para esta fecha'} detalle="Prueba con otro folio o cambia la fecha." /> :
         <table className={`${css.tabla} ${css.fichas}`} aria-label="Boletos encontrados">
           <thead>

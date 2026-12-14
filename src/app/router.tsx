@@ -29,6 +29,7 @@ import { createBrowserRouter, Navigate, Outlet, useLocation } from 'react-router
 import { AppChrome } from './AppChrome';
 import { GuiaActiva } from '../features/guia/GuiaActiva';
 import { PantallaCarga } from '../components/ui/PantallaCarga';
+import { CargaEmpresa, esRutaDeEmpresa } from '../features/empresa/CargaEmpresa';
 import { ErrorPantalla } from '../features/public/NoEncontrada';
 import { RequireAuth } from './RequireAuth';
 import { useAuth } from '../stores/auth';
@@ -104,10 +105,11 @@ const PagoEquipaje = lazy(() => import('../features/equipaje/PagoEquipaje'));
 const Colector = lazy(() => import('../features/urbano/Colector'));
 
 function AppLayout() {
+  const { pathname } = useLocation();
   return (
     <>
       <AppChrome />
-      <Suspense fallback={<PantallaCarga />}>
+      <Suspense fallback={esRutaDeEmpresa(pathname) ? <CargaEmpresa pathname={pathname} /> : <PantallaCarga />}>
         <Outlet />
       </Suspense>
       {/* La guía paso a paso, encima de la web real */}

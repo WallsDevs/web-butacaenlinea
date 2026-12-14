@@ -1,4 +1,5 @@
 import { useAuth } from '../../stores/auth';
+import { SkeletonFilas } from './Skeleton';
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { claveLugar, crearRampa, editarRampa, errorCatalogo, useActualizarCatalogo, useLugares, type LugarEmbarque, type RampaEmbarque } from '../../lib/api/lugares';
@@ -49,7 +50,7 @@ export function SelectorRampa({ terminalId, rampaId, onCambio, nombreActual }: {
       <div className={s.campos}><p className={s.contexto}>{terminal?.nombre}</p>
         <input type="search" autoFocus className={ui.fieldInput} aria-label="Buscar rampa" placeholder="Buscar rampa" value={busqueda} onChange={e => buscar(e.target.value)}/>
         {catalogo.isError ? <p role="alert">No se pudieron cargar las rampas. <button type="button" className={s.enlace} onClick={() => void catalogo.refetch()}>Reintentar</button></p> :
-          catalogo.isPending ? <p role="status">Cargando rampas…</p> : <div className={s.lista}>
+          catalogo.isPending ? <SkeletonFilas mensaje="Cargando rampas" filas={2} /> : <div className={s.lista}>
           <button type="button" onClick={() => elegir(null)}>Sin rampa asignada</button>
           {opciones.map(r => <button type="button" aria-pressed={r.id === rampaId} key={r.id} onClick={() => elegir(r)}>{r.nombre}</button>)}
           {!opciones.length && <p>{busqueda ? 'Ninguna rampa coincide.' : 'Este terminal aún no tiene rampas disponibles.'}</p>}

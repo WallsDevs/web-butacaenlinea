@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { cargarGoogleMaps } from '../../lib/google-maps';
+import { Skeleton } from './Skeleton';
 import styles from './MapaGoogle.module.css';
 
 export type Coordenadas = [number, number];
@@ -170,6 +171,7 @@ export function MapaGoogle({
   const destino = enfocar ?? encuadre.find(puntoValido) ?? marcas.find(puntoValido);
   return <div className={[styles.marco, className].filter(Boolean).join(' ')} style={style} role="region" aria-label={etiqueta}>
     <div ref={host} className={styles.mapa} data-mapa-google={mapa && !error ? 'listo' : undefined} />
+    {!mapa && !error && <div className={styles.cargando} role="status" aria-label="Cargando mapa" aria-busy="true"><Skeleton alto="100%" /></div>}
     {error && <div className={styles.aviso} role="status">
       <span>{error}</span>
       {destino && <a href={`https://www.google.com/maps/search/?api=1&query=${destino.lat},${destino.lng}`} target="_blank" rel="noreferrer">Abrir en Google Maps</a>}

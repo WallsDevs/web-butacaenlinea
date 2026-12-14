@@ -1,4 +1,6 @@
 .inicio { container: inicio-linea / inline-size; }
+.periodo { display: grid; gap: 4px; font-size: .8rem; font-weight: 600; color: var(--blue-100); }
+.periodo select { min-width: 10rem; color: var(--navy); background: var(--surface); }
 .indicadores, .panel, .estado {
   margin: 0;
   background: var(--surface);
@@ -6,20 +8,19 @@
   border-radius: var(--r-18);
   box-shadow: var(--shadow-card);
 }
-.indicadores { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.indicadores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--border); overflow: hidden; }
+.indicadores:has(> :nth-child(3)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .indicador {
   min-width: 0;
   padding: clamp(16px, 2.2cqi, 26px);
   color: var(--navy);
+  background: var(--surface);
 }
-.indicador + .indicador { border-inline-start: 1px solid var(--border); }
 .indicador dt { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: .9rem; color: var(--text-muted); }
 .indicador dt svg { flex: none; color: var(--blue-700); }
 .indicador dd { margin: 8px 0 0; font-size: clamp(1.4rem, 2.6cqi, 2.1rem); line-height: 1.15; font-weight: 700; letter-spacing: -.04em; overflow-wrap: anywhere; }
-.indicador dd a { color: inherit; display: inline-flex; gap: 12px; align-items: baseline; }
-.indicador dd a span { font-size: 1.1rem; color: var(--blue-700); }
-.indicador dd a:hover { text-decoration: underline; }
-.indicador[data-pendiente] dd, .indicador[data-pendiente] dt svg { color: var(--warn-text); }
+.indicador dd small { display: block; margin-top: 6px; color: var(--text-muted); font-size: .78rem; font-weight: 500; line-height: 1.4; letter-spacing: normal; }
+.cifraCarga { margin-block: 10px 14px; }
 .paneles { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(14rem, .85fr); align-items: start; gap: 18px; margin-top: 18px; }
 .panel { min-width: 0; }
 .panel:only-child { grid-column: 1 / -1; }
@@ -27,6 +28,23 @@
 .cabeceraPanel h2 { font-size: 1.15rem; color: var(--navy); letter-spacing: -.025em; }
 .cabeceraPanel a { display: inline-flex; align-items: center; gap: 6px; color: var(--blue-700); font-weight: 600; font-size: .9rem; min-height: 32px; }
 .cabeceraPanel a:hover { text-decoration: underline; }
+.salidas { margin-top: 18px; }
+.diaria { width: 100%; text-align: start; border-spacing: 0; font-size: .9rem; }
+.diaria :is(th, td) { padding: 10px clamp(10px, 2cqi, 24px); text-align: start; overflow-wrap: anywhere; }
+.diaria thead th { background: var(--surface-alt); font-size: .8rem; color: var(--text-muted); }
+.diaria tbody tr + tr > * { border-top: 1px solid var(--divider); }
+.diaria tbody th, .diaria tbody strong { color: var(--navy); font-variant-numeric: tabular-nums; }
+.diaria small { display: block; color: var(--text-muted); }
+.pagosRevision {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  border-bottom: 1px solid var(--border); margin-inline: clamp(14px, 2cqi, 24px); padding-block: 12px;
+  color: var(--navy); font-size: .9rem; font-weight: 600;
+}
+.pagosRevision > span, .pagosRevision a { display: inline-flex; align-items: center; gap: 8px; }
+.pagosRevision a { color: var(--blue-700); min-height: 30px; }
+.pagosRevision a:hover { text-decoration: underline; }
+.rotuloPendientes { margin: 16px clamp(14px, 2cqi, 24px) 0; color: var(--navy); font-size: .88rem; }
+.rotuloPendientes + .vacio { padding-top: 10px; }
 .tabla { width: 100%; text-align: left; border-spacing: 0; font-size: .9rem; }
 .tabla th, .tabla td { padding: 12px clamp(7px, 1cqi, 16px); }
 .tabla th { background: var(--surface-alt); font-size: .8rem; font-weight: 600; color: var(--text-muted); }
@@ -55,9 +73,7 @@
   .paneles { grid-template-columns: minmax(0, 1fr); }
 }
 @container inicio-linea (max-width: 44rem) {
-  .indicadores { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .indicador:nth-child(odd) { border-inline-start: 0; }
-  .indicador:nth-child(n+3) { border-top: 1px solid var(--border); }
+  .indicadores:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @container inicio-linea (max-width: 37rem) {
   .tabla, .tabla tbody { display: block; }

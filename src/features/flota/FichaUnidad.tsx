@@ -1,4 +1,5 @@
 import { Link, useParams, useSearchParams } from 'react-router';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   actualizarEstadoUnidad,
@@ -96,7 +97,7 @@ export default function FichaUnidad() {
   if (!unidad) return (
     <div className={styles.contenido}>
       {volver}
-      {isLoading ? <p role="status">Cargando unidad…</p> :
+      {isLoading ? <div className={styles.cardHistorial}><SkeletonFilas mensaje="Cargando ficha de la unidad" columnas={3} /></div> :
         <div className={css.error} role="alert"><p>No se pudo cargar la unidad.</p><button className={ui.btnSecondary} onClick={() => void refetch()}>Reintentar</button></div>}
     </div>
   );

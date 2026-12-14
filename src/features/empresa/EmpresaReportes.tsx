@@ -4,7 +4,7 @@ import { getReportesEmpresa, type ReportesEmpresa } from '../../lib/api/endpoint
 import { ApiError } from '../../lib/api/client';
 import { bolivares } from '../../lib/urbano';
 import { useAuth } from '../../stores/auth';
-import { Cargando } from '../../components/ui/PantallaCarga';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { Field } from '../../components/ui/Field';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
 import { StatusChip } from '../../components/ui/StatusChip';
@@ -184,7 +184,14 @@ export default function EmpresaReportes() {
             : isPaused || error instanceof ApiError && error.status === 0 ? 'Revisa tu conexión e inténtalo de nuevo.'
             : `Error del servidor (${error instanceof ApiError ? error.code : String(error)}).`}
           reintentar={() => void refetch()} />
-      ) : isPending || !data ? <Cargando mensaje="Calculando el reporte…" /> : (
+      ) : isPending || !data ? (
+        <>
+          <section className={css.panel}><div className={css.cabecera}><h2>Pasajes a bordo</h2></div>
+            <SkeletonFilas mensaje="Cargando reporte de pasajes a bordo" columnas={4} /></section>
+          <section className={css.panel}><div className={css.cabecera}><h2>Boletos de viaje</h2></div>
+            <SkeletonFilas mensaje="Cargando reporte de boletos" columnas={4} /></section>
+        </>
+      ) : (
         <>
           <ReporteAbordo datos={data.aBordo} reintentar={() => void refetch()} />
           <ReporteBoletos datos={data} />

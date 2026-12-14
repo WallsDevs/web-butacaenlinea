@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { eliminarCuentaRetiro, getCuentasRetiro, getWalletLinea, guardarCuentaRetiro, retiroLinea, type CuentaRetiro } from '../../lib/api/endpoints';
 import { ApiError } from '../../lib/api/client';
 import { Field } from '../../components/ui/Field';
+import { Skeleton, SkeletonFilas } from '../../components/ui/Skeleton';
 import { StatusChip } from '../../components/ui/StatusChip';
 import ui from '../../components/ui/ui.module.css';
 import css from './FinanzasLinea.module.css';
@@ -24,9 +25,10 @@ export function WalletEmpresa() {
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const { data: wallet, error: errorWallet } = useQuery({ queryKey: ['wallet-linea'], queryFn: getWalletLinea, retry: 1 });
+  const { data: wallet, error: errorWallet, refetch } = useQuery({ queryKey: ['wallet-linea'], queryFn: getWalletLinea, retry: 1 });
   const disponible = wallet?.disponibleBs ?? wallet?.saldoBs;
-  const { data: cuentas } = useQuery({ queryKey: ['cuentas-retiro'], queryFn: getCuentasRetiro });
+  const cuentasRetiro = useQuery({ queryKey: ['cuentas-retiro'], queryFn: getCuentasRetiro });
+  const cuentas = cuentasRetiro.data;
   const elegida = (cuentas ?? []).find((c) => c.id === cuentaId) ?? (cuentas ?? []).find((c) => c.predeterminada) ?? cuentas?.[0];
 
   const retirar = useMutation({
@@ -51,17 +53,19 @@ export function WalletEmpresa() {
   return (
     <section className={`${css.caja} ${css.balance}`}>
       <h2 className={css.titulo}>Saldo disponible</h2>
-      <strong>{disponible != null ? bs(disponible) : errorWallet ? '—' : '…'}</strong>
-      <p className={css.nota}>
-        {errorWallet ? 'No se pudo consultar el saldo de la línea.' : 'Monto disponible para retiros manuales.'}
-      </p>
+      {disponible != null ? <strong>{bs(disponible)}</strong>
+        : errorWallet ? <p className={css.nota} role="alert">No se pudo consultar el saldo. <button className={css.enlace} type="button" onClick={() => void refetch()}>Reintentar</button></p>
+        : <div role="status" aria-label="Cargando saldo disponible" aria-busy="true"><Skeleton ancho={132} alto={34} /></div>}
 
       {mensaje && (
         <div style={{ fontSize: 13, color: 'var(--ok-text)', background: 'var(--ok-bg)', borderRadius: 12, padding: '10px 12px', marginTop: 14 }}>{mensaje}</div>
       )}
       {error && <div style={{ fontSize: 13, color: 'var(--bad-text)', marginTop: 14 }}>{error}</div>}
 
-      {cuentas && !cuentas.length ? (
+      {!cuentas ? cuentasRetiro.isError
+        ? <p className={css.nota} role="alert">No se pudieron cargar las cuentas. <button className={css.enlace} type="button" onClick={() => void cuentasRetiro.refetch()}>Reintentar</button></p>
+        : <SkeletonFilas mensaje="Cargando opciones de retiro" filas={2} />
+        : !cuentas.length ? (
         <div style={{ fontSize: 13, color: 'var(--text-soft)', background: 'var(--tint-50)', borderRadius: 12, padding: '10px 12px', marginTop: 16 }}>
           Para retirar, guarda primero la cuenta de la línea en «Cuentas para retiros».
         </div>
@@ -79,7 +83,7 @@ export function WalletEmpresa() {
           <button
             className={ui.btnPrimary}
             style={{ fontSize: 14, justifySelf: 'end' }}
-            disabled={!(Number(monto) > 0) || !elegida || retirar.isPending}
+            disabled={disponible == null || !(Number(monto) > 0) || !elegida || retirar.isPending}
             onClick={() => retirar.mutate()}
           >
             {retirar.isPending ? 'Solicitando…' : 'Solicitar retiro'}
@@ -97,7 +101,7 @@ export function CuentasRetiro() {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<(typeof NUEVA & { id?: string }) | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { data: cuentas, isLoading } = useQuery({ queryKey: ['cuentas-retiro'], queryFn: getCuentasRetiro });
+  const { data: cuentas, isPending, isError, refetch } = useQuery({ queryKey: ['cuentas-retiro'], queryFn: getCuentasRetiro });
 
   const guardar = useMutation({
     mutationFn: () => guardarCuentaRetiro({ ...form!, alias: form!.alias || undefined, documento: form!.documento || undefined }),
@@ -118,7 +122,7 @@ export function CuentasRetiro() {
     <section className={css.caja}>
       <div className={css.filaAcciones}>
         <h2 className={css.titulo}>Cuentas para retiros</h2>
-        {!form && (
+        {!form && cuentas && (
           <button className={ui.btnSecondary} style={{ marginLeft: 'auto', fontSize: 13 }} onClick={() => setForm({ ...NUEVA, predeterminada: !cuentas?.length })}>
             Agregar cuenta
           </button>
@@ -145,7 +149,9 @@ export function CuentasRetiro() {
             </button>
           </div>
         ))}
-        {!isLoading && !cuentas?.length && !form && (
+        {isPending && <SkeletonFilas mensaje="Cargando cuentas para retiros" filas={2} />}
+        {isError && !cuentas && <p className={css.nota} role="alert">No se pudieron consultar las cuentas guardadas. <button className={css.enlace} type="button" onClick={() => void refetch()}>Reintentar</button></p>}
+        {cuentas?.length === 0 && !form && (
           <div style={{ fontSize: 13, color: 'var(--text-soft)', padding: '6px 0' }}>Todavía no hay ninguna cuenta guardada.</div>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fijarTasaLinea, getTasasLinea, usarTasaPlataforma } from '../../lib/api/endpoints';
 import { IconoNav } from '../../app/iconos';
@@ -41,7 +42,7 @@ export function TasasLinea() {
     <section className={css.panel} aria-labelledby="tasas-linea">
       <div className={css.grupoTitulo}><IconoNav id="tasas" size={21} /><h2 id="tasas-linea">Tasas de cambio</h2></div>
       <p className={css.nota}>Tus ventas web y en taquilla usan la tasa vigente de cada moneda. Puedes fijar una tasa propia por dólar.</p>
-      {isLoading && <p role="status">Cargando tasas…</p>}
+      {isLoading && <SkeletonFilas mensaje="Cargando tasas" filas={2} columnas={2} />}
       {isError && <p className={css.aviso} role="alert">No se pudieron cargar las tasas.<button onClick={() => void refetch()}>Reintentar</button></p>}
       {error && <p className={css.aviso} role="alert">No se pudo actualizar la tasa.</p>}
       {!error && aviso && <p className={css.aviso} role="status">{aviso}</p>}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { SkeletonFilas } from '../../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { cerrarOrden, crearOrden, getOrdenes, getPlan, getRepuestos, getResumenMantenimiento, type DatosOrden } from '../../../lib/api/endpoints';
 import type { OrdenMantenimientoDto } from '../../../lib/api/types';
@@ -39,7 +40,7 @@ export function OrdenesCard({ unidadId, kilometraje, esEmpresa }: { unidadId: st
       {isError && <div className={css.mensaje} role="alert">
         No se pudieron cargar las órdenes. <button type="button" className={ui.btnGhost} onClick={() => void refetch()}>Reintentar</button>
       </div>}
-      {isLoading && <p className={css.mensaje} role="status">Cargando órdenes…</p>}
+      {isLoading && <SkeletonFilas mensaje="Cargando órdenes de mantenimiento" columnas={3} />}
       {ordenes?.length === 0 && !isError && <p className={css.mensaje}>Esta unidad aún no tiene órdenes de trabajo.</p>}
       {lista.length > 0 && <div className={css.contenedorTabla}>
         <table className={`${styles.tabla} ${css.tabla}`}>

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
 import type { UnidadDto } from '../../lib/api/types';
@@ -22,7 +23,10 @@ export function CuentaDispersion() {
   const [editando, setEditando] = useState(false);
   const [tipo, setTipo] = useState<DestinoDispersion['tipo']>('transferencia');
   const guardar = useMutation({ mutationFn: guardarDestino, onSuccess: data => { cache.setQueryData(clave, data); setEditando(false); } });
-  if (estado.isPending) return <p role="status">Consultando la cuenta de dispersión…</p>;
+  if (estado.isPending) return <section className={`${ui.card} ${s.seccion}`}>
+    <header className={s.cabecera}><h2>Cuenta de dispersión</h2></header>
+    <SkeletonFilas mensaje="Cargando la cuenta de dispersión" filas={2} />
+  </section>;
   if (estado.isError) return <p role="alert" className={s.error}>No se pudo cargar la cuenta de dispersión. <button className={ui.btnGhost} onClick={() => void estado.refetch()}>Reintentar</button></p>;
   const { cuenta, bancoHabilitado, saldoPendienteBs, envios } = estado.data;
   const iniciar = () => { guardar.reset(); setTipo('transferencia'); setEditando(true); };

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Skeleton, SkeletonFilas } from '../../components/ui/Skeleton';
 import { useQuery } from '@tanstack/react-query';
 import { getMapaAsientos, getVentasSalida } from '../../lib/api/endpoints';
 import { SeatMap } from '../../components/seat-map/SeatMap';
@@ -40,19 +41,20 @@ function queda(iso: string | null, ahora: number) {
  * Se actualiza solo cada pocos segundos; lo nuevo se resalta al llegar.
  */
 export function PanelVentas({ salida, onCerrar }: { salida: SalidaDto; onCerrar: () => void }) {
-  const { data, dataUpdatedAt, isError } = useQuery({
+  const { data, dataUpdatedAt, isError, isPending, refetch } = useQuery({
     queryKey: ['ventas-salida', salida.documentId],
     queryFn: () => getVentasSalida(salida.documentId),
     refetchInterval: CADA_MS,
     refetchIntervalInBackground: false,
   });
   // El mapa del bus con lo vendido y lo que se está comprando, también en vivo
-  const { data: mapa } = useQuery({
+  const mapaAsientos = useQuery({
     queryKey: ['mapa', salida.documentId],
     queryFn: () => getMapaAsientos(salida.documentId),
     refetchInterval: CADA_MS,
     enabled: Boolean(salida.unidad),
   });
+  const mapa = mapaAsientos.data;
   const [pisoActivo, setPisoActivo] = useState(1);
   const [resaltado, setResaltado] = useState<string | null>(null);
   // El reloj: las cuentas regresivas y «hace X» avanzan entre consulta y consulta
@@ -115,30 +117,32 @@ export function PanelVentas({ salida, onCerrar }: { salida: SalidaDto; onCerrar:
             </div>
           </div>
           <span className={styles.enVivo} title={dataUpdatedAt ? `Actualizado ${hace(new Date(dataUpdatedAt).toISOString(), ahora)}` : undefined}>
-            <i aria-hidden /> {isError ? 'Sin conexión' : 'En vivo'}
+            {!isPending && <><i aria-hidden /> {isError ? 'Sin conexión' : 'En vivo'}</>}
           </span>
           <button type="button" className={styles.cerrar} onClick={onCerrar} aria-label="Cerrar">✕</button>
         </header>
 
         <div className={styles.ladoCuerpo}>
-          <div className={styles.cifras}>
+          {isPending ? <div className={styles.cifras} role="status" aria-label="Cargando cifras de la salida" aria-busy="true">
+            {Array.from({ length: 4 }, (_, i) => <div key={i}><Skeleton ancho="78%" alto={12} /><Skeleton ancho="56%" alto={22} /></div>)}
+          </div> : r ? <div className={styles.cifras}>
             <div>
               <span>Vendidos</span>
-              <b>{r?.vendidos ?? '…'}{capacidad ? <small> / {capacidad}</small> : null}</b>
+              <b>{r.vendidos}{capacidad ? <small> / {capacidad}</small> : null}</b>
             </div>
             <div className={r?.comprando ? styles.cifraViva : ''}>
               <span>Comprando ahora</span>
-              <b>{r?.comprando ?? '…'}</b>
+              <b>{r.comprando}</b>
             </div>
             <div className={r?.porVerificar ? styles.cifraAviso : ''}>
               <span>Pago por verificar</span>
-              <b>{r?.porVerificar ?? '…'}</b>
+              <b>{r.porVerificar}</b>
             </div>
             <div>
               <span>Cobrado</span>
-              <b>${(r?.cobradoUsd ?? 0).toLocaleString('es-VE', { minimumFractionDigits: 2 })}</b>
+              <b>${r.cobradoUsd.toLocaleString('es-VE', { minimumFractionDigits: 2 })}</b>
             </div>
-          </div>
+          </div> : <p className={styles.nota} role="alert">No se pudieron cargar las ventas. <button type="button" className={styles.enlaceSuave} onClick={() => void refetch()}>Reintentar</button></p>}
           {capacidad > 0 && r && (
             <div className={styles.barraGrande} aria-label={`${r.vendidos} vendidos y ${r.apartados} apartados de ${capacidad}`}>
               <i style={{ width: `${Math.min(100, (r.vendidos / capacidad) * 100)}%` }} />
@@ -166,16 +170,18 @@ export function PanelVentas({ salida, onCerrar }: { salida: SalidaDto; onCerrar:
                 <span><i className={styles.lLibre} /> Libre</span>
               </div>
               <div className={styles.mapaBus}>
-                {piso ? <SeatMap piso={piso} seleccionados={[]} size="movil" marcas={marcas} titulos={titulos} onVer={irABoleto} /> : <div className={styles.nota}>Cargando el mapa…</div>}
+                {piso ? <SeatMap piso={piso} seleccionados={[]} size="movil" marcas={marcas} titulos={titulos} onVer={irABoleto} />
+                  : mapaAsientos.isPending ? <SkeletonFilas mensaje="Cargando mapa de asientos" columnas={3} />
+                  : mapaAsientos.isError ? <p className={styles.nota} role="alert">No se pudo cargar el mapa. <button type="button" className={styles.enlaceSuave} onClick={() => void mapaAsientos.refetch()}>Reintentar</button></p>
+                  : <p className={styles.nota}>La unidad aún no tiene puestos configurados.</p>}
               </div>
             </section>
           )}
 
           <section className={styles.seccion}>
             <div className={styles.rotulo}>Comprando ahora</div>
-            {!data ? (
-              <div className={styles.nota}>Cargando…</div>
-            ) : !data.enProceso.length ? (
+            {isPending ? <SkeletonFilas mensaje="Cargando compras en curso" filas={2} />
+              : !data ? null : !data.enProceso.length ? (
               <div className={styles.nota}>Nadie está comprando en este momento.</div>
             ) : (
               <ul className={styles.listaVivo}>
@@ -194,7 +200,8 @@ export function PanelVentas({ salida, onCerrar }: { salida: SalidaDto; onCerrar:
           </section>
 
           <section className={styles.seccion}>
-            <div className={styles.rotulo}>Boletos vendidos · {data?.boletos.filter((b) => b.estado !== 'anulado').length ?? 0}</div>
+            <div className={styles.rotulo}>Boletos vendidos{data && ' · ' + data.boletos.filter((b) => b.estado !== 'anulado').length}</div>
+            {isPending && <SkeletonFilas mensaje="Cargando boletos vendidos" filas={2} columnas={2} />}
             {data && !data.boletos.length && <div className={styles.nota}>Todavía no se ha vendido ningún boleto.</div>}
             <ul className={styles.listaVivo}>
               {(data?.boletos ?? []).map((b) => {

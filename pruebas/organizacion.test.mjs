@@ -72,6 +72,42 @@ test('los paneles cargan la información del rol y la biblioteca prepara el edit
     assert.deepEqual(rutaGuardada.paradas.map(p => p.lugarId), [12, 13]);
   });
 
+  await t.test('el superadmin crea y bloquea un editor desde la línea seleccionada', async t => {
+    const linea = { documentId: 'linea-gps', nombre: 'Línea de levantamiento', slug: 'linea-gps', activa: true, usuarios: 1,
+      creadaEn: '2026-12-13T12:00:00.000Z' };
+    const url = '/api/admin/empresas/linea-gps/editores-rutas';
+    let editor;
+    let datosAlta;
+    const p = await pagina(t, 'superadmin', (ruta, req) => {
+      if (ruta === '/api/admin/empresas') return [linea];
+      if (ruta === url && req.method() === 'POST') {
+        datosAlta = req.postDataJSON();
+        editor = { id: 40, username: datosAlta.username, nombreCorto: datosAlta.nombreCorto, bloqueado: false };
+        return { id: editor.id };
+      }
+      if (ruta === url) return editor ? [editor] : [];
+      if (ruta === url + '/40/acceso') {
+        editor.bloqueado = req.postDataJSON().bloqueado;
+        return editor;
+      }
+    });
+    await p.goto(origen + '/admin/empresas');
+    await p.getByRole('button', { name: 'Editores de rutas' }).click();
+    const dialogo = p.getByRole('dialog', { name: 'Editores de rutas' });
+    await dialogo.getByText(linea.nombre).waitFor();
+    await dialogo.getByLabel('Nombre', { exact: true }).fill('María');
+    await dialogo.getByLabel('Usuario', { exact: true }).fill('maria.gps');
+    const clave = dialogo.getByLabel('Clave de seis dígitos');
+    await clave.fill('123');
+    assert.ok(await dialogo.getByRole('button', { name: 'Crear editor' }).isDisabled());
+    await clave.fill('123456');
+    await dialogo.getByRole('button', { name: 'Crear editor' }).click();
+    await dialogo.getByText('maria.gps').waitFor();
+    assert.deepEqual(datosAlta, { nombreCorto: 'María', username: 'maria.gps', password: '123456' });
+    await dialogo.getByRole('button', { name: 'Bloquear', exact: true }).click();
+    await dialogo.getByRole('button', { name: 'Reactivar', exact: true }).waitFor();
+  });
+
   await t.test('el propietario consulta su unidad y entra a su cuenta de dispersión', async t => {
     const p = await pagina(t, 'propietario', ruta => {
       if (ruta === '/api/propietario/unidades') return [{ documentId: 'bus-9', numero: '09', linea: 'Línea Ejemplo', placa: 'ABC09' }];

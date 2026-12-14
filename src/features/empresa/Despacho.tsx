@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { useSearchParams } from 'react-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { EncabezadoPantalla } from '../../components/ui/EncabezadoPantalla';
@@ -38,7 +39,7 @@ function Conductores({ conHistorial }: { conHistorial: boolean }) {
       <h2>Conductor de la unidad</h2>
       <p className={panel.nota}>La asignación se aplica a las salidas pendientes de esa buseta.</p>
       {unidades.isError || choferes.isError ? <p role="alert">No se pudieron cargar las asignaciones. <button type="button" className={ui.btnGhost} onClick={() => { void unidades.refetch(); void choferes.refetch(); }}>Reintentar</button></p>
-        : unidades.isPending || choferes.isPending ? <p role="status">Cargando unidades y conductores…</p>
+        : unidades.isPending || choferes.isPending ? <SkeletonFilas mensaje="Cargando unidades y conductores" filas={2} columnas={2} />
         : !unidades.data.length ? <p>La línea aún no tiene unidades registradas.</p> :
         <form onSubmit={e => { e.preventDefault(); if (unidad && eleccion !== null && eleccion !== actual && !guardar.isPending) guardar.mutate({ id: unidad.documentId, chofer: eleccion }); }}>
           <div className={panel.campos}>
@@ -92,7 +93,7 @@ export default function Despacho() {
         <button type="button" className={ui.btnPrimary} onClick={() => abrir(n => n + 1)}>Programar salida</button>}
       pestanas={modulos && activa ? { items, value: activa, onChange: tab => setParams({ tab }, { replace: true }) } : undefined} />
     {errorConsulta && modulos === null ? <p role="alert">No se pudo cargar el despacho. <button type="button" className={ui.btnGhost} onClick={reintentar}>Reintentar</button></p>
-      : modulos === null ? <p role="status">Consultando módulos de la línea…</p>
+      : modulos === null ? <section className={panel.directorio}><SkeletonFilas mensaje="Cargando el despacho" columnas={4} /></section>
       : activa === 'agenda' ? <EmpresaSalidas abrirProgramar={programar} />
       : activa === 'conductores' ? <Conductores conHistorial={agenda || gps} />
       : activa === 'vivo' ? <FlotaEnVivo /> : <p>El despacho requiere un módulo de flota activo.</p>}

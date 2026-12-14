@@ -6,6 +6,7 @@ import { MapaRecorrido } from './MapaRecorrido';
 interface DatosMapa {
   ruta: Coordenadas[];
   traza: PuntoGoogle[];
+  paradas?: (PuntoGoogle & { nombre: string })[];
   bus: PuntoGoogle | null;
   foco?: number;
 }
@@ -29,10 +30,10 @@ export default function MapaConductorWeb() {
   }, []);
 
   if (!datos) return null;
-  const { traza, ruta, bus, foco } = datos;
+  const { traza, ruta, bus, foco, paradas } = datos;
   const enfocar = foco && bus ? { ...bus, clave: String(foco) } : null;
   return <div style={{ position: 'fixed', inset: 0, overflow: 'hidden' }}>
-    <MapaRecorrido puntos={traza.map(p => [p.lat, p.lng])} rutaFondo={ruta} enfocar={enfocar} seguir={bus}
+    <MapaRecorrido puntos={traza.map(p => [p.lat, p.lng])} rutaFondo={ruta} paradas={paradas} enfocar={enfocar} seguir={bus}
       buses={bus ? [{ ...bus, documentId: 'unidad', numero: '', resaltado: true }] : []} alto="100%" radio={0} />
   </div>;
 }

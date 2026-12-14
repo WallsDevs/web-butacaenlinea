@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { PantallaCarga } from '../components/ui/PantallaCarga';
+import { CargaEmpresa, esRutaDeEmpresa } from '../features/empresa/CargaEmpresa';
 import { Navigate, useLocation } from 'react-router';
 import { login, getMe } from '../lib/api/endpoints';
 import { useAuth, vidaToken } from '../stores/auth';
@@ -56,6 +57,7 @@ export function RequireAuth({ roles, children }: { roles: string[]; children: Re
 
   if (autorizado) return <>{children}</>;
   if (DEMO_MODE && !fallo) {
+    if (esRutaDeEmpresa(location.pathname)) return <CargaEmpresa pathname={location.pathname} />;
     return <PantallaCarga mensaje={cargando ? 'Iniciando sesión…' : 'Preparando el módulo…'} />;
   }
   // Con sesión de OTRO rol: a su propio panel (mandarlo al login sería un bucle)

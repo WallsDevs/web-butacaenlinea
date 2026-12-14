@@ -5,7 +5,8 @@
   overflow: hidden;
   background: var(--surface-alt, #e8eef8);
 }
-.mapa, .aviso { position: absolute; inset: 0; }
+.mapa, .aviso, .cargando { position: absolute; inset: 0; }
+.cargando { pointer-events: none; }
 .aviso {
   display: grid;
   justify-items: center;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SkeletonFilas } from '../../components/ui/Skeleton';
 import { Link } from 'react-router';
 import { IconoNav } from '../../app/iconos';
 import { capacidadPiso } from '../../lib/asientos';
@@ -42,7 +43,7 @@ export default function FlotaLista() {
           </div>
           <button className={ui.btnPrimary} onClick={() => setCreando(true)}>Nueva unidad</button>
         </div>
-        {isLoading ? <p className={css.estado} role="status">Cargando unidades…</p>
+        {isLoading ? <SkeletonFilas mensaje="Cargando unidades" columnas={5} />
           : isError ? <p className={css.estado} role="alert">No se pudieron cargar las unidades.<button onClick={() => void refetch()}>Reintentar</button></p>
           : !unidades?.length ? <p className={css.estado}>Registra tu primera unidad para configurar sus puestos y asignarle viajes.</p>
           : <table aria-labelledby="inventario-unidades">
