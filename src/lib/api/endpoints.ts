@@ -1699,6 +1699,7 @@ export interface TurnoDeUnidad {
   rutaId?: string | null;
   km: number;
   vueltas?: number;
+  pasajeros?: number;
   cierre: { pasajeros: number; cobradoBs: number; motivo?: string } | null;
 }
 export interface TotalesTurnos {
