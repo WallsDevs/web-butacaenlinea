@@ -22,7 +22,7 @@ function DetalleTurno({ id }: { id: string }) {
     ? <p className={lista.estado} role="alert">No se pudo cargar el registro. <button type="button" onClick={() => refetch()}>Reintentar</button></p>
     : <div className={css.detalle}><CargaMapaTurno mensaje="Cargando registro del turno" /></div>;
   const { recorrido, pasajeros, turno, resumen, metricas } = data;
-  const totalPasajeros = resumen?.pasajeros ?? turno.cierre?.pasajeros ?? pasajeros.length;
+  const totalPasajeros = resumen?.pasajeros ?? turno.cierre?.pasajeros ?? pasajeros.reduce((total, p) => total + (p.cantidad ?? 1), 0);
   const vueltas = turno.vueltas ?? 0;
   return <section className={css.detalle} aria-label="Registro del turno">
     <MapaTurno puntos={recorrido.puntos} metricas={metricas} />
@@ -42,7 +42,13 @@ function DetalleTurno({ id }: { id: string }) {
         {(resumen || turno.cierre) && <p>Total cobrado a bordo · <strong>{bolivares(resumen?.cobradoBs ?? turno.cierre?.cobradoBs ?? 0)}</strong></p>}
         {pasajeros.length ? <ul className={css.manifiesto}>
           {pasajeros.map((p, i) => <li key={i}>
-            <span><strong>{p.nombre || 'Pasajero sin nombre'}</strong><small>{p.tipo === 'validacion' ? 'Boleto confirmado' + (p.boleto ? ' · ' + p.boleto : '') : 'Pago ' + (p.medio === 'nfc' ? 'con NFC' : 'por QR')}</small></span>
+            <span>
+              <strong>{p.nombre || 'Pasajero sin nombre'}</strong>
+              <small>
+                {p.tipo === 'validacion' ? 'Boleto confirmado' + (p.boleto ? ' · ' + p.boleto : '') : 'Pago ' + (p.medio === 'nfc' ? 'con NFC' : 'por QR')}
+                {p.cantidad != null && p.cantidad > 1 && ` · ${p.cantidad} pasajes`}
+              </small>
+            </span>
             <span>{p.montoBs != null && <strong>{bolivares(p.montoBs)}</strong>}<small>{p.hora && hora(p.hora)}</small></span>
           </li>)}
         </ul> : <p>{totalPasajeros > 0 ? 'Detalle de los abordajes no disponible.' : 'Sin abordajes registrados.'}</p>}
