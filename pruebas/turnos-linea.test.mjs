@@ -92,7 +92,7 @@ test('la línea ve los pasajes en el historial y el mapa centrado al abrir el de
   await pagina.getByText('Tiempo medio por vuelta · 12 min (2 medidas por GPS)').waitFor();
   assert(consultas.some(u => u.pathname.endsWith('/rutas/centro') && u.searchParams.get('dia') === '2026-12-12'));
   const mapa = pagina.locator('[data-mapa-google=listo]:visible');
-  await mapa.getByTitle('Mercado · 7 pagos').waitFor();
+  await mapa.getByTitle('Mercado · 7 pasajes').waitFor();
   assert.equal(cargas.length, 1);
   assert.deepEqual(JSON.parse(await mapa.getAttribute('data-encuadre')), metricas.recorridoRuta);
   await pagina.getByRole('button', { name: 'Ver turnos de esta ruta', exact: true }).click();
@@ -100,7 +100,7 @@ test('la línea ve los pasajes en el historial y el mapa centrado al abrir el de
   assert(consultas.some(u => u.pathname.endsWith('/turnos-conductor') && u.searchParams.get('rutaId') === 'centro'));
   const registro = pagina.getByRole('region', { name: 'Registro del turno' });
   const abordajes = registro.getByRole('heading', { name: 'Abordajes (8)' });
-  await mapa.getByTitle('Mercado · 7 pagos').waitFor();
+  await mapa.getByTitle('Mercado · 7 pasajes').waitFor();
   assert.deepEqual(JSON.parse(await mapa.getAttribute('data-encuadre')), recorridoGps);
   assert.equal(await registro.getByRole('button', { name: /Ver en el mapa|Ocultar mapa/ }).count(), 0);
   const espacio = await mapa.boundingBox();

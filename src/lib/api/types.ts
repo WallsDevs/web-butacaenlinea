@@ -354,6 +354,7 @@ export interface PasajeAbordoMio {
   unidad: string | null;
   linea: string | null;
   medio: 'qr' | 'nfc';
+  cantidad?: number;
   origen: string | null;
   destino: string | null;
   lugarPago?: { lat: number; lng: number; paradaCercana: string | null } | null;

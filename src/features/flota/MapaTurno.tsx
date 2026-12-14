@@ -18,9 +18,9 @@ export function MapaTurno({ puntos = [], metricas, titulo }: {
       <h3>{encabezado}</h3>
       {gpsPagos && (gpsPagos.conGps > 0 || gpsPagos.sinGps > 0) && <p>
         {gpsPagos.conGps > 0 && <span className={css.pagosUbicados}>
-          {gpsPagos.conGps} {gpsPagos.conGps === 1 ? 'pago ubicado' : 'pagos ubicados'}
+          {gpsPagos.conGps} {gpsPagos.conGps === 1 ? 'pasaje ubicado' : 'pasajes ubicados'}
         </span>}
-        {gpsPagos.sinGps > 0 && <span>{gpsPagos.sinGps} {gpsPagos.sinGps === 1 ? 'pago' : 'pagos'} sin GPS</span>}
+        {gpsPagos.sinGps > 0 && <span>{gpsPagos.sinGps} {gpsPagos.sinGps === 1 ? 'pasaje' : 'pasajes'} sin GPS</span>}
       </p>}
     </header>
     {hayMapa ? <MapaRecorrido puntos={puntos.map(p => [p.lat, p.lng])}
@@ -40,11 +40,11 @@ export function ZonasPagoTurno({ lugares }: { lugares?: MetricasDeTurno['lugares
   const pagos = lugares?.puntos ?? [];
   if (!pagos.length) return null;
   return <div className={css.zonasPago}>
-    <h3>Pagos por zona</h3>
+    <h3>Pasajes por zona</h3>
     <ul className={css.zonas}>
       {pagos.slice(0, 5).map((p, i) => <li key={p.lat + '/' + p.lng}>
         <span><strong>{p.nombre || 'Zona ' + (i + 1)}</strong><small>{p.qr} QR · {p.tarjeta} tarjeta</small></span>
-        <strong>{p.pagos} {p.pagos === 1 ? 'pago' : 'pagos'}</strong>
+        <strong>{p.pagos} {p.pagos === 1 ? 'pasaje' : 'pasajes'}</strong>
       </li>)}
     </ul>
   </div>;

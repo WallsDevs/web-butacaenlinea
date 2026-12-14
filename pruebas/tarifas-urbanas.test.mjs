@@ -43,8 +43,10 @@ async function abrir(t, navegador, origen, rol, ruta, alPagar) {
       pagos.push(body);
       const interceptada = alPagar?.(r, pagos);
       if (interceptada) return interceptada;
-      return responder({ pagado: true, pagoId: 'referencia-24', tarifaBs: body.montoEsperadoBs, tipoPasaje: body.tipoPasaje,
-        ruta: ruta.nombre, unidad: unidad.numero, linea: linea.nombre, medio: 'qr', hora: new Date().toISOString(), saldoBs: 122.5 });
+      const cantidad = body.cantidad ?? 1;
+      return responder({ pagado: true, pagoId: 'referencia-24', tarifaBs: body.montoEsperadoBs / cantidad, tipoPasaje: body.tipoPasaje,
+        ...(cantidad > 1 && { cantidad, totalBs: body.montoEsperadoBs }),
+        ruta: ruta.nombre, unidad: unidad.numero, linea: linea.nombre, medio: 'qr', hora: new Date().toISOString(), saldoBs: 155 - body.montoEsperadoBs });
     }
     if (u.pathname === '/api/contratos/mio') return responder({modulos:['urbano'], vencido:false, sinContrato:false});
     if (u.pathname === '/api/tasas/vigentes') return responder({ bcv:100, cop:4000, serverTime:new Date().toISOString() });
@@ -125,22 +127,27 @@ test('tarifas de las rutas urbanas', async t => {
     await p.goto(origen + '/pagar');
     await p.waitForURL(origen + destino);
     await p.setViewportSize({width:320,height:568});
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).waitFor();
+    await p.getByRole('button',{name:'Pagar 1 pasaje'}).waitFor();
     const salir = p.getByRole('link',{name:'Salir',exact:true});
     const caja = await salir.boundingBox();
     assert(caja && caja.y >= 0 && caja.y + caja.height <= 568);
     assert.equal(await p.getByRole('navigation',{name:'Menú principal'}).count(),0);
-    assert(await p.locator('main').evaluate(el => el.clientWidth === window.innerWidth && el.clientHeight >= window.innerHeight));
+    assert(await p.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight && document.scrollingElement.scrollWidth <= innerWidth));
     await salir.click();
     await p.waitForURL(origen + '/cuenta');
     assert.equal(pagos.length,0);
   });
 
-  await t.test('con saldo por debajo de la tarifa puede recargar o salir antes del cobro', async t => {
-    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica',tarifaBs:200});
-    await p.getByRole('status').filter({hasText:'Tu saldo no alcanza'}).waitFor();
-    assert(await p.getByRole('button',{name:'Pagar con mi saldo'}).isDisabled());
-    await p.getByRole('link',{name:'Recargar',exact:true}).click();
+  await t.test('el saldo se valida contra toda la compra antes del cobro', async t => {
+    const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica',tarifaBs:80});
+    await p.getByRole('button',{name:'Agregar un pasaje'}).click();
+    const aviso = p.getByRole('status').filter({hasText:'Saldo insuficiente'});
+    await aviso.waitFor();
+    assert(await p.getByRole('button',{name:'Pagar 2 pasajes'}).isDisabled());
+    await p.getByRole('button',{name:'Quitar un pasaje'}).click();
+    assert(await p.getByRole('button',{name:'Pagar 1 pasaje'}).isEnabled());
+    await p.getByRole('button',{name:'Agregar un pasaje'}).click();
+    await aviso.getByRole('link',{name:'Recargar saldo',exact:true}).click();
     const resumen = p.getByRole('region',{name:'Saldo disponible'});
     const tarjeta = await resumen.boundingBox();
     const recargar = await resumen.getByRole('button',{name:'Recargar saldo'}).boundingBox();
@@ -172,7 +179,7 @@ test('tarifas de las rutas urbanas', async t => {
       ruta.tarifaLargaBs = 35.75;
       return r.fulfill({status:409,json:{error:{message:'tarifa_cambiada'}}});
     });
-    const pagar = p.getByRole('button',{name:/Pagar con mi saldo/});
+    const pagar = p.getByRole('button',{name:/Pagar 1 pasaje/});
     await pagar.waitFor();
     assert(await pagar.isDisabled());
     await p.getByRole('button',{name:/Largo.*32,50/}).click();
@@ -182,7 +189,7 @@ test('tarifas de las rutas urbanas', async t => {
     await p.getByRole('button',{name:/Largo.*35,75/}).click();
     await pagar.click();
     await p.getByText('Pasaje pagado').waitFor();
-    await p.getByText(/Centro – Mercado · Pasaje largo/).waitFor();
+    await p.getByText(/Centro – Mercado · largo/).waitFor();
     assert.deepEqual(pagos.map(x=>[x.unidadId,x.rutaId,x.tipoPasaje,x.montoEsperadoBs]),[
       ['unidad-24','ruta-uno','largo',32.5],['unidad-24','ruta-uno','largo',35.75],
     ]);
@@ -191,29 +198,40 @@ test('tarifas de las rutas urbanas', async t => {
 
   await t.test('el QR de una ruta anterior conserva el pago único', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:undefined,tarifaCortaBs:null,tarifaLargaBs:null});
-    await p.getByRole('button',{name:/Pagar con mi saldo/}).click();
+    await p.getByRole('button',{name:/Pagar 1 pasaje/}).click();
     await p.getByText('Pasaje pagado').waitFor();
     assert.equal(pagos[0].montoEsperadoBs,12);
     assert.equal(pagos[0].tipoPasaje,undefined);
   });
 
-  await t.test('el QR impreso confirma el turno consultado y al actualizar conserva el comprobante', async t => {
+  await t.test('el QR impreso cobra varios pasajes juntos y cierra la compra en el comprobante', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'});
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
-    await p.getByText('Referencia del pago · referencia-24').waitFor();
+    const agregar = p.getByRole('button',{name:'Agregar un pasaje'});
+    assert(await p.getByRole('button',{name:'Quitar un pasaje'}).isDisabled());
+    await agregar.click();
+    await agregar.click();
+    await p.getByRole('region',{name:'Resumen del pago'}).getByText('Bs 36,00',{exact:true}).waitFor();
+    for (const [width,height] of [[320,500],[390,780],[1280,720]]) {
+      await p.setViewportSize({width,height});
+      const resumen = await p.getByRole('region',{name:'Resumen del pago'}).boundingBox();
+      assert(resumen && Math.abs(resumen.x + resumen.width / 2 - width / 2) < 1);
+      assert(await p.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight && document.scrollingElement.scrollWidth <= innerWidth));
+    }
+    await p.setViewportSize({width:320,height:500});
+    await p.getByRole('button',{name:'Pagar 3 pasajes',exact:true}).click();
+    await p.getByRole('heading',{name:'3 pasajes pagados'}).waitFor();
     await p.reload();
-    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
-    assert.equal(await p.getByRole('button',{name:'Pagar con mi saldo'}).count(),0);
-    assert.deepEqual(pagos.map(p => [p.turnoId,p.terminal]),[['turno-24',undefined]]);
-    await p.getByRole('button',{name:'Pagar otro pasaje'}).click();
-    const confirmar = p.getByRole('button',{name:'Pagar con mi saldo'});
-    await confirmar.waitFor();
-    assert.equal(pagos.length,1);
-    assert.equal(new URL(p.url()).search,'');
-    await confirmar.click();
-    await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
-    assert.equal(pagos.length,2);
-    assert.notEqual(pagos[0].idempotencyKey,pagos[1].idempotencyKey);
+    await p.getByRole('heading',{name:'3 pasajes pagados'}).waitFor();
+    await p.getByRole('region',{name:'Comprobante del pasaje'}).getByText('Bs 36,00').waitFor();
+    assert(await p.evaluate(() => document.scrollingElement.scrollHeight <= innerHeight));
+    assert.equal(await p.getByRole('button',{name:/Pagar|Agregar un pasaje/}).count(),0);
+    assert.deepEqual(pagos.map(p => [p.turnoId,p.terminal,p.cantidad,p.montoEsperadoBs]),[['turno-24',undefined,3,36]]);
+    await p.getByRole('link',{name:'Listo',exact:true}).click();
+    await p.waitForURL(origen + '/cuenta/boletos');
+    assert.equal(pagos.length, 1);
+    await p.goto(origen + '/pagar/unidad-24');
+    await p.getByRole('button',{name:'Pagar 1 pasaje',exact:true}).waitFor();
+    assert.equal(pagos.length, 1);
   });
 
   await t.test('un nuevo escaneo recupera en otra pestaña el intento de la misma unidad', async t => {
@@ -223,13 +241,14 @@ test('tarifas de las rutas urbanas', async t => {
     const nuevo = '8290d0a5-941b-4e67-88b7-655506c184b6';
     await p.goto(origen + '/pagar/unidad-24?turno=turno-24&terminal=' + anterior);
     await p.getByRole('button',{name:/Corto.*12,00/}).click();
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('button',{name:'Agregar un pasaje'}).click();
+    await p.getByRole('button',{name:'Pagar 2 pasajes'}).click();
     await p.getByRole('heading',{name:'Confirma tu pago'}).waitFor();
     const otra = await p.context().newPage();
     await p.close();
     await otra.goto(origen + '/pagar/unidad-24?turno=turno-24&terminal=' + nuevo);
     await otra.getByRole('button',{name:'Confirmar el mismo pago'}).click();
-    await otra.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
+    await otra.getByRole('heading',{name:'2 pasajes pagados'}).waitFor();
     assert.equal(pagos.length,2);
     assert.equal(pagos[1].terminal,anterior);
     assert.deepEqual(pagos[0],pagos[1]);
@@ -239,9 +258,9 @@ test('tarifas de las rutas urbanas', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'});
     await p.goto(origen + '/pagar/unidad-24?turno=turno-anterior');
     await p.getByRole('heading',{name:'Escanea el QR vigente'}).waitFor();
-    assert.equal(await p.getByRole('button',{name:'Pagar con mi saldo'}).count(),0);
+    assert.equal(await p.getByRole('button',{name:'Pagar 1 pasaje'}).count(),0);
     await p.goto(origen + '/pagar/unidad-24?turno=turno-24');
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('button',{name:'Pagar 1 pasaje'}).click();
     await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
     assert.deepEqual(pagos.map(p => [p.turnoId,p.terminal]),[['turno-24',undefined]]);
   });
@@ -250,9 +269,9 @@ test('tarifas de las rutas urbanas', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial},r =>
       r.fulfill({status:400,json:{error:{message:'saldo_insuficiente',details:{saldoBs:4,requeridoBs:12}}}}));
     await p.getByRole('button',{name:/Corto.*12,00/}).click();
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
-    await p.getByRole('alert').filter({hasText:/Saldo insuficiente.*4,00.*12,00/}).waitFor();
-    assert.equal(await p.getByRole('link',{name:'Recargar'}).getAttribute('href'),'/cuenta/saldo');
+    await p.getByRole('button',{name:'Pagar 1 pasaje'}).click();
+    await p.getByRole('alert').filter({hasText:'Te faltan Bs 8,00 de saldo.'}).waitFor();
+    assert.equal(await p.getByRole('link',{name:'Recargar saldo'}).getAttribute('href'),'/cuenta/saldo');
     assert.equal(pagos.length,1);
   });
 
@@ -262,10 +281,10 @@ test('tarifas de las rutas urbanas', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',ruta);
     await p.getByLabel('Me subo en').selectOption('2');
     await p.getByLabel('Me bajo en').selectOption('2');
-    assert(await p.getByRole('button',{name:'Pagar con mi saldo'}).isDisabled());
+    assert(await p.getByRole('button',{name:'Pagar 1 pasaje'}).isDisabled());
     await p.getByLabel('Me bajo en').selectOption('3');
-    await p.getByRole('region',{name:'Resumen del pago'}).getByText('Bs 10,00').waitFor();
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('region',{name:'Resumen del pago'}).getByText('Bs 10,00',{exact:true}).waitFor();
+    await p.getByRole('button',{name:'Pagar 1 pasaje'}).click();
     await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
     assert.deepEqual(pagos.map(p => [p.desdeOrden,p.hastaOrden,p.montoEsperadoBs]),[[2,3,10]]);
   });
@@ -273,7 +292,7 @@ test('tarifas de las rutas urbanas', async t => {
   await t.test('una respuesta incompleta mantiene el pago pendiente y permite recuperar el recibo', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial,modoTarifa:'unica'},
       (r,intentos) => intentos.length === 1 && r.fulfill({json:{data:{}}}));
-    await p.getByRole('button',{name:'Pagar con mi saldo'}).click();
+    await p.getByRole('button',{name:'Pagar 1 pasaje'}).click();
     await p.getByRole('link',{name:'Consultar mis movimientos'}).waitFor();
     await p.getByRole('button',{name:'Confirmar el mismo pago'}).click();
     await p.getByRole('heading',{name:'Pasaje pagado'}).waitFor();
@@ -316,7 +335,7 @@ test('tarifas de las rutas urbanas', async t => {
     await p.goto(origen + '/pagar/unidad-24?turno=turno-24&terminal=' + terminal);
     await p.getByRole('button', {name: /Corto.*12,00/}).click();
     assert.equal(await p.getByRole('button', {name: /mapa/i}).count(), 0);
-    await p.getByRole('button', {name: /Pagar con mi saldo/}).click();
+    await p.getByRole('button', {name: /Pagar 1 pasaje/}).click();
     await p.getByRole('button', {name: 'Confirmar el mismo pago'}).waitFor();
     await p.reload();
     await p.getByRole('button', {name: 'Confirmar el mismo pago'}).click();
@@ -330,7 +349,7 @@ test('tarifas de las rutas urbanas', async t => {
     const {p} = await abrir(t, navegador, origen, 'empresa', {...rutaInicial});
     const inicio = '2026-11-25T12:00:00.000Z', fin = '2026-11-25T13:30:00.000Z';
     const turno = {documentId: 'turno-24', estado: 'cerrado', tipoViaje: 'extraurbano', unidad: '24', ruta: 'Centro – Mercado',
-      conductor: 'Ana Torres', abiertoEn: inicio, cerradoEn: fin, km: 9, cierre: {pasajeros: 2, cobradoBs: 12}};
+      conductor: 'Ana Torres', abiertoEn: inicio, cerradoEn: fin, km: 9, cierre: {pasajeros: 5, cobradoBs: 48}};
     let unidadConsultada;
     await p.route(api + '/api/unidades/unidad-24?**', r => r.fulfill({json: {data: {...unidad, kilometraje: 1200, estado: 'disponible', documentos: []}}}));
     await p.route(api + '/api/unidades/unidad-24/servicio-urbano', r => r.fulfill({json: {data: {
@@ -342,18 +361,18 @@ test('tarifas de las rutas urbanas', async t => {
     });
     await p.route(api + '/api/turnos-conductor/turno-24/registro', r => r.fulfill({json: {data: {turno, pasajeros: [
       {nombre: 'Elena Mora', hora: inicio, tipo: 'cobro', medio: 'nfc', montoBs: 12},
+      {nombre: 'Carmen Ruiz', hora: inicio, tipo: 'cobro', medio: 'qr', cantidad: 3, montoBs: 36},
       {nombre: 'Luis Rojas', hora: fin, tipo: 'validacion', boleto: 'B-24', medio: 'qr', montoBs: null},
     ], recorrido: {total: 2, puntos: paradas.map((parada, i) => ({...parada, hora: i ? fin : inicio}))}}}}));
     await p.goto(origen + '/empresa/flota/unidad-24');
     const panel = p.getByRole('region', {name: 'Turnos de la unidad'});
-    await panel.getByRole('button', {name: /Centro – Mercado.*Ana Torres/}).click();
+    await panel.getByRole('button', {name: /Ver turno de Ana Torres.*Centro – Mercado/}).click();
     assert.equal(unidadConsultada, 'unidad-24');
-    await panel.getByRole('heading', {name: 'Abordajes (2)'}).waitFor();
+    await panel.getByRole('heading', {name: 'Abordajes (5)'}).waitFor();
     await panel.getByRole('listitem').filter({hasText: /Elena Mora.*Pago con NFC/}).waitFor();
+    await panel.getByRole('listitem').filter({hasText: /Carmen Ruiz.*Pago por QR.*3 pasajes/}).waitFor();
     await panel.getByRole('listitem').filter({hasText: /Luis Rojas.*Boleto confirmado.*B-24/}).waitFor();
     const mapa = panel.getByRole('region', {name: 'Mapa del recorrido', exact: true});
-    assert.equal(await mapa.count(), 0);
-    await panel.getByRole('button', {name: 'Ver en el mapa'}).click();
     await mapa.waitFor();
     for (const width of [1280, 390]) {
       await p.setViewportSize({width, height: 844});
@@ -366,7 +385,7 @@ test('tarifas de las rutas urbanas', async t => {
     const {p,pagos} = await abrir(t,navegador,origen,'cliente',{...rutaInicial},(r,intentos) =>
       intentos.length === 1 && r.fulfill({status:503,json:{error:{message:'temporal'}}}));
     await p.getByRole('button',{name:/Corto.*12,00/}).click();
-    await p.getByRole('button',{name:/Pagar con mi saldo/}).click();
+    await p.getByRole('button',{name:/Pagar 1 pasaje/}).click();
     await p.getByRole('heading',{name:'Confirma tu pago'}).waitFor();
     await p.reload();
     await p.getByRole('button',{name:'Confirmar el mismo pago'}).click();

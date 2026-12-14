@@ -1104,10 +1104,11 @@ export interface ParadaTramo {
  */
 export interface ReciboUrbano {
   pagado: boolean; pagoId?: string; repetido?: boolean; tipoPasaje?: TipoPasaje | null; medio?: 'qr' | 'nfc';
+  cantidad?: number; totalBs?: number;
   tarifaBs: number; ruta: string; unidad: string; linea: string; desde: ParadaTramo | null; hasta: ParadaTramo | null;
   hora: string; saldoBs: number; saldoActualizado?: boolean;
 }
-export async function pagarPasajeUrbano(unidadId: string, clave: string, seleccion: { montoEsperadoBs: number; terminal?: string; turnoId?: string; rutaId?: string; tipoPasaje?: TipoPasaje; desdeOrden?: number; hastaOrden?: number }) {
+export async function pagarPasajeUrbano(unidadId: string, clave: string, seleccion: { montoEsperadoBs: number; cantidad?: number; terminal?: string; turnoId?: string; rutaId?: string; tipoPasaje?: TipoPasaje; desdeOrden?: number; hastaOrden?: number }) {
   const controlador = new AbortController();
   const espera = setTimeout(() => controlador.abort(), 15_000);
   try {
@@ -1123,7 +1124,7 @@ export interface CobrosUrbanos extends TarifaUrbana {
   ruta: string | null;
   tarifaBs: number;
   porTramos?: boolean;
-  pagos: { documentId: string; hora: string; pasajero: string; tipoPasaje?: TipoPasaje | null; medio?: 'nfc' | 'qr'; montoBs: number; desde?: ParadaTramo | null; hasta?: ParadaTramo | null }[];
+  pagos: { documentId: string; hora: string; pasajero: string; tipoPasaje?: TipoPasaje | null; medio?: 'nfc' | 'qr'; montoBs: number; cantidad?: number; desde?: ParadaTramo | null; hasta?: ParadaTramo | null }[];
   totalHoy: number;
   recaudoHoyBs: number;
 }
@@ -1714,7 +1715,7 @@ export interface MetricasDeTurno {
 }
 export interface RegistroTurno {
   turno: TurnoDeUnidad;
-  pasajeros: { nombre: string | null; hora: string | null; tipo: 'cobro' | 'validacion'; boleto: string | null; medio: string | null; montoBs: number | null }[];
+  pasajeros: { nombre: string | null; hora: string | null; tipo: 'cobro' | 'validacion'; boleto: string | null; medio: string | null; montoBs: number | null; cantidad?: number }[];
   recorrido: { total: number; puntos: { lat: number; lng: number; hora: string }[] };
   resumen?: TotalesTurnos;
   metricas?: MetricasDeTurno | null;

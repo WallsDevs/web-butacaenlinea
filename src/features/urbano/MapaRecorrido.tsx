@@ -41,7 +41,7 @@ export function MapaRecorrido({
       color: b.apagado ? '#64748b' : '#2563eb', tamano: b.resaltado ? 17 : 13, prioridad: b.resaltado ? 100 : 30,
     })),
     ...pagos.map(p => ({
-      ...p, titulo: [p.nombre, p.pagos + (p.pagos === 1 ? ' pago' : ' pagos')].filter(Boolean).join(' · '),
+      ...p, titulo: [p.nombre, p.pagos + (p.pagos === 1 ? ' pasaje' : ' pasajes')].filter(Boolean).join(' · '),
       etiqueta: String(p.pagos), color: '#167453', prioridad: 50,
       tamano: Math.min(24, 11 + Math.log2(1 + p.pagos) * 2),
     })),

@@ -78,9 +78,10 @@ function GrupoBoletos({ titulo, boletos }: { titulo: string; boletos: BoletoMio[
 function GrupoAbordo({ pasajes }: { pasajes: PasajeAbordoMio[] }) {
   if (!pasajes.length) return null;
   const hayUrbanos = pasajes.some(p => p.tipoViaje === 'urbano');
+  const cantidad = pasajes.reduce((total, p) => total + (p.cantidad ?? 1), 0);
   return (
     <section className={styles.grupo}>
-      <h2>Pasajes a bordo <span>{pasajes.length}</span></h2>
+      <h2>Pasajes a bordo <span>{cantidad}</span></h2>
       <table className={styles.tablaAbordo} aria-label="Pasajes a bordo">
         <thead><tr>
           <th scope="col">Recorrido</th><th scope="col">Fecha de pago</th>
@@ -96,7 +97,10 @@ function GrupoAbordo({ pasajes }: { pasajes: PasajeAbordoMio[] }) {
             <td className={styles.fecha}>
               {p.fecha ? <><time dateTime={p.fecha}>{fechaConAnio(p.fecha)}</time><small>{hora(p.fecha)}</small></> : '—'}
             </td>
-            <td className={styles.puesto}>{p.medio === 'nfc' ? 'Tarjeta Butaca' : 'QR'}</td>
+            <td className={styles.puesto}>
+              {p.medio === 'nfc' ? 'Tarjeta Butaca' : 'QR'}
+              {p.cantidad != null && p.cantidad > 1 && <small>{p.cantidad} pasajes</small>}
+            </td>
             {hayUrbanos && (
               <td className={styles.lugarPago}>
                 {p.tipoViaje === 'urbano' ? <>

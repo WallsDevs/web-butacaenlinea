@@ -79,6 +79,112 @@
 .accionesPago { display: grid; gap: 10px; text-align: center; }
 .accionesPago > button, .accionesPago > a { min-height: 46px; }
 
+.hojaCompacta { gap: 16px; width: min(100%, 460px); }
+.hojaCompacta .cabeceraPago { justify-items: center; text-align: center; }
+.hojaCompacta .cabeceraPago h1 { margin-top: 4px; }
+.hojaCompacta .panel { padding: 0; text-align: center; }
+.hojaCompacta .panel > :is(button, a) { justify-self: stretch; }
+.hojaCompacta .accionesPago { margin-top: 0; }
+.accionesCompra { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.accionesCompra > button { flex: 1 1 auto; padding-inline: 16px; }
+.accionesCompra > a { padding-inline: 20px; }
+.compraPasaje, .reciboPasaje, .cargaPasaje { display: grid; gap: 12px; }
+.identidadUnidad { display: flex; justify-content: center; align-items: center; gap: 12px; padding: 4px 0 8px; min-width: 0; }
+.iconoUnidad {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-12);
+  color: var(--blue-700);
+  background: var(--tint-50);
+}
+.detalleUnidad { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.detalleUnidad h2, .detalleUnidad > strong { color: var(--navy); font-size: 1.125rem; line-height: 1.2; }
+.detalleUnidad p, .detalleUnidad small, .selectorPasajes small { color: var(--text-muted); font-size: .875rem; }
+.compraPasaje .tarifas { margin: 0; }
+.compraPasaje .tarifas legend { margin-inline: auto; text-align: center; }
+.compraPasaje .tarifas button[aria-pressed='true'] {
+  background: var(--tint-50);
+  border-color: var(--blue-600);
+  color: var(--blue-700);
+}
+.resumenPasaje {
+  background: var(--surface-alt);
+  padding: 14px;
+  border-radius: var(--r-16);
+  border: 1px solid var(--border);
+  color: var(--navy);
+}
+.selectorPasajes, .totalPasaje, .saldoPasaje {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 10px;
+  margin: 0;
+}
+.selectorPasajes small { display: block; }
+.cantidadPasajes {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  grid-template-columns: 44px minmax(34px, auto) 44px;
+  gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+.cantidadPasajes button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--surface);
+  border: 1px solid var(--border-input);
+  border-radius: var(--r-10);
+  color: var(--blue-700);
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+.cantidadPasajes button:disabled { opacity: .45; cursor: default; }
+.cantidadPasajes output { font-size: 1.25rem; font-weight: 700; }
+.totalPasaje {
+  padding-top: 12px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  font-weight: 600;
+}
+.totalPasaje strong, .reciboTotal strong { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.saldoPasaje { color: var(--text-muted); font-size: .875rem; }
+.saldoPasaje strong { color: var(--navy); }
+.resumenPasaje .saldoPasaje { margin-top: 6px; }
+.reciboTotal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--ok-text);
+  background: var(--ok-bg);
+  border: 1px solid var(--ok-border);
+  border-radius: var(--r-16);
+  padding: 14px;
+}
+.reciboTotal p { font-size: .875rem; }
+.reciboPasaje .detalleUnidad { padding: 4px; text-align: center; }
+.reciboPasaje .saldoPasaje { border-top: 1px solid var(--border); padding: 12px 4px 0; }
+.marcaConfirmado {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--ok-text);
+  color: var(--surface);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
 @media (max-width: 600px) {
   .pantallaPago { padding: 0; align-items: stretch; }
   .hoja {
@@ -90,4 +196,11 @@
   }
   .hoja > .columnas { margin-block: auto; }
   .accionesPago { margin-top: auto; }
+  .pantallaPago.pantallaCompacta { align-items: center; background: var(--surface); }
+  .hojaCompacta { gap: 12px; width: min(100%, 460px); }
+  .compraPasaje { gap: 10px; }
+  .identidadUnidad { padding-block: 0 4px; }
+  .compraPasaje .tarifas button { padding-block: 8px; }
+  .resumenPasaje { padding: 12px; }
+  .totalPasaje { margin-top: 8px; padding-top: 8px; }
 }

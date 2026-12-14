@@ -182,6 +182,7 @@ export default function Colector() {
                   </div>
                   <div style={{ fontSize: 12, color: 'var(--text-faint)' }}>
                     {hora(p.hora)}{p.tipoPasaje && ' · Pasaje ' + p.tipoPasaje}{p.medio && (p.medio === 'nfc' ? ' · Tarjeta NFC' : ' · QR')}{p.desde && p.hasta ? ` · ${p.desde.nombre} → ${p.hasta.nombre}` : ''}
+                    {p.cantidad != null && p.cantidad > 1 && ` · ${p.cantidad} pasajes`}
                   </div>
                 </div>
                 <div style={{ fontWeight: 700 }}>{bs(p.montoBs)}</div>

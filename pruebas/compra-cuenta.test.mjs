@@ -292,7 +292,7 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     const urbano = { documentId: 'urbano-tarjeta', tipoViaje: 'urbano', medio: 'nfc', ruta: 'Barrio Obrero',
       fecha: reloj, unidad: '23', linea: 'Busetas de Prueba', montoBs: 200, origen: 'Centro', destino: 'Terminal',
       lugarPago: { lat: 7.76, lng: -72.23, paradaCercana: 'Plaza Sucre' } };
-    const extraurbano = { ...urbano, documentId: 'extraurbano-qr', tipoViaje: 'extraurbano', medio: 'qr', ruta: 'La Fría', lugarPago: null };
+    const extraurbano = { ...urbano, documentId: 'extraurbano-qr', tipoViaje: 'extraurbano', medio: 'qr', ruta: 'La Fría', lugarPago: null, cantidad: 3, montoBs: 600 };
     const anterior = { ...urbano, documentId: 'urbano-anterior', ruta: 'Ruta anterior', lugarPago: null };
 
     await pagina.route(api + '/api/mis-pasajes?*', r => {
@@ -313,7 +313,8 @@ test('comprar desde la cuenta del pasajero', async (t) => {
     const abordo = pagina.getByRole('table', { name: 'Pasajes a bordo' });
     const electronicos = pagina.getByRole('table', { name: 'Próximos viajes' });
     await abordo.getByText('Tarjeta Butaca', { exact: true }).waitFor();
-    await abordo.getByText('QR', { exact: true }).waitFor();
+    await abordo.getByRole('row').filter({ hasText: 'La Fría' }).getByText('3 pasajes', { exact: true }).waitFor();
+    await pagina.getByRole('heading', { name: 'Pasajes a bordo 4', exact: true }).waitFor();
     const lugarPago = abordo.getByRole('link', { name: 'Cerca de Plaza Sucre' });
     assert.equal(await lugarPago.getAttribute('href'), 'https://www.google.com/maps/search/?api=1&query=7.76,-72.23');
     assert.equal(await abordo.getByText(/Bs 200|Importe/).count(), 0);

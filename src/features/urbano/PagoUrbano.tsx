@@ -8,6 +8,8 @@ import { useAuth } from '../../stores/auth';
 import { useSeo } from '../../lib/seo';
 import { bolivares as bs, modoTarifaDe, precioTramo, type TipoPasaje } from '../../lib/urbano';
 import { Letrero } from '../../components/ui/Letrero';
+import { Skeleton } from '../../components/ui/Skeleton';
+import { IconoNav } from '../../app/iconos';
 import { PantallaPago } from '../cuenta/PantallaPago';
 import css from '../cuenta/PagoPasajero.module.css';
 import ui from '../../components/ui/ui.module.css';
@@ -15,6 +17,8 @@ import ui from '../../components/ui/ui.module.css';
 type Intento = { unidadId: string; clave: string; creadoEn: number; seleccion: Parameters<typeof pagarPasajeUrbano>[2] };
 // La API conserva la respuesta de una clave de idempotencia durante siete días.
 const VIGENCIA_REINTENTO = 7 * 24 * 60 * 60 * 1000;
+const MAX_PASAJES_POR_COMPRA = 10;
+const textoPasajes = (cantidad: number) => cantidad === 1 ? '1 pasaje' : `${cantidad} pasajes`;
 
 function leerIntento(valor: string | null, unidadId: string): Intento | null {
   if (!valor) return null;
@@ -103,6 +107,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   const modo = ruta ? modoTarifaDe(ruta) : null;
   const porTramos = modo === 'tramos';
   const [tipo, setTipo] = useState<TipoPasaje | null>(null);
+  const [cantidad, setCantidad] = useState(1);
   const [desde, setDesde] = useState<number | null>(null);
   const [hasta, setHasta] = useState<number | null>(null);
   useEffect(() => {
@@ -119,7 +124,13 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
     ? precioTramo(ruta.tramos, ruta.tarifaBs, ruta.paradas.map(p => p.orden), desde!, hasta!, Boolean(ruta.circuito)) : null;
   if (ruta && modo === 'corto_largo') precioBs = tipo === 'corto' ? ruta.tarifaCortaBs ?? null : tipo === 'largo' ? ruta.tarifaLargaBs ?? null : null;
 
-  const saldoInsuficiente = wallet != null && precioBs != null && wallet.saldoBs < precioBs;
+  const totalBs = precioBs == null ? null : Math.round(precioBs * cantidad * 100) / 100;
+  const saldoInsuficiente = wallet != null && totalBs != null && wallet.saldoBs < totalBs;
+
+  function cambiarCantidad(nueva: number) {
+    setCantidad(nueva);
+    setError(null);
+  }
 
   // Si la respuesta se pierde, incluso el reintento manual repite la misma operación.
   function guardarIntento(pago: Intento) {
@@ -146,7 +157,9 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   const pagar = useMutation({
     mutationFn: async (solicitud: Intento) => {
       const recibo = await pagarPasajeUrbano(solicitud.unidadId, solicitud.clave, solicitud.seleccion);
-      if (recibo?.pagado !== true || !Number.isFinite(recibo.tarifaBs) || !Number.isFinite(recibo.saldoBs)) {
+      if (recibo?.pagado !== true || !Number.isFinite(recibo.tarifaBs) || !Number.isFinite(recibo.saldoBs) ||
+          (recibo.cantidad ?? 1) !== (solicitud.seleccion.cantidad ?? 1) ||
+          (recibo.totalBs ?? recibo.tarifaBs) !== solicitud.seleccion.montoEsperadoBs) {
         throw new ApiError(502, 'respuesta_no_confirmada');
       }
       return recibo;
@@ -171,7 +184,9 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
         void reintentarInfo();
       } else if (e instanceof ApiError && e.code === 'saldo_insuficiente') {
         const d = e.details as { saldoBs?: number; requeridoBs?: number };
-        setError(`Saldo insuficiente: tienes ${bs(d?.saldoBs ?? 0)} y el pasaje es ${bs(d?.requeridoBs ?? solicitud.seleccion.montoEsperadoBs)}. Recarga tu saldo.`);
+        setError(`Te faltan ${bs(Math.max(0, (d?.requeridoBs ?? solicitud.seleccion.montoEsperadoBs) - (d?.saldoBs ?? 0)))} de saldo.`);
+      } else if (e instanceof ApiError && ['cantidad_invalida', 'total_fuera_de_rango'].includes(e.code)) {
+        setError('Ajusta la cantidad de pasajes.');
       } else if (e instanceof ApiError && e.code === 'servicio_cambiado' && turnoQr === null && terminal === null) {
         setError('Cambió el turno de esta unidad. Revisa el servicio y el importe antes de volver a pagar.');
         setTipo(null);
@@ -200,7 +215,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   });
 
   async function confirmarPago() {
-    if (pagar.isPending || enviando.current) return;
+    if (pagar.isPending || enviando.current || pagar.data?.pagado || reciboEnHistorial?.pagado) return;
     setError(null);
     if (intento) {
       if (Date.now() - intento.creadoEn >= VIGENCIA_REINTENTO) {
@@ -211,9 +226,10 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
       pagar.mutate(intento);
       return;
     }
-    if (!info?.enServicio || !info.turnoId || !ruta || precioBs == null || precioBs <= 0 || saldoInsuficiente) return;
+    if (!info?.enServicio || !info.turnoId || !ruta || totalBs == null || totalBs <= 0 || saldoInsuficiente) return;
     const seleccion = { turnoId: turnoQr ?? info.turnoId,
-      ...(terminal !== null ? { terminal } : {}), montoEsperadoBs: precioBs, rutaId: ruta.documentId,
+      ...(terminal !== null ? { terminal } : {}), montoEsperadoBs: totalBs, rutaId: ruta.documentId,
+      ...(cantidad > 1 && { cantidad }),
       ...(modo === 'corto_largo' && tipo ? { tipoPasaje: tipo } : {}),
       ...(porTramos && desde !== null && hasta !== null ? { desdeOrden: desde, hastaOrden: hasta } : {}) };
     const preparar = () => {
@@ -238,28 +254,22 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
 
   const r = pagar.data ?? reciboEnHistorial;
   if (r?.pagado) {
+    const comprados = r.cantidad ?? 1;
     return (
-      <PantallaPago titulo="Pasaje pagado">
-        <div className={css.columnas}>
-          <section className={css.confirmado} aria-label="Comprobante del pasaje">
-            <strong className={css.importe}>{bs(r.tarifaBs)}</strong>
+      <PantallaPago compacto finalizado titulo={comprados === 1 ? 'Pasaje pagado' : `${comprados} pasajes pagados`}>
+        <section className={css.reciboPasaje} aria-label="Comprobante del pasaje">
+          <div className={css.reciboTotal}>
+            <span className={css.marcaConfirmado} aria-hidden="true">✓</span>
+            <div><p>Total pagado</p><strong className={css.importe}>{bs(r.totalBs ?? r.tarifaBs)}</strong></div>
+          </div>
+          <div className={css.detalleUnidad}>
+            <strong>{r.ruta}{r.tipoPasaje ? ' · ' + r.tipoPasaje : ''}</strong>
             <p>{r.linea} · Unidad {r.unidad} · {hora(r.hora)}</p>
-            <p>{r.ruta}{r.tipoPasaje ? ' · Pasaje ' + r.tipoPasaje : ''}</p>
-            {r.desde && r.hasta && <p>{r.desde.nombre} → <strong>{r.hasta.nombre}</strong></p>}
-            {r.pagoId && <p>Referencia del pago · {r.pagoId}</p>}
-          </section>
-          <section className={css.resumen}>
-            <h2>{r.saldoActualizado ? 'Saldo actual' : 'Saldo restante'}</h2>
-            <strong className={css.importe}>{bs(r.saldoBs)}</strong>
-            {turnoQr === null && terminal === null && <button className={ui.btnPrimary} onClick={() => {
-              pagar.reset();
-              setTipo(null);
-              void queryClient.invalidateQueries({ queryKey: ['unidad-urbana', unidadId] });
-              void navigate(location.pathname, { replace: true, state: null });
-            }}>Pagar otro pasaje</button>}
-            <Link className={ui.btnSecondary} to="/cuenta/saldo">Ver mi saldo</Link>
-          </section>
-        </div>
+            {r.desde && r.hasta && <p>{r.desde.nombre} → {r.hasta.nombre}</p>}
+            {r.pagoId && <small>Referencia · {r.pagoId}</small>}
+          </div>
+          <p className={css.saldoPasaje}><span>{r.saldoActualizado ? 'Saldo actual' : 'Saldo restante'}</span><strong>{bs(r.saldoBs)}</strong></p>
+        </section>
       </PantallaPago>
     );
   }
@@ -267,9 +277,9 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   if (intento) {
     const vencido = Date.now() - intento.creadoEn >= VIGENCIA_REINTENTO;
     return (
-      <PantallaPago procesando={pagar.isPending} titulo={pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}>
+      <PantallaPago compacto procesando={pagar.isPending} titulo={pagar.isPending ? 'Procesando tu pago' : vencido ? 'Consulta el movimiento' : 'Confirma tu pago'}>
         <div className={css.panel}>
-          <strong>Pasaje{intento.seleccion.tipoPasaje ? ' ' + intento.seleccion.tipoPasaje : ''} · {bs(intento.seleccion.montoEsperadoBs)}</strong>
+          <strong>{textoPasajes(intento.seleccion.cantidad ?? 1)} · {bs(intento.seleccion.montoEsperadoBs)}</strong>
           {!pagar.isPending && error && <p role="alert">{error}</p>}
           {!pagar.isPending && <p>{vencido ? 'Ha pasado una semana desde este pago. Revisa los movimientos de tu saldo.' : 'La respuesta quedó pendiente. Confirma el mismo pago para recibir tu comprobante.'}</p>}
           <button className={ui.btnPrimary} disabled={(!enLinea && !vencido) || pagar.isPending} onClick={confirmarPago}>
@@ -283,7 +293,7 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
 
   if (qrCaducado || (terminal !== null && (!terminal || !turnoQr)) || turnoQr === '' ||
       (turnoQr && info?.turnoId !== undefined && info.turnoId !== turnoQr)) {
-    return <PantallaPago titulo="Escanea el QR vigente"><div className={css.panel}>
+    return <PantallaPago compacto titulo="Escanea el QR vigente"><div className={css.panel}>
       <p>Este código ya no permite pagar. Pide al conductor el QR actual de la unidad.</p>
       <Link className={ui.btnPrimary} to="/pagar">Escanear otro código</Link>
     </div></PantallaPago>;
@@ -292,9 +302,11 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   if (!info) {
     const noExiste = errorInfo instanceof ApiError && errorInfo.status === 404;
     return (
-      <PantallaPago titulo="Pagar pasaje">
+      <PantallaPago compacto titulo="Pagar pasaje">
         <div className={css.panel} role="status">
-          {!enLinea ? 'Necesitas conexión a internet para consultar y pagar el pasaje.' : isLoading ? 'Cargando unidad…'
+          {!enLinea ? 'Conéctate a internet para pagar.' : isLoading ? <div aria-label="Cargando el pasaje" aria-busy="true" className={css.cargaPasaje}>
+            <Skeleton ancho="65%" alto={18} /><Skeleton ancho="42%" /><Skeleton alto={84} />
+          </div>
             : noExiste ? 'Este código no corresponde a una buseta activa. Pide ayuda al colector.' : 'No pudimos consultar la unidad. Vuelve a intentar.'}
           {enLinea && isError && !noExiste && <button className={ui.btnPrimary} onClick={() => void reintentarInfo()}>Intentar de nuevo</button>}
         </div>
@@ -304,10 +316,10 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
 
   if (!info.enServicio || !info.turnoId || !info.ruta) {
     return (
-      <PantallaPago titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre}>
+      <PantallaPago compacto titulo={'Unidad ' + info.unidad.numero} sub={info.linea.nombre}>
         <div className={css.panel}>
           <h2>Buseta fuera de servicio</h2>
-          <p>Podrás pagar cuando el conductor inicie el turno de su salida programada.</p>
+          <p>El pago se habilita al iniciar el turno.</p>
         </div>
       </PantallaPago>
     );
@@ -316,60 +328,72 @@ function DetallePago({ unidadId, clavePendiente, turnoQr, terminal }: {
   const accion = !usuario ? (
     <button className={ui.btnPrimary} onClick={() => navigate(`/ingresar?next=${encodeURIComponent(location.pathname + location.search)}`)}>Ingresar para pagar</button>
   ) : usuario.role?.type === 'cliente' ? (
-    <button className={ui.btnPrimary} disabled={!enLinea || pagar.isPending || precioBs == null || precioBs <= 0 || saldoInsuficiente} onClick={confirmarPago}>
-      {enLinea ? 'Pagar con mi saldo' : 'Conéctate para pagar'}
+    <button className={ui.btnPrimary} disabled={!enLinea || pagar.isPending || totalBs == null || totalBs <= 0 || saldoInsuficiente} onClick={confirmarPago}>
+      {enLinea ? `Pagar ${textoPasajes(cantidad)}` : 'Conéctate para pagar'}
     </button>
   ) : null;
   return (
-    <PantallaPago accion={accion} titulo="Pagar pasaje">
-      <div className={css.columnas}>
-        <section className={css.panel}>
-          <h2>{info.ruta.nombre}</h2>
-          <p>{info.linea.nombre} · Unidad {info.unidad.numero}</p>
-          {!!info.ruta.letreros?.length && <Letrero letreros={info.ruta.letreros} />}
-          {modo === 'corto_largo' && (
-            <fieldset className={css.tarifas}>
-              <legend>Elige tu pasaje</legend>
-              <div className={css.opciones}>
-                {([['corto', 'Corto', info.ruta.tarifaCortaBs], ['largo', 'Largo', info.ruta.tarifaLargaBs]] as const).map(([valor, nombre, monto]) => (
-                  <button key={valor} type="button" aria-pressed={tipo === valor} disabled={monto == null || monto <= 0}
-                    className={tipo === valor ? ui.btnPrimary : ui.btnSecondary} onClick={() => { setError(null); setTipo(valor); }}>
-                    {nombre}<strong>{monto != null ? bs(monto) : 'Sin tarifa'}</strong>
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          {porTramos && (
+    <PantallaPago compacto accion={accion} titulo="Pagar pasaje">
+      <div className={css.compraPasaje}>
+        <section className={css.identidadUnidad} aria-label="Unidad">
+          <span className={css.iconoUnidad}><IconoNav id="flota" size={24} /></span>
+          <div className={css.detalleUnidad}>
+            <h2>{info.ruta.nombre}</h2>
+            <p>{info.linea.nombre} · Unidad {info.unidad.numero}</p>
+            {!!info.ruta.letreros?.length && <Letrero letreros={info.ruta.letreros} />}
+          </div>
+        </section>
+        {modo === 'corto_largo' && (
+          <fieldset className={css.tarifas}>
+            <legend>Tipo de pasaje</legend>
             <div className={css.opciones}>
-              <label className={ui.field}><span className={ui.fieldLabel}>Me subo en</span>
-                <select className={ui.fieldInput} value={desde ?? ''} onChange={(e) => setDesde(Number(e.target.value))}>
-                  {info.ruta.paradas.map(p => <option key={p.orden} value={p.orden}>{p.nombre}</option>)}
-                </select>
-              </label>
-              <label className={ui.field}><span className={ui.fieldLabel}>Me bajo en</span>
-                <select className={ui.fieldInput} value={hasta ?? ''} onChange={(e) => setHasta(Number(e.target.value))}>
-                  {info.ruta.paradas.map(p => <option key={p.orden} value={p.orden}>{p.nombre}</option>)}
-                </select>
-              </label>
-              {desde !== null && hasta !== null && desde === hasta && <p>Elige una parada distinta para bajarte.</p>}
-              {info.ruta.circuito && desde !== null && hasta !== null && hasta < desde && <p>La buseta pasa por el origen antes de llegar a {nombreParada(hasta)}.</p>}
+              {([['corto', 'Corto', info.ruta.tarifaCortaBs], ['largo', 'Largo', info.ruta.tarifaLargaBs]] as const).map(([valor, nombre, monto]) => (
+                <button key={valor} type="button" aria-pressed={tipo === valor} disabled={monto == null || monto <= 0}
+                  className={ui.btnSecondary} onClick={() => { setError(null); setTipo(valor); }}>
+                  {nombre}<strong>{monto != null ? bs(monto) : 'Sin tarifa'}</strong>
+                </button>
+              ))}
             </div>
-          )}
+          </fieldset>
+        )}
+        {porTramos && (
+          <div className={css.opciones}>
+            <label className={ui.field}><span className={ui.fieldLabel}>Me subo en</span>
+              <select className={ui.fieldInput} value={desde ?? ''} onChange={e => { setDesde(Number(e.target.value)); setError(null); }}>
+                {info.ruta.paradas.map(p => <option key={p.orden} value={p.orden}>{p.nombre}</option>)}
+              </select>
+            </label>
+            <label className={ui.field}><span className={ui.fieldLabel}>Me bajo en</span>
+              <select className={ui.fieldInput} value={hasta ?? ''} onChange={e => { setHasta(Number(e.target.value)); setError(null); }}>
+                {info.ruta.paradas.map(p => <option key={p.orden} value={p.orden}>{p.nombre}</option>)}
+              </select>
+            </label>
+            {desde !== null && hasta !== null && desde === hasta && <p>Elige una parada distinta para bajarte.</p>}
+            {info.ruta.circuito && desde !== null && hasta !== null && hasta < desde && <p>La buseta pasa por el origen antes de llegar a {nombreParada(hasta)}.</p>}
+          </div>
+        )}
+        <section className={css.resumenPasaje} aria-label="Resumen del pago">
+          <div className={css.selectorPasajes}>
+            <div><strong>Pasajes</strong>{precioBs != null && <small>{bs(precioBs)} por pasaje</small>}</div>
+            <div className={css.cantidadPasajes} role="group" aria-label="Cantidad de pasajes">
+              <button type="button" aria-label="Quitar un pasaje" disabled={cantidad <= 1} onClick={() => cambiarCantidad(cantidad - 1)}>−</button>
+              <output aria-label="Pasajes seleccionados">{cantidad}</output>
+              <button type="button" aria-label="Agregar un pasaje" disabled={cantidad >= MAX_PASAJES_POR_COMPRA}
+                onClick={() => cambiarCantidad(cantidad + 1)}>+</button>
+            </div>
+          </div>
+          <div className={css.totalPasaje} aria-live="polite">
+            <span>Total a pagar</span><strong className={css.importe}>{totalBs != null ? bs(totalBs) : '—'}</strong>
+          </div>
+          {wallet && <p className={css.saldoPasaje}><span>Saldo disponible</span><strong>{bs(wallet.saldoBs)}</strong></p>}
         </section>
-        <section className={css.resumen} aria-label="Resumen del pago">
-          <h2>Total a pagar</h2>
-          {porTramos && tramoListo && <p>{nombreParada(desde)} → {nombreParada(hasta)}</p>}
-          <strong className={css.importe}>{precioBs != null ? bs(precioBs) : '—'}</strong>
-          {usuario && usuario.role?.type !== 'cliente' && <p>Para pagar necesitas una cuenta de pasajero.</p>}
-          {wallet && <p>Saldo disponible · <strong>{bs(wallet.saldoBs)}</strong></p>}
-          {saldoInsuficiente && !error && <div className={css.error} role="status">
-            Tu saldo no alcanza para este pasaje. <Link to="/cuenta/saldo">Recargar</Link>
-          </div>}
-          {error && <div className={css.error} role="alert">{error}{' '}
-            {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente' && <Link to="/cuenta/saldo">Recargar</Link>}
-          </div>}
-        </section>
+        {usuario && usuario.role?.type !== 'cliente' && <p>Para pagar necesitas una cuenta de pasajero.</p>}
+        {saldoInsuficiente && !error && <div className={css.error} role="status">
+          Saldo insuficiente. <Link to="/cuenta/saldo">Recargar saldo</Link>
+        </div>}
+        {error && <div className={css.error} role="alert">{error}{' '}
+          {pagar.error instanceof ApiError && pagar.error.code === 'saldo_insuficiente' && <Link to="/cuenta/saldo">Recargar saldo</Link>}
+        </div>}
       </div>
     </PantallaPago>
   );
