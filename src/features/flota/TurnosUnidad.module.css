@@ -3,22 +3,36 @@
 .icono { display: grid; place-items: center; width: 36px; height: 36px; flex: none; color: var(--blue-700); background: var(--tint-50); border-radius: var(--r-10); }
 .horario time { color: var(--navy); font-weight: 600; }
 .horario small, .detalle small { display: block; color: var(--text-muted); font-size: .8125rem; }
+.pasajes strong { color: var(--navy); font-variant-numeric: tabular-nums; }
 .expandido, .filaDetalle { background: var(--surface-alt); }
-.detalle { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; padding: clamp(12px, 2cqi, 20px); background: var(--surface); border-radius: var(--r-12); }
-.detalle h3, .mapaTurno h3 { color: var(--navy); font-size: 1rem; margin-bottom: 6px; }
+.detalle { display: grid; gap: 1rem; min-width: 0; padding: clamp(12px, 2cqi, 20px); background: var(--surface); border-radius: var(--r-12); }
+.datosDetalle { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; }
+.actividad { display: grid; gap: 1rem; align-content: start; }
+.detalle h3, .mapaTurno h3, .zonasPago h3 { color: var(--navy); font-size: 1rem; margin-bottom: 6px; }
 .detalle p, .mapaTurno p { color: var(--text-muted); font-size: .875rem; }
 .manifiesto li > span { display: grid; gap: 3px; overflow-wrap: anywhere; }
 .manifiesto { margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
 .manifiesto li { display: flex; align-items: start; justify-content: space-between; gap: 12px; font-size: .875rem; border-bottom: 1px solid var(--border); padding: 8px 0; }
 .manifiesto li > span:last-child { text-align: right; }
 .paginas { display: flex; align-items: center; justify-content: end; flex-wrap: wrap; gap: 8px 12px; padding: 12px; border-top: 1px solid var(--border); }
-.mapaTurno { display: grid; gap: 8px; align-content: start; }
-.mapaTurno button { justify-self: start; }
+.mapaTurno {
+  --alto-mapa-turno: clamp(320px, 55svh, 620px);
+  display: grid;
+  gap: .75rem;
+  min-width: 0;
+}
+.cabeceraMapa { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; }
 .mapaTurno p, .mapaTurno h3 { margin: 0; }
+.cabeceraMapa p, .pagosUbicados { display: flex; flex-wrap: wrap; gap: .35rem .75rem; align-items: center; }
+.pagosUbicados::before { content: ''; width: .5em; height: .5em; border-radius: 50%; background: #167453; }
+.sinMapa { padding: 1rem; border-radius: var(--r-12); background: var(--surface-alt); }
 .zonas { list-style: none; margin: 0; padding: 0; }
 .zonas li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
-.zonas li small { display: block; }
+.zonas li small { display: block; color: var(--text-muted); font-size: .8125rem; }
 @container directorio-linea (max-width: 49rem) {
-  .detalle { grid-template-columns: 1fr; }
-  .tabla td:nth-child(4) { align-self: start; }
+  .datosDetalle { grid-template-columns: minmax(0, 1fr); }
+  .tabla td[data-label="Estado"] { align-self: start; }
+}
+@container directorio-linea (max-width: 32rem) {
+  .mapaTurno { --alto-mapa-turno: clamp(264px, 45svh, 430px); }
 }

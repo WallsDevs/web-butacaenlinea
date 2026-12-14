@@ -12,7 +12,7 @@ export interface PagoEnMapa extends PuntoGoogle { pagos: number; nombre?: string
 
 export function MapaRecorrido({
   puntos, onChange, buses = [], paradas = [], miUbicacion, vistaPrevia = false, alto = 320, radio = 16, zoomEn = 'topleft',
-  rutaFondo = [], enfocar, seguir, ajustarCada = '', pagos = [],
+  rutaFondo = [], enfocar, seguir, ajustarCada = '', pagos = [], centrarEnRecorrido = false,
 }: {
   puntos: Coordenadas[];
   onChange?: (puntos: Coordenadas[]) => void;
@@ -28,6 +28,7 @@ export function MapaRecorrido({
   seguir?: PuntoGoogle | null;
   ajustarCada?: string;
   pagos?: PagoEnMapa[];
+  centrarEnRecorrido?: boolean;
 }) {
   const traza = puntos.map(coordenadasGoogle);
   const planeada = rutaFondo.map(coordenadasGoogle);
@@ -46,7 +47,10 @@ export function MapaRecorrido({
     })),
     ...(miUbicacion ? [{ ...miUbicacion, titulo: 'Estás aquí', color: '#2563eb', tamano: 8 }] : []),
   ];
-  const encuadre = [...traza, ...planeada, ...paradas, ...pagos];
+  const recorrido = traza.length > 1 ? traza : planeada;
+  const encuadre = centrarEnRecorrido && recorrido.length
+    ? [...recorrido]
+    : [...traza, ...planeada, ...paradas, ...pagos];
   if (!vistaPrevia) {
     const elegidas = buses.filter(b => b.resaltado);
     encuadre.push(...(elegidas.length ? elegidas : encuadre.length ? [] : buses));

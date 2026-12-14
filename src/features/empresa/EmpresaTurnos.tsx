@@ -9,7 +9,7 @@ import { getMetricasRutaTurnos, getResumenTurnos, type FiltroTurnos } from '../.
 import { bolivares } from '../../lib/urbano';
 import { diaVenezuela, duracionEnSegundos } from '../../lib/time';
 import { TurnosUnidad } from '../flota/TurnosUnidad';
-import { MapaTurno } from '../flota/MapaTurno';
+import { CargaMapaTurno, MapaTurno, ZonasPagoTurno } from '../flota/MapaTurno';
 import ui from '../../components/ui/ui.module.css';
 import marco from '../flota/flota.module.css';
 import lista from './GestionLinea.module.css';
@@ -140,9 +140,10 @@ export default function EmpresaTurnos() {
                 </tr>
                 {activa && <tr className={css.filaDetalle}><td colSpan={5}>
                   <section className={css.detalleRuta} aria-label={`Detalle de ${nombre}`}>
-                    {detalle.isPending ? <SkeletonFilas mensaje="Cargando métricas de la ruta" filas={2} columnas={2} />
+                    {detalle.isPending ? <CargaMapaTurno mensaje="Cargando métricas de la ruta" />
                       : detalle.isError ? <p role="alert">No pudimos consultar las métricas. <button className={ui.btnGhost} type="button" onClick={() => detalle.refetch()}>Reintentar</button></p>
                       : detalle.data && <>
+                        <MapaTurno metricas={detalle.data} titulo="Recorrido de la ruta" />
                         <div className={css.cabeceraDetalle}>
                           <p>{detalle.data.promedioSegundos != null && detalle.data.vueltasMedidas
                             ? 'Tiempo medio por vuelta · ' + duracionEnSegundos(detalle.data.promedioSegundos) + ' (' + numero(detalle.data.vueltasMedidas) + ' medidas por GPS)'
@@ -152,7 +153,7 @@ export default function EmpresaTurnos() {
                             setVista('historial');
                           }}>Ver turnos de esta ruta</button>
                         </div>
-                        <MapaTurno metricas={detalle.data} />
+                        <ZonasPagoTurno lugares={detalle.data.lugaresPago} />
                       </>}
                   </section>
                 </td></tr>}

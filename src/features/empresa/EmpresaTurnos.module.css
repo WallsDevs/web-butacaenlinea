@@ -35,7 +35,7 @@
 .rutas td strong { color: var(--navy); }
 .activa, .filaDetalle { background: var(--surface-alt); }
 .filaDetalle .detalleRuta { border-radius: var(--r-12); background: var(--surface); padding: clamp(12px, 2cqi, 20px); }
-.cabeceraDetalle { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+.cabeceraDetalle { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
 .cabeceraDetalle p { font-weight: 600; color: var(--navy); }
 @container turnos-linea (max-width: 50rem) {
   .tarjetas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
